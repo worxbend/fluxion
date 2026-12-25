@@ -580,6 +580,11 @@ final class Hud {
         if (p.drilling()) {
             drillReach(c, p, rgb);
         }
+        if (p.drillHeat() > 0) {
+            // Dry blastspar under the bit: when this is full, it blows.
+            c.fill(x - 9, y + 12, 19, 4, Palette.INK[0], 0.8f);
+            c.bar(x - 8, y + 13, 17, 2, p.drillHeat(), p.drillHeat() > 0.7f ? Palette.FLESH : Palette.EMBER);
+        }
         int[][] arms = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
         for (int pass = 0; pass < 2; pass++) {
             int color = pass == 0 ? Palette.INK[0] : hitAge < 6 ? Palette.EMBER[6] : rgb;

@@ -9,7 +9,7 @@ Status: baseline for the first build. Companion to `game-design.md` (rules, ids,
 | Topic | Decision | Why |
 |---|---|---|
 | Cell storage | one packed `int` per cell, one flat array for the whole world | a move is two writes; 52.4 MB; no streaming needed |
-| Parallel update | 64x64 chunks in 4 checkerboard phases | same-phase chunks never touch the same cell; result does not depend on thread count (measured) |
+| Parallel update | 64x64 chunks, rows bottom to top, each chunk waits for its earlier neighbours | no seam at chunk borders, which 4 checkerboard phases had; result does not depend on thread count (tested) |
 | Active area | 16x12 chunks (1024x768) around the **player**, not the camera | camera shake must not change the simulation |
 | Far chunks | frozen exactly as they are, still in memory | simple, exact, free |
 | Heat | contact reactions, a per-cell timer and a few heat zones; **no temperature field** | every heat rule in the game design fits; a field would cost a second full-world pass |
@@ -52,7 +52,7 @@ Dirty rectangles: per chunk a *next* rectangle being collected and a *current* o
 | `kind` | EMPTY, SOLID, POWDER, LIQUID, GAS, FIRE |
 | `density` | liquids sort by it; powder sinks through lighter liquid |
 | `slide` 0-255 | chance per tick that powder rolls down a diagonal (sand 255, gravel 90, snow 60) |
-| `spread` 1-8 | sideways cells per tick for liquids (water 6, oil 4, molten gold 3, lava 1) |
+| `spread` 1-8 | sideways cells per tick for liquids (water 8, oil 5, acid 6, cryo 6, molten gold 3, lava 1) |
 | `flam`, `burnout` | chance to catch fire; chance per tick (of 1024) to burn away |
 | `digE16` | dig cost in 1/16 E, 0 = undiggable |
 | `flags` | ACID_PROOF, HEAT_PROOF, HOT, COLD, CONDUCTS, ONE_WAY, ORE, SLIPPERY, CHOKES, INDESTRUCTIBLE |
@@ -88,8 +88,8 @@ Chances are starting values. A startup check rejects any entry that names an unk
 
 ### 5.1 Tick
 
-1. **Select.** For every chunk in the window with a non-empty *next* rectangle: copy it to *current*, clear *next*, add the chunk to list `(cx & 1) | (cy & 1) << 1`. Chunks outside the window keep their rectangle and wait.
-2. **Four phases**, starting with list `tick & 3` so that no direction is favoured over time. Workers take chunks of the current list from a shared counter; a barrier ends the phase.
+1. **Select.** For every chunk in the window with a non-empty *next* rectangle: copy it to *current*, clear *next*, add the chunk to the list. Chunks outside the window keep their rectangle and wait.
+2. **One ordered list**: chunk rows bottom to top, so that a fall crosses a border in the same tick; the direction inside a row alternates. Workers take jobs in that order from a shared counter. A job waits until the neighbours that come before it in the list are finished, so neighbours never run together.
 3. **Merge events** in list order.
 
 ### 5.2 Inside one chunk
@@ -109,10 +109,10 @@ Moving marks the 3x3 around both ends dirty for the *next* tick.
 
 ### 5.3 Why there are no races
 
-- One update reads and writes at most **9 cells** outside its chunk (8 plus one neighbour). Same-phase chunks are 64 cells apart, so their reach never overlaps. The hard limit is 31; a debug assertion checks it for every material.
-- Dirty marks can meet: two same-phase chunks may both wake the chunk between them. So each job collects marks for its 3x3 neighbourhood privately and merges them under a lock at the end. Merging is min/max, so order does not matter.
+- One update reads and writes at most **9 cells** outside its chunk (8 plus one neighbour). Neighbouring chunks never run at the same time, and others are at least 64 cells apart, so their reach never overlaps. The hard limit is 31; a debug assertion checks it for every material.
+- Dirty marks can meet: two chunks that run together may both wake the chunk between them. So each job collects marks for its 3x3 neighbourhood privately and merges them under a lock at the end. Merging is min/max, so order does not matter.
 - Random numbers are seeded per job from (run seed, tick, chunk), never per worker.
-- *Current* rectangles are fixed before phase 1, so a chunk's work never depends on what finished first.
+- *Current* rectangles are fixed before the first job, so a chunk's work never depends on what finished first.
 
 **Measured:** identical hash of the whole grid with 1, 2, 4, 8 and 16 threads on three scenes (random mix, fire, cave) after 300 ticks each. All runs were on this one machine and JVM.
 
@@ -127,7 +127,7 @@ With both fixed, dropping 4200 water and 3000 sand cells into a basin conserved 
 
 ### 5.5 Worker pool
 
-Persistent daemon threads, count = `clamp(processors - 2, 1, 6)` including the tick thread, or the system property `lodeember.threads`. Phase ticket is one `AtomicLong` holding (epoch, size, next index), claimed by compare-and-set, so a worker that wakes late cannot take work from the wrong phase. The barrier waits for *finished jobs*, not for *woken workers*: waiting for workers stalled badly when the machine was busy. Idle workers spin briefly, then park. An exception in a job is caught, ends the phase, and is rethrown on the tick thread.
+Persistent daemon threads, one pool for the whole process, count = `clamp(cores - (cores > 4 ? 2 : 1), 1, 6)` including the tick thread (3 on 4 cores), or the system property `lodeember.threads`. The ticket is one `AtomicLong` holding (epoch, size, next index), claimed by compare-and-set, so a worker that wakes late cannot take work from the wrong step. The caller waits for *finished jobs*, not for *woken workers*: waiting for workers stalled badly when the machine was busy. Idle workers spin briefly, then park. An exception in a job is caught, the other jobs finish, and it is rethrown on the tick thread.
 
 ### 5.6 Load cap
 
@@ -138,7 +138,7 @@ If the selected rectangles add up to more than **400,000 cells**, chunks outside
 There is no temperature. Heat acts in three ways:
 
 1. **Contact**: the reaction table and `HOT` neighbours.
-2. **Heat zones**: smelter, crucible, flamer and cryo cone pass a `HeatZone` list to `step`. Before phase 1, on the tick thread, each zone samples `intensity` random cells in its circle and applies `heat` or `chill`: melt gold and ice, light coal, refresh molten gold, freeze water.
+2. **Heat zones**: smelter, crucible, flamer and cryo cone pass a `HeatZone` list to `step`. Before the first job, on the tick thread, each zone samples `intensity` random cells in its circle and applies `heat` or `chill`: melt gold and ice, light coal, refresh molten gold, freeze water.
 3. **Timers** in bits 24 to 31. A cell with a non-zero timer counts as active and is counted down with a fixed probability, so 8 bits cover long times.
 
 | Material | Timer |
@@ -157,7 +157,7 @@ A **burning** cell (solid or oil) stays awake, throws `fire` into a free neighbo
 All of this runs on the tick thread between steps, so it needs no locks.
 
 - **Dig**: walk the disc's cells in a precomputed nearest-first order, spend energy, store partial damage in `aux`, stop when the energy is gone. Broken stone, basalt and clay turn to gravel (30%) or a flying pixel; ore is counted in `Yield`, and `Loot.mined` turns counts into nuggets after applying yield rules.
-- **Explosion**: cast rays from the centre, `ceil(2 pi r)` of them, each with the energy of a centre cell falling linearly to 20% at the edge. A ray pays each cell's dig cost and stops when it cannot. Solids therefore cast shadows. A visited mark (tick-stamped scratch array) stops rays paying twice. One in four destroyed cells becomes debris, capped at 400 per blast; the outer third ignites flammables; loose cells are thrown outward.
+- **Explosion**: cast rays from the centre, `ceil(2 pi r)` of them, each with the energy of a centre cell falling linearly to 20% at the edge. A ray loses energy linearly per cell and stops at a cell it cannot break; it pays only 1/16 of the dig cost of what it breaks, because full payment dug about 10 px where the design wants 26. Solids therefore cast shadows. A visited mark (tick-stamped scratch array) stops rays paying twice. One in four destroyed cells becomes debris, capped at 400 per blast; the outer third ignites flammables; loose cells are thrown outward.
 - **Chains**: explosions caused by an explosion or by cell events go into a FIFO queue, at most **6 per tick**; the rest wait. Blastspar uses a flood fill capped at 1200 cells to find its size and clears the whole component at once.
 
 ## 8. Bodies, projectiles, debris
@@ -413,7 +413,7 @@ A `bench` Gradle task prints the table above. It is not part of the checks, beca
 | arm64 can be built but not run here | arm64 JVM under docker + QEMU can prove that classes and natives load; it proves nothing about speed or GPU. Say so in the release notes |
 | Boards without OpenGL 3.2 core (for example Raspberry Pi) | keep shaders to features shared with GLSL ES 300 and put the version header in one place, so an ES mode can be added. Decide after the first arm64 test |
 | Worst-case scenes exceed the budget on slow machines | the load cap; then a smaller window. A smaller window changes the simulation, so it is fixed at the start of a run and stored in replays |
-| Seams between chunks show as stripes in falling sand | phase order rotates; look at a capture of a wide sand fall early |
+| Seams between chunks show as stripes in falling sand | solved by the bottom to top order of 5.1; the `sandbox` scene shows it |
 | Liquids level slowly over wide distances | accept, or raise `spread`; do not add pressure simulation in the first build |
 | `core.run` becomes a dumping ground | one class per system (`MissionSystem`, `GateSystem`, `LootSystem`...); `Expedition` only orders them |
 | LWJGL override breaks something in libGDX | fall back to 3.3.3 and accept the warning; both ran here |

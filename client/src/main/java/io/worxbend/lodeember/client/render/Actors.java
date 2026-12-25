@@ -30,6 +30,8 @@ final class Actors {
     /** Vertex alpha that asks the shader for the picture with its own glow. */
     private static final float PICTURE = 1;
     private static final int BUILD_IN = 8;
+    /** The player's own gate is drawn as the structure it is. */
+    private static final String RELAY = "gate.relay";
 
     private final Sprites sprites;
     private final Settings settings;
@@ -115,6 +117,9 @@ final class Actors {
             out.add(b.centerX(), b.centerY(), 34, Palette.EMBER[4], 0.4f, 0.8f);
         }
         for (GateView g : run.gates()) {
+            if (g.id().equals(RELAY)) {
+                continue;
+            }
             if (g.powered() && !g.dead()) {
                 float swell = 1 + 0.12f * (float) Math.sin(t * 2 * Math.PI * 0.3 / 60);
                 out.add(g.x(), g.y() - 36, 110, Palette.FUNGUS[4], 0.42f * swell, 1.15f * swell);
@@ -359,6 +364,9 @@ final class Actors {
     }
 
     private void gate(RunView run, GateView g) {
+        if (g.id().equals(RELAY)) {
+            return;
+        }
         TextureRegion ring = sprites.frame("prop.gate@" + (g.dead() ? 0 : g.powered() ? 5 : Math.clamp((int) (g.crank01() * 5), 0, 4)),
                 null, 0, false);
         // The plinth's top is flush with the ground.

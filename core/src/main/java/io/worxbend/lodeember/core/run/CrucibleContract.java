@@ -8,6 +8,7 @@ import io.worxbend.lodeember.core.cell.Kind;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.cell.Materials;
 import io.worxbend.lodeember.core.gen.Place;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -25,6 +26,8 @@ final class CrucibleContract implements Contract {
     private final Place at;
     private final int target;
     private final VeinGuard guard;
+    /** The metal of the vessel, as x and y pairs. It cannot be destroyed. */
+    private final List<int[]> shell = new ArrayList<>();
     /** Open cells inside the vessel when it is empty. */
     private int room;
     private int inside;
@@ -55,6 +58,7 @@ final class CrucibleContract implements Contract {
         }
         run.heat(new HeatZone(at.x(), at.y() - H / 2, KEEP_WARM, 60, false));
         if (run.tick() % 6 == 0) {
+            mend();
             weigh();
         }
     }
@@ -63,10 +67,21 @@ final class CrucibleContract implements Contract {
         CellWorld world = run.world();
         for (int y = at.y() - H; y < at.y(); y++) {
             for (int x = at.x() - W / 2; x < at.x() + W / 2; x++) {
+                if (world.mat(x, y) == Mat.BUILT_METAL) {
+                    shell.add(new int[] {x, y});
+                }
                 room += Materials.KIND[world.mat(x, y)] == Kind.SOLID ? 0 : 1;
             }
         }
         room = Math.max(1, room);
+    }
+
+    private void mend() {
+        for (int[] c : shell) {
+            if (run.world().mat(c[0], c[1]) != Mat.BUILT_METAL) {
+                run.world().put(c[0], c[1], Mat.BUILT_METAL);
+            }
+        }
     }
 
     private void weigh() {

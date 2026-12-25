@@ -166,7 +166,11 @@ final class Vitals {
     }
 
     void hit(Damage d) {
-        if (dead() || shield > 0) {
+        // A chill without a blow, as from a cold burst, is no hit: it asks for no pause and is not stopped by one.
+        if (d.amount() <= 0 && !dead() && grace == 0) {
+            effects.apply(d.status(), d.statusSeconds());
+        }
+        if (dead() || shield > 0 || d.amount() <= 0) {
             return;
         }
         effects.apply(d.status(), d.statusSeconds());

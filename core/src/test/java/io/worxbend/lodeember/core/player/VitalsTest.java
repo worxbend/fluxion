@@ -42,6 +42,19 @@ class VitalsTest {
     }
 
     @Test
+    void aChillWithoutABlowIsNoHit() {
+        try (Stage s = new Stage()) {
+            hit(s, 10, Damage.Kind.MELEE, 0);
+            hit(s, 0, Damage.Kind.COLD, Status.CHILLED);
+            assertTrue((s.run.player().status() & Status.CHILLED) != 0, "gets through the pause after a hit");
+            s.ticks(40);
+            hit(s, 0, Damage.Kind.COLD, Status.CHILLED);
+            hit(s, 10, Damage.Kind.MELEE, 0);
+            assertEquals(80, s.run.player().health(), "and starts no pause of its own");
+        }
+    }
+
+    @Test
     void airLastsEightSecondsThenDrowns() {
         try (Stage s = drowning(new Stage())) {
             s.ticks(7 * 60);

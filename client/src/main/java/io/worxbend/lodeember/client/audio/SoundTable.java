@@ -172,6 +172,7 @@ final class SoundTable {
         once("borer_rumble", URGENT, 1, 0.65, s -> s.noise(0.85, swell(0.1, 0.55, 0.2)).low(140).gain(1.5)
                 .shape(gate(flat(17))).drive(2));
         once("borer_lunge", FIGHT, 2, 0.5, s -> s.osc(SAW, 0.28, sweep(70, 210, 0.15), hit(0.01, 0.25)).low(1200).drive(2));
+        once("burrow", REST, 2, 0.35, s -> s.noise(0.45, swell(0.05, 0.25, 0.15)).low(420).shape(gate(flat(24))).drive(1.5));
         once("tick_fuse", URGENT, 1, 0.42, s -> s.osc(SQUARE, 0.5, sweep(700, 1500, 0.5), swell(0.01, 0.47, 0.02))
                 .low(3500).shape(gate(t -> 12 + 36 * t)));
         once("gasbag_leak", REST, 2, 0.25, s -> s.noise(0.6, hit(0.05, 0.5)).band(900, 2));

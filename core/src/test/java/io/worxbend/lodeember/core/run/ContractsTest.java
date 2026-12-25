@@ -134,8 +134,11 @@ class ContractsTest {
         try (Expedition run = RunRules.scenario("crucible")) {
             healthy(run, 240);
             assertEquals(28 * 20, run.mission().done(), 28, "what was poured in, less what splashed");
-            int before = run.mission().done();
             Prop vessel = props(run, "prop.crucible").getFirst();
+            run.blast(new Blast(vessel.x() - 22, vessel.y() - 20, 18, 60, 400, 0, false));
+            healthy(run, 12);
+            assertEquals(Mat.BUILT_METAL, run.world().mat(vessel.x() - 23, vessel.y() - 20), "it cannot be broken");
+            int before = run.mission().done();
             run.player().teleport(vessel.x() - 36, vessel.y());
             healthy(run, 2);
             assertEquals("Throw in solid gold", run.focus().prompt());
