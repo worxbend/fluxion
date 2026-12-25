@@ -20,6 +20,7 @@ record LaunchOptions(String scenario, long seed, int frames, String screenshot, 
               --list-scenarios        print scenario names
               --scenario NAME         open a prepared situation instead of the title
               --seed N                world seed for the scenario (default 1)
+              --write-icon FILE.png   save the game's icon, 256 px, and quit; only on its own
             Capture mode, no sound and no save files:
               --screenshot FILE.png   run, write the last frame, quit
               --frames N              frames to run, one tick each (default 120)
