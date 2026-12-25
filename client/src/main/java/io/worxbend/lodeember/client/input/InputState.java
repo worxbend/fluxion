@@ -1,9 +1,12 @@
 package io.worxbend.lodeember.client.input;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input.Buttons;
+import com.badlogic.gdx.Input.Keys;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.utils.IntIntMap;
 import com.badlogic.gdx.utils.IntSet;
+import io.worxbend.lodeember.client.app.Settings;
 import io.worxbend.lodeember.client.gfx.Canvas;
 import io.worxbend.lodeember.core.api.PlayerInput;
 
@@ -20,9 +23,22 @@ public final class InputState extends InputAdapter {
     private float mouseX = Canvas.W / 2f;
     private float mouseY = Canvas.H / 2f;
     private int wheel;
+    /** Held codes that count as released until they really are: what closed a menu must not fire a gun. */
+    private final IntSet spent = new IntSet();
+    private Settings settings = new Settings();
+    private boolean drillOn;
+    private boolean jetOn;
+    private boolean fireOn;
+    /** The code pressed last since the last tick, or 0. */
+    private int fresh;
 
     public InputState(Bindings bindings) {
         this.bindings = bindings;
+    }
+
+    /** Where to look up whether fire, drill and jetpack are held or toggled. */
+    public void obey(Settings newSettings) {
+        settings = newSettings;
     }
 
     /** Reads the pointer; call once per frame. */
@@ -34,10 +50,12 @@ public final class InputState extends InputAdapter {
     /** Forgets presses once a tick has seen them. */
     public void endTick() {
         pressed.clear();
+        fresh = 0;
         wheel = 0;
         for (IntIntMap.Entry e : injected) {
             if (e.value <= 1) {
                 held.remove(e.key);
+                spent.remove(e.key);
             }
         }
         IntIntMap next = new IntIntMap();
@@ -56,7 +74,7 @@ public final class InputState extends InputAdapter {
         injected.put(code, ticks);
     }
 
-    /** Puts the pointer somewhere without a mouse, in canvas px. Lasts until the next {@link #poll}. */
+    /** Puts the pointer somewhere without a mouse, in interface px. Lasts until the next {@link #poll}. */
     public void point(float x, float y) {
         mouseX = x;
         mouseY = y;
@@ -68,11 +86,64 @@ public final class InputState extends InputAdapter {
     }
 
     public boolean held(Action action) {
-        return any(held, action);
+        for (int code : bindings.codes(action)) {
+            if (held.contains(code) && !spent.contains(code)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean pressed(Action action) {
-        return any(pressed, action);
+        return any(pressed, action) || fallback(action);
+    }
+
+    /** Arrows, Enter and Escape work in menus whatever is bound, so that nobody can lock themselves out. */
+    private boolean fallback(Action action) {
+        return switch (action) {
+            case MENU_UP -> pressed.contains(Keys.UP);
+            case MENU_DOWN -> pressed.contains(Keys.DOWN);
+            case MENU_LEFT -> pressed.contains(Keys.LEFT);
+            case MENU_RIGHT -> pressed.contains(Keys.RIGHT);
+            case CONFIRM -> pressed.contains(Keys.ENTER) || pressed.contains(Keys.NUMPAD_ENTER);
+            case PAUSE -> pressed.contains(Keys.ESCAPE);
+            default -> false;
+        };
+    }
+
+    /** A key by its code, whatever it is bound to. */
+    public boolean pressedKey(int code) {
+        return pressed.contains(code);
+    }
+
+    /** The key or button pressed last since the last tick, for binding it to something, or 0. */
+    public int fresh() {
+        return fresh;
+    }
+
+    /** The number key pressed, 1 to 9, or 0. */
+    public int digit() {
+        for (int n = 1; n <= 9; n++) {
+            if (pressed.contains(Keys.NUM_0 + n) || pressed.contains(Keys.NUMPAD_0 + n)) {
+                return n;
+            }
+        }
+        return 0;
+    }
+
+    /** Everything that is down now, except for walking, counts as up until it is pressed again. For when screens change. */
+    public void spend() {
+        pressed.clear();
+        spent.addAll(held);
+        for (Action walk : new Action[] {Action.LEFT, Action.RIGHT}) {
+            for (int code : bindings.codes(walk)) {
+                spent.remove(code);
+            }
+        }
+        fresh = 0;
+        wheel = 0;
+        drillOn = false;
+        fireOn = false;
     }
 
     private boolean any(IntSet set, Action action) {
@@ -84,7 +155,7 @@ public final class InputState extends InputAdapter {
         return false;
     }
 
-    /** Canvas px. */
+    /** Interface px. */
     public float mouseX() {
         return mouseX;
     }
@@ -99,18 +170,32 @@ public final class InputState extends InputAdapter {
     }
 
     public boolean clicked() {
-        return pressed.contains(Bindings.mouse(com.badlogic.gdx.Input.Buttons.LEFT));
+        return pressed.contains(Bindings.mouse(Buttons.LEFT));
     }
 
-    /** The tick's input for the simulation. */
+    public boolean mouseHeld() {
+        int left = Bindings.mouse(Buttons.LEFT);
+        return held.contains(left) && !spent.contains(left);
+    }
+
+    /** The tick's input for the simulation, with everything held rather than toggled. */
     public PlayerInput toPlayer(float aimX, float aimY) {
+        return toPlayer(aimX, aimY, true);
+    }
+
+    /** @param standing true with firm ground under the feet, which ends a toggled flight */
+    public PlayerInput toPlayer(float aimX, float aimY, boolean standing) {
+        drillOn = settings.drill == Settings.Press.TOGGLE && drillOn != pressed(Action.DRILL);
+        fireOn = settings.fire == Settings.Press.TOGGLE && fireOn != pressed(Action.FIRE);
+        boolean jumped = pressed(Action.JUMP);
+        jetOn = settings.jetpack == Settings.Press.TOGGLE && (jumped ? !jetOn : jetOn && !standing);
         int b = 0;
         b |= held(Action.LEFT) ? PlayerInput.LEFT : 0;
         b |= held(Action.RIGHT) ? PlayerInput.RIGHT : 0;
-        b |= held(Action.JUMP) || pressed(Action.JUMP) ? PlayerInput.JUMP : 0;
+        b |= held(Action.JUMP) || jumped || jetOn ? PlayerInput.JUMP : 0;
         b |= held(Action.DOWN) ? PlayerInput.DOWN : 0;
-        b |= held(Action.FIRE) || pressed(Action.FIRE) ? PlayerInput.FIRE : 0;
-        b |= held(Action.DRILL) ? PlayerInput.DRILL : 0;
+        b |= held(Action.FIRE) || pressed(Action.FIRE) || fireOn ? PlayerInput.FIRE : 0;
+        b |= held(Action.DRILL) || drillOn ? PlayerInput.DRILL : 0;
         b |= held(Action.UTILITY) || pressed(Action.UTILITY) ? PlayerInput.UTILITY : 0;
         b |= held(Action.INTERACT) || pressed(Action.INTERACT) ? PlayerInput.INTERACT : 0;
         b |= pressed(Action.RELOAD) ? PlayerInput.RELOAD : 0;
@@ -120,7 +205,14 @@ public final class InputState extends InputAdapter {
 
     private void down(int code) {
         held.add(code);
+        spent.remove(code);
         pressed.add(code);
+        fresh = code;
+    }
+
+    private void up(int code) {
+        held.remove(code);
+        spent.remove(code);
     }
 
     @Override
@@ -131,7 +223,7 @@ public final class InputState extends InputAdapter {
 
     @Override
     public boolean keyUp(int keycode) {
-        held.remove(keycode);
+        up(keycode);
         return true;
     }
 
@@ -143,7 +235,7 @@ public final class InputState extends InputAdapter {
 
     @Override
     public boolean touchUp(int x, int y, int pointer, int button) {
-        held.remove(Bindings.mouse(button));
+        up(Bindings.mouse(button));
         return true;
     }
 
@@ -156,7 +248,11 @@ public final class InputState extends InputAdapter {
     /** Lets go of everything, for when the window loses focus. */
     public void releaseAll() {
         held.clear();
+        spent.clear();
         pressed.clear();
+        drillOn = false;
+        fireOn = false;
+        jetOn = false;
         injected.clear();
     }
 }

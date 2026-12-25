@@ -30,7 +30,11 @@ public enum Action {
     /** Shown in the settings. */
     public final String title;
 
+    /** Works in menus only, so it may share a key with an action of the game. */
+    public final boolean menu;
+
     Action(String title) {
         this.title = title;
+        menu = name().startsWith("MENU_") || name().equals("CONFIRM") || name().equals("REROLL");
     }
 }

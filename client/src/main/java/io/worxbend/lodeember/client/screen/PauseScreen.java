@@ -1,51 +1,98 @@
 package io.worxbend.lodeember.client.screen;
 
-import io.worxbend.lodeember.client.app.Screen;
 import io.worxbend.lodeember.client.app.Services;
 import io.worxbend.lodeember.client.gfx.Canvas;
 import io.worxbend.lodeember.client.gfx.Palette;
-import io.worxbend.lodeember.client.input.Action;
-import io.worxbend.lodeember.client.input.InputState;
+import io.worxbend.lodeember.client.gfx.PixelFont;
 import io.worxbend.lodeember.core.api.Command;
 import io.worxbend.lodeember.core.api.Run;
+import io.worxbend.lodeember.core.meta.UpgradeDef;
+import io.worxbend.lodeember.core.meta.Upgrades;
 import java.util.List;
 
-/** Baseline pause menu. */
-public final class PauseScreen implements Screen {
-    private final Services services;
+/** Menu on the left, what this run has made of the player on the right. */
+public final class PauseScreen extends UiScreen {
+    private final PlayScreen play;
     private final Run run;
-    private final Menu menu;
 
-    public PauseScreen(Services services, Run run) {
-        this.services = services;
-        this.run = run;
-        menu = new Menu(40, 110, List.of(
-                new Menu.Item("Resume", this::resume),
-                new Menu.Item("Leave expedition", () -> {
-                    run.command(new Command.Abandon());
-                    resume();
-                })));
-    }
-
-    private void resume() {
-        run.command(new Command.Pause(false));
-        services.screens().pop();
+    PauseScreen(Services services, PlayScreen play) {
+        super(services);
+        this.play = play;
+        run = play.run();
     }
 
     @Override
-    public void tick(InputState in) {
-        if (in.pressed(Action.PAUSE)) {
-            resume();
-            return;
+    void layout(int w, int h) {
+        int x = w * 40 / Canvas.W;
+        int y = h * 70 / Canvas.H + 40;
+        buttons.text("resume", "Resume", x, y, this::back);
+        buttons.text("map", "Map", x, y + 16, () -> services.screens().push(new MapScreen(services, play, false)));
+        buttons.text("settings", "Settings", x, y + 32, () -> services.screens().push(new SettingsScreen(services)));
+        buttons.text("leave", "Leave the expedition", x, y + 48, () -> ask("Leave now?", "Leave", () -> {
+            run.command(new Command.Abandon());
+            services.screens().pop();
+            services.screens().pop();
+        }));
+        buttons.text("title", "Quit to the title", x, y + 64, () -> ask("Quit now?", "Quit", () -> {
+            run.command(new Command.Abandon());
+            services.screens().show(new TitleScreen(services));
+        }));
+    }
+
+    private void ask(String title, String yes, Runnable action) {
+        services.screens().push(new ConfirmScreen(services, title, loss(run), yes, action));
+    }
+
+    /** Exactly what leaving costs right now. */
+    static String loss(Run run) {
+        boolean home = run.layout().inBase(run.player().body().centerX(), run.player().body().footY());
+        int units = run.bag().contents().values().stream().mapToInt(Integer::intValue).sum();
+        String bag = units == 0 ? "Your bag is empty." : home ? "Your bag is banked first: " + units + " units."
+                : "You lose the " + units + " units in your bag.";
+        return "The contract fails and pays nothing. " + bag + " What is in the Vault, and all you have built, stays.";
+    }
+
+    @Override
+    void back() {
+        close();
+    }
+
+    @Override
+    void backdrop(Canvas c) {
+        c.dim(Palette.INK[0], 0.6f);
+    }
+
+    @Override
+    void paint(Canvas c) {
+        int x = c.w() * 40 / Canvas.W;
+        c.text("Paused", x, c.h() * 70 / Canvas.H, Palette.EMBER[5], 2);
+        c.label(run.mission().title(), x, c.h() * 70 / Canvas.H + 20, Palette.BONE[3]);
+        List<UpgradeDef> owned = Upgrades.ALL.all().stream().filter(u -> run.stats().rank(u.id()) > 0).toList();
+        int w = Math.min(214, c.w() / 2 - 10);
+        int left = c.w() - w - 14;
+        int columns = owned.size() > 9 || c.h() < 220 && owned.size() > 5 ? 2 : 1;
+        int rows = (owned.size() + columns - 1) / columns;
+        int h = Math.max(1, rows) * 20 + 26;
+        int top = Math.max(10, (c.h() - h) / 2);
+        c.panel(left, top, w, h);
+        c.text("Level " + run.level(), left + 8, top + 8, Palette.BRASS[4]);
+        c.textRight("Seed " + run.spec().seed(), left + w - 8, top + 8, Palette.BONE[3]);
+        if (owned.isEmpty()) {
+            c.text("No upgrades yet", left + 8, top + 26, Palette.BONE[3]);
         }
-        menu.tick(in);
-    }
-
-    @Override
-    public void draw(Canvas c) {
-        c.fill(0, 0, Canvas.W, Canvas.H, Palette.INK[0], 0.6f);
-        c.text("Paused", 40, 70, Palette.BONE[5], 2);
-        menu.draw(c);
+        int cell = (w - 12) / columns;
+        for (int i = 0; i < owned.size(); i++) {
+            UpgradeDef u = owned.get(i);
+            int ux = left + 8 + i / rows * cell;
+            int uy = top + 23 + i % rows * 20;
+            c.image(services.sprites().icon(u.id()), ux, uy);
+            int rank = run.stats().rank(u.id());
+            String name = u.name() + (u.ranks() > 1 && rank < 99 ? " " + rank : "");
+            c.text(PixelFont.fit(name, cell - 24), ux + 20, uy + (columns == 1 ? 0 : 5), LevelUpScreen.color(u.rarity()));
+            if (columns == 1) {
+                c.text(PixelFont.fit(u.about(), cell - 24), ux + 20, uy + 9, Palette.BONE[3]);
+            }
+        }
     }
 
     @Override

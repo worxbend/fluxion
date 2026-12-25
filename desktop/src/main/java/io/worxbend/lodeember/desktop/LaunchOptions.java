@@ -22,6 +22,7 @@ record LaunchOptions(String scenario, long seed, int frames, String screenshot, 
               --list-scenarios        print scenario names
               --scenario NAME         open a prepared situation instead of the title
               --seed N                world seed for the scenario (default 1)
+              --write-icon FILE.png   save the game's icon, 256 px, and quit; only on its own
               --interactive           play the scenario yourself instead of watching its script
               --control SOCKET        take orders from scripts/play.py; time stands still between them
             Capture mode, no sound and no save files:

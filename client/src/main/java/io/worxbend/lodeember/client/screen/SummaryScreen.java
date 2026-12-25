@@ -1,47 +1,216 @@
 package io.worxbend.lodeember.client.screen;
 
-import io.worxbend.lodeember.client.app.Screen;
 import io.worxbend.lodeember.client.app.Services;
 import io.worxbend.lodeember.client.gfx.Canvas;
+import io.worxbend.lodeember.client.gfx.Glyph;
 import io.worxbend.lodeember.client.gfx.Palette;
-import io.worxbend.lodeember.client.input.Action;
+import io.worxbend.lodeember.client.gfx.PixelFont;
 import io.worxbend.lodeember.client.input.InputState;
+import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.api.RunSummary;
+import io.worxbend.lodeember.core.meta.ContractTypes;
+import io.worxbend.lodeember.core.meta.ResourceDef;
+import io.worxbend.lodeember.core.meta.Resources;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
 
-/** Baseline end of a run: how it ended and the seed. */
-public final class SummaryScreen implements Screen {
-    private final Services services;
-    private final RunPhase end;
-    private final RunSpec spec;
-    private final RunSummary summary;
+/** The end of a run on paper: what it brought and what it cost. Counts up, unless the player is in a hurry. */
+public final class SummaryScreen extends UiScreen {
+    /** A key skips the counting from here on. */
+    private static final int DEAF = 30;
+    private static final int LINE_TICKS = 9;
+    private static final int STAMP_TICKS = 24;
 
-    public SummaryScreen(Services services, RunPhase end, RunSpec spec, RunSummary summary) {
-        this.services = services;
-        this.end = end;
-        this.spec = spec;
-        this.summary = summary;
+    /**
+     * All the screen needs, copied so that the run can go.
+     *
+     * @param lost what was in the bag of a failed run
+     */
+    record Outcome(RunPhase end, RunSpec spec, RunSummary summary, Map<String, Integer> lost, Map<String, Integer> vault, long ticks) {
+        static Outcome of(Run run) {
+            Map<String, Integer> bag = run.phase() == RunPhase.EXTRACTED ? Map.of() : Map.copyOf(run.bag().contents());
+            return new Outcome(run.phase(), run.spec(), run.summary(), bag, Map.copyOf(run.profile().bank()), run.tick());
+        }
+
+        /** Shown once the last thing in the mountain is dead on its hardest day. */
+        boolean finale() {
+            return end == RunPhase.EXTRACTED && spec.contractId().equals("msn.queen") && spec.hazard() >= 3;
+        }
+    }
+
+    static final List<String> ORDER = Resources.ALL.all().stream().map(ResourceDef::id).toList();
+
+    private record Row(String name, int count, int rgb) {}
+
+    private final Outcome out;
+    private final List<Row> rows = new ArrayList<>();
+    private int shown;
+
+    SummaryScreen(Services services, Outcome out) {
+        super(services);
+        this.out = out;
+        method("Drilled", "DRILLED");
+        method("Melted", "MELTED");
+        method("Blasted", "BLASTED");
+        method("Bore rigs", "RIG");
+        method("Shot loose", "SHOT");
+        if (out.summary().unitsLost() > 0) {
+            rows.add(new Row("Burnt or eaten", out.summary().unitsLost(), Palette.FLESH[3]));
+        }
+        rows.add(new Row("Brought to the Vault", out.summary().banked(), Palette.FUNGUS[2]));
+        rows.add(new Row("Kills", out.summary().kills(), Palette.INK[1]));
+        services.audio().music("mus.title", out.end() == RunPhase.EXTRACTED ? 1 : 0);
+        services.audio().ambience(null);
+    }
+
+    private void method(String name, String key) {
+        int n = out.summary().unitsByMethod().getOrDefault(key, 0);
+        if (n > 0) {
+            rows.add(new Row(name, n, Palette.INK[1]));
+        }
+    }
+
+    private boolean counted() {
+        return shown > rows.size() * LINE_TICKS + out.summary().seals() * STAMP_TICKS + 10;
     }
 
     @Override
-    public void tick(InputState in) {
-        if (in.pressed(Action.CONFIRM) || in.clicked()) {
+    void layout(int w, int h) {
+        if (counted()) {
+            boolean compact = w < 400;
+            int y = h - (compact ? 14 : 22);
+            String go = out.finale() ? "Go home" : "Next contract";
+            buttons.primary("next", go, w / 2 + 14, y, () -> services.screens().show(out.finale() ? new EndingScreen(services, out.ticks())
+                    : TitleScreen.play(services)));
+            buttons.text("title", "Title", w / 2 - 14 - PixelFont.width("Title"), y, this::back);
+            if (buttons.focus() == null) {
+                buttons.focus("next");
+            }
+        }
+    }
+
+    @Override
+    void back() {
+        if (counted()) {
             services.screens().show(new TitleScreen(services));
         }
     }
 
     @Override
-    public void draw(Canvas c) {
-        c.fill(0, 0, Canvas.W, Canvas.H, Palette.INK[1], 1);
-        String title = switch (end) {
-            case EXTRACTED -> "Extracted";
+    public void tick(InputState in) {
+        shown++;
+        if (!counted()) {
+            if (shown > DEAF && in.fresh() != 0) {
+                shown = 100_000;
+                in.spend();
+            } else {
+                sounds();
+            }
+        }
+        super.tick(in);
+    }
+
+    private void sounds() {
+        int counting = rows.size() * LINE_TICKS;
+        if (shown <= counting && shown % LINE_TICKS == 0) {
+            services.audio().ui("sfx.bank_tick");
+        } else if (shown > counting && (shown - counting) % STAMP_TICKS == 0 && (shown - counting) / STAMP_TICKS <= out.summary().seals()) {
+            services.audio().ui("sfx.stamp");
+        }
+    }
+
+    @Override
+    void backdrop(Canvas c) {
+        c.dim(Palette.INK[0], 1);
+        c.dim(out.end() == RunPhase.EXTRACTED ? Palette.EMBER[1] : Palette.SLATE[1], 0.35f);
+    }
+
+    @Override
+    void paint(Canvas c) {
+        boolean compact = c.w() < 400;
+        String title = switch (out.end()) {
+            case EXTRACTED -> "Contract fulfilled";
             case FAILED -> "Lost in the deep";
             default -> "Expedition left";
         };
-        c.textCentered(title, Canvas.W / 2f, 90, Palette.EMBER[5], 2);
-        c.textCentered("Seed " + spec.seed(), Canvas.W / 2f, 124, Palette.BONE[3], 1);
-        c.textCentered(summary.kills() + " kills, " + summary.banked() + " units banked", Canvas.W / 2f, 140, Palette.BONE[3], 1);
-        c.textCentered("Press Enter", Canvas.W / 2f, 200, Palette.BONE[4], 1);
+        c.labelCentered(title, c.w() / 2f, compact ? 5 : 12, out.end() == RunPhase.EXTRACTED ? Palette.EMBER[5] : Palette.BONE[4], 2);
+        int w = Math.min(330, c.w() - 16);
+        int x = (c.w() - w) / 2;
+        int y = compact ? 26 : 38;
+        int h = c.h() - y - (compact ? 23 : 34);
+        c.fill(x + 3, y + 3, w, h, Palette.INK[0], 0.6f);
+        c.fill(x, y, w, h, Palette.BONE[4], 1);
+        c.frame(x, y, w, h, Palette.BONE[2]);
+        c.text(ContractTypes.ALL.get(out.spec().contractId()).name() + ", tier " + out.spec().tier()
+                + (out.spec().hazard() > 1 ? ", Hazard " + out.spec().hazard() : ""), x + 8, y + 6, Palette.LEATHER[3]);
+        c.textRight(Texts.clock(out.ticks() / 60f), x + w - 8, y + 6, Palette.LEATHER[3]);
+        c.fill(x + 8, y + 17, w - 16, 1, Palette.BONE[2], 1);
+        int column = w / 2 - 14;
+        int step = compact ? 10 : 12;
+        for (int i = 0; i < rows.size(); i++) {
+            float progress = Math.clamp((shown - i * LINE_TICKS) / (float) LINE_TICKS, 0, 1);
+            if (progress > 0) {
+                Row r = rows.get(i);
+                c.text(r.name(), x + 8, y + 23 + i * step, Palette.INK[1]);
+                c.textRight(Integer.toString(Math.round(r.count() * progress)), x + 8 + column, y + 23 + i * step, r.rgb());
+            }
+        }
+        int right = x + w / 2 + 8;
+        int row = y + 23;
+        if (out.end() == RunPhase.EXTRACTED) {
+            row = list(c, "Reward", out.summary().reward().units(), right, row, x + w - 8, Palette.FUNGUS[2]) + 5;
+        } else if (!out.lost().isEmpty()) {
+            row = list(c, "Lost with the bag", out.lost(), right, row, x + w - 8, Palette.FLESH[3]) + 5;
+        }
+        list(c, out.end() == RunPhase.EXTRACTED ? "In the Vault" : "Safe in the Vault", out.vault(), right, row, x + w - 8, Palette.INK[1]);
+        c.text("Seed " + out.spec().seed(), x + 8, y + h - 13, Palette.LEATHER[3]);
+        stamps(c, right, y + h - (compact ? 28 : 34));
+    }
+
+    /** Amounts in a grid of three columns. Returns where it ends. */
+    private static int list(Canvas c, String title, Map<String, Integer> units, int x, int y, int right, int rgb) {
+        c.text(title, x, y, Palette.LEATHER[3]);
+        int row = y + 11;
+        List<Map.Entry<String, Integer>> held = units.entrySet().stream().filter(e -> e.getValue() > 0 && Resources.ALL.has(e.getKey()))
+                .sorted(Comparator.comparingInt(e -> ORDER.indexOf(e.getKey()))).toList();
+        if (held.isEmpty()) {
+            c.text("Nothing", x, row, Palette.LEATHER[3]);
+            return row + 11;
+        }
+        int column = (right - x) / 3;
+        for (int i = 0; i < held.size(); i++) {
+            int at = x + i % 3 * column;
+            int line = row + i / 3 * 11;
+            c.fill(at - 1, line - 1, 9, 9, Palette.BONE[1], 1);
+            c.glyph(Glyph.ofResource(held.get(i).getKey()), at, line);
+            c.text(held.get(i).getValue().toString(), at + 11, line, rgb);
+        }
+        return row + (held.size() + 2) / 3 * 11;
+    }
+
+    /** Guild Seals come down one by one, large at first. */
+    private void stamps(Canvas c, int x, int y) {
+        int counting = rows.size() * LINE_TICKS;
+        for (int i = 0; i < out.summary().seals(); i++) {
+            int since = shown - counting - (i + 1) * STAMP_TICKS + 5;
+            if (since < 0) {
+                continue;
+            }
+            int size = services.settings().reduceMotion || since > 5 ? 0 : 5 - since;
+            int cx = x + 14 + i * 32;
+            int cy = y + 12;
+            int r = 12 + size;
+            for (int dy = -r; dy <= r; dy++) {
+                int half = (int) Math.sqrt(r * r - dy * dy);
+                c.fill(cx - half, cy + dy, 2 * half + 1, 1, Math.abs(dy) > r - 2 ? Palette.EMBER[2] : Palette.EMBER[3], 1);
+            }
+            c.fill(cx - r + 3, cy, 2 * r - 5, 1, Palette.EMBER[2], 1);
+            c.fill(cx - 5, cy - 5, 11, 11, Palette.EMBER[2], 1);
+            c.glyph(Glyph.SEAL, cx - 3, cy - 3);
+        }
     }
 }

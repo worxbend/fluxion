@@ -165,8 +165,7 @@ final class ControlApp implements ApplicationListener {
         while (done < ticks && stoppedBy == null) {
             Screen top = game.screens().top();
             if (aim != null && top.run() != null) {
-                game.input().point(top.run().player().body().centerX() + aim[0] - top.worldLeft(),
-                        top.run().player().body().centerY() + aim[1] - top.worldTop());
+                game.aim(top.run().player().body().centerX() + aim[0], top.run().player().body().centerY() + aim[1]);
             }
             tick();
             done++;

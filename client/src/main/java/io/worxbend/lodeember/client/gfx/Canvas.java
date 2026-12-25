@@ -13,31 +13,41 @@ import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.utils.Disposable;
 
 /**
- * The 480 x 270 picture everything ends up on, shown at a whole-number scale. Origin top left, y down. Colours are
- * 0xRRGGBB from {@link Palette}. Draw calls are valid only between {@link #begin} and {@link #end}.
+ * Everything on screen goes through this: the 480 x 270 picture of the world, shown at a whole-number scale, and the
+ * interface on top. Origin top left, y down. Colours are 0xRRGGBB from {@link Palette}. Draw calls are valid only
+ * between {@link #begin} and {@link #end}.
+ *
+ * <p>The interface has a grid of its own, {@link #w} x {@link #h}. It is the same 480 x 270 as a rule. In large-text mode
+ * its pixels are about one and a half times as big, so there are fewer of them: about 320 x 180. Screens must lay
+ * themselves out from {@code w()} and {@code h()}, and snap to whole pixels.
  */
 public final class Canvas implements Disposable {
     public static final int W = 480;
     public static final int H = 270;
     private static final int FONT_COLUMNS = 16;
     private static final int GLYPH_BOX = 12;
+    /** First row of the font texture that holds glyphs. */
+    private static final int GLYPH_ROW = 16;
 
     private final SpriteBatch batch;
     private final ShaderProgram shader = Shaders.batch();
-    private final FrameBuffer target = new FrameBuffer(Pixmap.Format.RGBA8888, W, H, false);
-    private final TextureRegion picture;
     private final Texture white;
     private final Texture font;
     private final Matrix4 projection = new Matrix4();
     private final Color tint = new Color();
+    /** Window px per px of the world picture. */
     private int scale = 1;
+    /** Window px per px of the interface. */
+    private int uiScale = 1;
     private int left;
     private int top;
+    private boolean largeText;
+    private float panelOpacity = 0.84f;
+    private float fade = 1;
+    private float shiftY;
 
     public Canvas() {
         batch = opaque(new SpriteBatch(4000, shader));
-        target.getColorBufferTexture().setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
-        picture = upright(target);
         Pixmap dot = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
         dot.setColor(Color.WHITE);
         dot.fill();
@@ -64,15 +74,28 @@ public final class Canvas implements Disposable {
         return batch;
     }
 
+    /** Letters in the first 256 boxes, then the glyphs. */
     private static Texture bakeFont() {
-        Pixmap sheet = new Pixmap(FONT_COLUMNS * GLYPH_BOX, 16 * GLYPH_BOX, Pixmap.Format.RGBA8888);
-        sheet.setColor(Color.WHITE);
+        int rows = GLYPH_ROW + (Glyph.values().length + FONT_COLUMNS - 1) / FONT_COLUMNS;
+        Pixmap sheet = new Pixmap(FONT_COLUMNS * GLYPH_BOX, rows * GLYPH_BOX, Pixmap.Format.RGBA8888);
+        sheet.setBlending(Pixmap.Blending.None);
         for (char c = ' '; c < 256; c++) {
-            String[] rows = c == ' ' ? new String[0] : PixelFont.glyph(c);
-            for (int y = 0; y < rows.length; y++) {
-                for (int x = 0; x < rows[y].length(); x++) {
-                    if (rows[y].charAt(x) == '#') {
-                        sheet.drawPixel(c % FONT_COLUMNS * GLYPH_BOX + x, c / FONT_COLUMNS * GLYPH_BOX + y);
+            String[] art = c == ' ' ? new String[0] : PixelFont.glyph(c);
+            for (int y = 0; y < art.length; y++) {
+                for (int x = 0; x < art[y].length(); x++) {
+                    if (art[y].charAt(x) == '#') {
+                        sheet.drawPixel(c % FONT_COLUMNS * GLYPH_BOX + x, c / FONT_COLUMNS * GLYPH_BOX + y, -1);
+                    }
+                }
+            }
+        }
+        for (Glyph g : Glyph.values()) {
+            for (int y = 0; y < g.h; y++) {
+                for (int x = 0; x < g.w; x++) {
+                    int rgb = g.pixel(x, y);
+                    if (rgb >= 0) {
+                        sheet.drawPixel(g.ordinal() % FONT_COLUMNS * GLYPH_BOX + x,
+                                (GLYPH_ROW + g.ordinal() / FONT_COLUMNS) * GLYPH_BOX + y, Palette.rgba(rgb, 255));
                     }
                 }
             }
@@ -82,48 +105,113 @@ public final class Canvas implements Disposable {
         return t;
     }
 
+    /** Takes over the settings that concern every screen. Once per frame, before input is read. */
+    public void style(boolean newLargeText, float newPanelOpacity) {
+        largeText = newLargeText;
+        panelOpacity = newPanelOpacity;
+        measure(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
+    }
+
+    private void measure(int width, int height) {
+        scale = Math.max(1, Math.min(width / W, height / H));
+        uiScale = largeText ? uiScale(scale) : scale;
+        left = (width - W * scale) / 2;
+        top = (height - H * scale) / 2;
+    }
+
+    /** One and a half times the scale of the world, rounded down to whole pixels: 2 to 3, 3 to 4, 4 to 6. */
+    static int uiScale(int worldScale) {
+        return worldScale * 3 / 2;
+    }
+
+    /** Width of the interface in its own px. */
+    public int w() {
+        return W * scale / uiScale;
+    }
+
+    public int h() {
+        return H * scale / uiScale;
+    }
+
+    /** Interface px per px of the world picture: 1, or about two thirds with large text. */
+    public float zoom() {
+        return scale / (float) uiScale;
+    }
+
     public void begin() {
-        target.begin();
+        int width = Gdx.graphics.getBackBufferWidth();
+        int height = Gdx.graphics.getBackBufferHeight();
+        measure(width, height);
+        Gdx.gl.glViewport(0, 0, width, height);
         Gdx.gl.glClearColor(0, 0, 0, 1);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
-        batch.setProjectionMatrix(topDown(projection, W, H));
+        // The picture is centred on black; one unit is one interface px.
+        float u = uiScale;
+        projection.setToOrtho(-left / u, (width - left) / u, (height - top) / u, -top / u, 0, 1);
+        batch.setProjectionMatrix(projection);
+        fade = 1;
+        shiftY = 0;
         batch.begin();
+        clip(0, 0, W * scale / u, H * scale / u);
     }
 
     public void end() {
         batch.end();
-        target.end();
+        Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
     }
 
-    /** Shows the finished picture in the window, as large as fits, centred on black. */
-    public void present() {
-        int w = Gdx.graphics.getBackBufferWidth();
-        int h = Gdx.graphics.getBackBufferHeight();
-        scale = Math.max(1, Math.min(w / W, h / H));
-        left = (w - W * scale) / 2;
-        top = (h - H * scale) / 2;
-        Gdx.gl.glViewport(0, 0, w, h);
-        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
-        batch.setProjectionMatrix(topDown(projection, w, h));
-        batch.begin();
-        batch.disableBlending();
-        image(picture, left, top, W * scale, H * scale, 0xffffff, 1);
-        batch.enableBlending();
-        batch.end();
+    /** Draws only inside this rectangle, until {@link #unclip}. */
+    public void clip(float x, float y, float w, float h) {
+        batch.flush();
+        Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST);
+        int bottom = Gdx.graphics.getBackBufferHeight() - top - Math.round((y + h) * uiScale);
+        Gdx.gl.glScissor(left + Math.round(x * uiScale), bottom, Math.max(0, Math.round(w * uiScale)), Math.max(0, Math.round(h * uiScale)));
     }
 
-    /** Window px to canvas px. */
+    public void unclip() {
+        clip(0, 0, W * scale / (float) uiScale, H * scale / (float) uiScale);
+    }
+
+    /** Everything drawn from now on is this opaque and moved down by whole px, for menus that open. */
+    public void ease(float opacity, int down) {
+        fade = opacity;
+        shiftY = down;
+    }
+
+    /** Window px to interface px. */
     public float fromWindowX(float x) {
-        return (x * Gdx.graphics.getBackBufferWidth() / Math.max(1, Gdx.graphics.getWidth()) - left) / scale;
+        return (x * Gdx.graphics.getBackBufferWidth() / Math.max(1, Gdx.graphics.getWidth()) - left) / uiScale;
     }
 
     public float fromWindowY(float y) {
-        return (y * Gdx.graphics.getBackBufferHeight() / Math.max(1, Gdx.graphics.getHeight()) - top) / scale;
+        return (y * Gdx.graphics.getBackBufferHeight() / Math.max(1, Gdx.graphics.getHeight()) - top) / uiScale;
+    }
+
+    /** The 480 x 270 picture of the world, filling the screen. */
+    public void world(TextureRegion picture, int rgb) {
+        Texture t = picture.getTexture();
+        if (t.getMagFilter() != Texture.TextureFilter.Nearest || t.getMinFilter() != Texture.TextureFilter.Nearest) {
+            t.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        }
+        batch.flush();
+        batch.disableBlending();
+        color(rgb, 1);
+        batch.draw(t, 0, 0, W * zoom(), H * zoom(), picture.getU(), picture.getV(), picture.getU2(), picture.getV2());
+        batch.flush();
+        batch.enableBlending();
+    }
+
+    /** A veil over the whole screen. */
+    public void dim(int rgb, float alpha) {
+        color(rgb, alpha);
+        batch.draw(white, 0, 0, W * zoom(), H * zoom());
     }
 
     public void fill(float x, float y, float w, float h, int rgb, float alpha) {
         color(rgb, alpha);
-        batch.draw(white, x, y, w, h);
+        float x0 = Math.round(x);
+        float y0 = Math.round(y + shiftY);
+        batch.draw(white, x0, y0, Math.round(x + w) - x0, Math.round(y + h + shiftY) - y0);
     }
 
     /** A one pixel frame, inside the rectangle. */
@@ -137,7 +225,7 @@ public final class Canvas implements Disposable {
     /** The panel style of art-audio.md section 9. */
     public void panel(float x, float y, float w, float h) {
         frame(x - 1, y - 1, w + 2, h + 2, Palette.INK[0]);
-        fill(x, y, w, h, Palette.INK[1], 0.84f);
+        fill(x, y, w, h, Palette.INK[1], panelOpacity);
         frame(x, y, w, h, Palette.BRASS[1]);
         fill(x, y, w, 1, Palette.BRASS[3], 1);
         for (int corner = 0; corner < 4; corner++) {
@@ -151,7 +239,7 @@ public final class Canvas implements Disposable {
 
     public void image(TextureRegion region, float x, float y, float w, float h, int rgb, float alpha) {
         color(rgb, alpha);
-        batch.draw(region.getTexture(), x, y, w, h, region.getU(), region.getV(), region.getU2(), region.getV2());
+        batch.draw(region.getTexture(), Math.round(x), Math.round(y + shiftY), w, h, region.getU(), region.getV(), region.getU2(), region.getV2());
     }
 
     public void text(String text, float x, float y, int rgb) {
@@ -162,7 +250,7 @@ public final class Canvas implements Disposable {
     public void text(String text, float x, float y, int rgb, int size) {
         color(rgb, 1);
         float cx = Math.round(x);
-        float cy = Math.round(y);
+        float cy = Math.round(y + shiftY);
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i) < 256 ? text.charAt(i) : 1;
             float u = c % FONT_COLUMNS * GLYPH_BOX / (float) font.getWidth();
@@ -175,10 +263,28 @@ public final class Canvas implements Disposable {
         }
     }
 
+    public void glyph(Glyph g, float x, float y) {
+        glyph(g, x, y, 0xffffff, 1);
+    }
+
+    /** @param rgb tint; the arrows are white, so they take any colour */
+    public void glyph(Glyph g, float x, float y, int rgb, float alpha) {
+        color(rgb, alpha);
+        float u = g.ordinal() % FONT_COLUMNS * GLYPH_BOX;
+        float v = (GLYPH_ROW + g.ordinal() / FONT_COLUMNS) * GLYPH_BOX;
+        batch.draw(font, Math.round(x), Math.round(y + shiftY), g.w, g.h, u / font.getWidth(), v / font.getHeight(),
+                (u + g.w) / font.getWidth(), (v + g.h) / font.getHeight());
+    }
+
     /** Text with a dark drop shadow, for use over the world. */
     public void label(String text, float x, float y, int rgb) {
         text(text, x + 1, y + 1, Palette.INK[0]);
         text(text, x, y, rgb);
+    }
+
+    public void labelCentered(String text, float x, float y, int rgb, int size) {
+        textCentered(text, x + size, y + size, Palette.INK[0], size);
+        textCentered(text, x, y, rgb, size);
     }
 
     /** Text ending at x. */
@@ -198,8 +304,13 @@ public final class Canvas implements Disposable {
         fill(x, y, full, 1, ramp[ramp.length - 2], 1);
     }
 
+    /** The focus frame of art-audio.md section 9, around a rectangle. */
+    public void focus(float x, float y, float w, float h) {
+        frame(x - 1, y - 1, w + 2, h + 2, Palette.EMBER[5]);
+    }
+
     private void color(int rgb, float alpha) {
-        tint.set((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, alpha);
+        tint.set((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, alpha * fade);
         batch.setColor(tint);
     }
 
@@ -207,7 +318,6 @@ public final class Canvas implements Disposable {
     public void dispose() {
         batch.dispose();
         shader.dispose();
-        target.dispose();
         white.dispose();
         font.dispose();
     }

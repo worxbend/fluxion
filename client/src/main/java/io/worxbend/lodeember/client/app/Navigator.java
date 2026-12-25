@@ -10,6 +10,7 @@ import java.util.function.Consumer;
 /** The stack of open screens. */
 public final class Navigator {
     private final List<Screen> stack = new ArrayList<>();
+    private boolean changed;
     private Consumer<GameEvent> listener = _ -> {};
 
     /** Passes on every event of a run, for tools. Screens that drain a run call {@link #report}. */
@@ -28,18 +29,18 @@ public final class Navigator {
 
     public void push(Screen screen) {
         stack.add(screen);
+        changed = true;
     }
 
     /** Closes the top screen. */
     public void pop() {
         stack.removeLast().dispose();
+        changed = true;
     }
 
     /** Closes everything and opens this. */
     public void show(Screen screen) {
-        while (!stack.isEmpty()) {
-            pop();
-        }
+        closeAll();
         push(screen);
     }
 
@@ -49,6 +50,11 @@ public final class Navigator {
 
     public void tick(InputState in) {
         top().tick(in);
+        if (changed) {
+            // The key that opened or closed a screen belongs to the old one.
+            in.spend();
+            changed = false;
+        }
     }
 
     public void draw(Canvas canvas) {
@@ -59,7 +65,10 @@ public final class Navigator {
         List<Screen> visible = List.copyOf(stack.subList(first, stack.size()));
         visible.forEach(Screen::prepare);
         canvas.begin();
-        visible.forEach(s -> s.draw(canvas));
+        for (Screen s : visible) {
+            s.draw(canvas);
+            canvas.ease(1, 0);
+        }
         canvas.end();
     }
 

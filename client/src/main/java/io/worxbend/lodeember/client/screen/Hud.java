@@ -1,40 +1,608 @@
 package io.worxbend.lodeember.client.screen;
 
+import io.worxbend.lodeember.client.app.Services;
+import io.worxbend.lodeember.client.app.Settings;
+import io.worxbend.lodeember.client.audio.Captions;
 import io.worxbend.lodeember.client.gfx.Canvas;
+import io.worxbend.lodeember.client.gfx.Glyph;
 import io.worxbend.lodeember.client.gfx.Palette;
+import io.worxbend.lodeember.client.gfx.PixelFont;
+import io.worxbend.lodeember.client.render.GameRenderer;
+import io.worxbend.lodeember.client.render.MaterialColors;
+import io.worxbend.lodeember.core.api.BagView;
+import io.worxbend.lodeember.core.api.Channel;
+import io.worxbend.lodeember.core.api.Command;
+import io.worxbend.lodeember.core.api.DirectorView;
+import io.worxbend.lodeember.core.api.EnemyView;
 import io.worxbend.lodeember.core.api.GameEvent;
+import io.worxbend.lodeember.core.api.GateView;
+import io.worxbend.lodeember.core.api.Marker;
 import io.worxbend.lodeember.core.api.MissionView;
 import io.worxbend.lodeember.core.api.PlayerView;
-import io.worxbend.lodeember.core.api.RunView;
+import io.worxbend.lodeember.core.api.Prop;
+import io.worxbend.lodeember.core.api.Run;
+import io.worxbend.lodeember.core.api.RunPhase;
+import io.worxbend.lodeember.core.api.Status;
+import io.worxbend.lodeember.core.enemy.EnemyTypes;
+import io.worxbend.lodeember.core.phys.Body;
+import io.worxbend.lodeember.core.player.Tools;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
-/** Baseline HUD: vitals, contract and bag at the places of art-audio.md 9.1. */
+/** Everything over the picture while playing, laid out as in art-audio.md 9.1. Reads the run and changes nothing. */
 final class Hud {
-    private final RunView run;
+    private static final int SLOT = 25;
+    private static final int NOTICE = 150;
+    private static final int BANNER = 120;
+    private static final float TANK = 400;
 
-    Hud(RunView run) {
-        this.run = run;
+    private static final class Line {
+        final String text;
+        final int rgb;
+        int age;
+
+        Line(String text, int rgb) {
+            this.text = text;
+            this.rgb = rgb;
+        }
     }
 
-    void event(GameEvent event) {}
+    private final Services services;
+    private final Run run;
+    private final GameRenderer view;
+    private final Captions captions;
+    private final BuildMode build;
+    private final Hints hints;
+    private final MaterialColors colors = new MaterialColors();
+    private final List<Line> notices = new ArrayList<>();
+    private String banner;
+    private String bannerAbout;
+    private int bannerAge;
+    private int levelAge = 1000;
+    private int hitAge = 1000;
+    private int taskAge;
+    private int fullAge = 1000;
+    private String task = "";
+    private float ghost = 1;
+    private float spread;
+    private int lastAmmo = -1;
+    private float siegeLength;
+    private long tick;
+
+    Hud(Services services, Run run, GameRenderer view, Captions captions, BuildMode build) {
+        this.services = services;
+        this.run = run;
+        this.view = view;
+        this.captions = captions;
+        this.build = build;
+        hints = new Hints(run, id -> run.command(new Command.HintDone(id)));
+    }
+
+    void event(GameEvent event) {
+        hints.event(event);
+        switch (event) {
+            case GameEvent.Notice n -> notice(n.id());
+            case GameEvent.LevelUp _ -> levelAge = 0;
+            case GameEvent.EnemyHurt _ -> hitAge = 0;
+            case GameEvent.Banked b -> say("+" + b.units() + " in the Vault", Palette.FUNGUS[4]);
+            case GameEvent.GateFound _ -> say("Gate found", Palette.FUNGUS[4]);
+            case GameEvent.GatePowered _ -> say("The gate has power", Palette.FUNGUS[4]);
+            case GameEvent.PhaseChanged p -> phase(p.to());
+            default -> { }
+        }
+    }
+
+    private void phase(RunPhase to) {
+        if (to == RunPhase.SURGE) {
+            banner("The Deep is awake", "Get back to the base. Gates have to be cranked");
+        } else if (to == RunPhase.SIEGE) {
+            banner("Hold the base", "The Ascender needs time. Stay close to it");
+        }
+    }
+
+    private void banner(String text, String about) {
+        banner = text;
+        bannerAbout = about;
+        bannerAge = 0;
+    }
+
+    private void notice(String id) {
+        if (id.equals("msg.bag_full")) {
+            fullAge = 0;
+        }
+        boolean recall = id.equals("msg.not_ready") && run.recallWait() > 0 && run.focus() == null;
+        say(recall ? "Recall ready in " + Texts.clock(run.recallWait()) : Texts.message(id),
+                id.equals("msg.vein_found") ? Palette.BRASS[5] : Palette.EMBER[6]);
+    }
+
+    private void say(String text, int rgb) {
+        notices.removeIf(l -> l.text.equals(text));
+        notices.addFirst(new Line(text, rgb));
+        while (notices.size() > 2) {
+            notices.removeLast();
+        }
+    }
+
+    /** Once per tick of the run, after its events. */
+    void tick() {
+        tick++;
+        hints.tick();
+        PlayerView p = run.player();
+        float health = p.health() / p.maxHealth();
+        ghost = health >= ghost ? health : Math.max(health, ghost - 1 / 30f);
+        levelAge++;
+        hitAge++;
+        fullAge++;
+        bannerAge++;
+        notices.forEach(l -> l.age++);
+        notices.removeIf(l -> l.age > NOTICE);
+        String now = run.mission().task();
+        if (!now.equals(task)) {
+            task = now;
+            taskAge = 0;
+        }
+        taskAge++;
+        siegeLength = run.phase() == RunPhase.SIEGE ? Math.max(siegeLength, run.siegeLeft()) : 0;
+        PlayerView.WeaponView w = weapon(p.weaponSlot());
+        int ammo = w == null ? -1 : w.ammo();
+        if (ammo >= 0 && ammo < lastAmmo) {
+            spread = Math.min(5, spread + 1.5f);
+        }
+        lastAmmo = ammo;
+        spread = Math.max(0, spread - 0.25f);
+    }
+
+    private PlayerView.WeaponView weapon(int slot) {
+        List<PlayerView.WeaponView> all = run.player().weapons();
+        return slot < all.size() ? all.get(slot) : null;
+    }
+
+    private float screenX(Canvas c, float worldX) {
+        return (worldX - view.worldX(0)) * c.zoom();
+    }
+
+    private float screenY(Canvas c, float worldY) {
+        return (worldY - view.worldY(0)) * c.zoom();
+    }
 
     void draw(Canvas c) {
+        int w = c.w();
+        int h = c.h();
+        boolean compact = w < 400;
+        lowHealth(c);
+        if (!announcing()) {
+            pointers(c);
+        }
+        vitals(c);
+        int tasks = contract(c);
+        if (!compact || !build.on()) {
+            slots(c, 5, h - 29);
+        }
+        bag(c, w - 141, h - 20);
+        int above = boss(c, compact ? h - 40 : h - 20) - (compact ? 15 : 14);
+        int below = messages(c, w / 2f, announcing() ? compact ? 46 : 66 : compact ? tasks + 4 : 48);
+        if (build.on()) {
+            above = build.draw(c, view, h - 5);
+        } else {
+            channel(c);
+            above = prompt(c, below, above);
+            above = hint(c, above);
+        }
+        captions(c, Math.min(h - 42, compact ? above - 14 : h));
+        reticle(c);
+    }
+
+    // Top left
+
+    private void vitals(Canvas c) {
         PlayerView p = run.player();
-        c.bar(0, 0, Canvas.W, 3, run.xp01(), Palette.EMBER);
-        c.bar(17, 9, 74, 5, p.health() / p.maxHealth(), Palette.HEALTH);
+        c.bar(0, 0, c.w(), 3, run.xp01(), Palette.EMBER);
+        if (levelAge < 40) {
+            c.fill(0, 0, c.w(), 3, Palette.EMBER[6], (services.settings().reduceFlashes ? 0.4f : 1) * (1 - levelAge / 40f));
+        }
+        float health = p.health() / p.maxHealth();
+        c.glyph(Glyph.HEART, 6, 8);
+        c.fill(16, 8, 76, 7, Palette.INK[0], 1);
+        c.bar(17, 9, 74, 5, 0, Palette.HEALTH);
+        c.fill(17, 9, 74 * ghost, 5, Palette.BONE[4], 1);
+        float full = Math.round(74 * Math.clamp(health, 0, 1));
+        c.fill(17, 9, full, 5, Palette.HEALTH[Palette.HEALTH.length - 3], 1);
+        c.fill(17, 9, full, 1, Palette.HEALTH[Palette.HEALTH.length - 2], 1);
         c.label(Integer.toString((int) Math.ceil(p.health())), 95, 8, Palette.BONE[5]);
+        c.glyph(Glyph.FUEL, 6, 18);
+        c.fill(16, 18, 60, 7, Palette.INK[0], 1);
         c.bar(17, 19, 58, 5, p.fuel(), p.fuel() < 0.2f ? Palette.FLESH : Palette.EMBER);
-        c.label("Lv " + run.level(), 5, 29, Palette.EMBER[5]);
+        String level = "Lv " + run.level();
+        c.label(level, 5, 29, Palette.EMBER[5]);
+        int x = 5 + PixelFont.width(level) + 8;
+        if (p.barrier() > 0) {
+            c.glyph(Glyph.SHIELD, x, 29);
+            c.label(Integer.toString((int) Math.ceil(p.barrier())), x + 10, 29, Palette.STEEL[5]);
+        }
+        int y = 42;
+        if (p.air() < 1) {
+            c.glyph(Glyph.AIR, 6, y);
+            c.fill(16, y, 42, 6, Palette.INK[0], 1);
+            c.bar(17, y + 1, 40, 4, p.air(), p.air() < 0.25f ? Palette.FLESH : Palette.WATER);
+            y += 11;
+        }
+        y = status(c, y, Status.BURNING, Glyph.BURNING, "Burning");
+        y = status(c, y, Status.OILED, Glyph.OILED, "Oiled");
+        y = status(c, y, Status.WET, Glyph.WET, "Wet");
+        y = status(c, y, Status.CHILLED, Glyph.CHILLED, "Chilled");
+        status(c, y, Status.CORRODED, Glyph.CORRODED, "Corroded");
+    }
 
+    private int status(Canvas c, int y, int bit, Glyph glyph, String name) {
+        if ((run.player().status() & bit) == 0) {
+            return y;
+        }
+        c.glyph(glyph, 6, y);
+        c.label(name, 17, y, Palette.BONE[4]);
+        return y + 11;
+    }
+
+    // Top right
+
+    /** Returns where it ends, the task below the panel included. */
+    private int contract(Canvas c) {
         MissionView m = run.mission();
-        c.panel(329, 6, 146, 33);
-        c.text(m.title(), 334, 10, Palette.BONE[5]);
-        c.textRight(m.done() + "/" + m.target(), 470, 10, Palette.EMBER[5]);
-        c.bar(334, 21, 136, 2, m.progress01(), Palette.EMBER);
-        int depth = Math.max(0, Math.round(p.body().footY()) - run.layout().groundY());
-        c.textRight(depth + " m", 470, 27, Palette.WATER[5]);
+        int w = 146;
+        int x = c.w() - 5 - w;
+        c.panel(x, 6, w, 33);
+        String count = m.target() > 1 ? m.done() + "/" + m.target() : "";
+        int room = w - 10 - PixelFont.width(count) - 4;
+        c.text(PixelFont.fit(m.title(), room), x + 5, 10, Palette.BONE[5]);
+        c.textRight(count, x + w - 5, 10, Palette.EMBER[5]);
+        Body b = run.player().body();
+        int depth = Math.max(0, Math.round(b.footY()) - run.layout().groundY());
+        c.textRight(depth + " m", x + w - 5, 27, Palette.WATER[5]);
+        float share = m.progress01();
+        String left;
+        int rgb = Palette.BONE[3];
+        if (run.phase() == RunPhase.SIEGE) {
+            share = siegeLength == 0 ? 1 : 1 - run.siegeLeft() / siegeLength;
+            boolean here = run.layout().inBase(b.centerX(), b.footY());
+            left = run.siegeLeft() == 0 ? "Board the Ascender" : here ? "Ascender " + Texts.clock(run.siegeLeft()) : "Ascender waits for you";
+            rgb = here ? Palette.EMBER[5] : Palette.FLESH[5];
+        } else if (run.phase() == RunPhase.SURGE) {
+            left = run.tideY() == Integer.MAX_VALUE ? "The Deep is awake" : "Lava " + Math.max(0, Math.round(run.tideY() - b.footY())) + " m below";
+            rgb = Palette.FLESH[5];
+        } else if (run.phase() == RunPhase.BRIEF || run.phase() == RunPhase.DEPLOY) {
+            left = "Safe at the base";
+        } else if (run.director().beat() == DirectorView.Beat.SURGE) {
+            left = "Surge";
+            rgb = Palette.FLESH[5];
+        } else {
+            left = "Surge in " + Texts.clock(run.director().untilSurge());
+        }
+        c.bar(x + 5, 21, w - 10, 2, share, Palette.EMBER);
+        c.text(left, x + 5, 27, rgb);
+        int y = 43;
+        if (!announcing() && (taskAge < 600 || run.phase() == RunPhase.SURGE || run.phase() == RunPhase.SIEGE)) {
+            for (String line : PixelFont.wrap(task, w)) {
+                c.text(line, x + w - PixelFont.width(line) + 1, y + 1, Palette.INK[0]);
+                c.textRight(line, x + w, y, Palette.BONE[4]);
+                y += 10;
+            }
+        }
+        return y;
+    }
 
-        c.panel(385, 250, 90, 15);
-        c.text("Bag", 390, 254, Palette.BONE[3]);
-        c.textRight(run.bag().used() + "/" + run.bag().capacity(), 470, 254, Palette.EMBER[5]);
+    // Bottom
+
+    private void slots(Canvas c, int x, int y) {
+        PlayerView p = run.player();
+        for (int i = 0; i < 2; i++) {
+            PlayerView.WeaponView w = weapon(i);
+            int left = x + i * (SLOT + 2);
+            slot(c, left, y, w == null ? null : w.id(), p.weaponSlot() == i);
+            c.text(Integer.toString(i + 1), left + 2, y + 2, p.weaponSlot() == i ? Palette.EMBER[5] : Palette.BONE[3]);
+            if (w == null) {
+                continue;
+            }
+            if (w.reload01() > 0) {
+                float covered = Math.round(22 * (1 - w.reload01()));
+                c.fill(left + 1, y + 1, SLOT - 2, covered, Palette.INK[0], 0.75f);
+                c.fill(left + 1, y + 1 + covered, SLOT - 2, 1, Palette.EMBER[5], 1);
+            } else {
+                small(c, w.ammo(), left + SLOT - 2, y + 14, w.ammo() * 4 <= w.magazine() ? Palette.FLESH[5] : Palette.BONE[5]);
+            }
+        }
+        int drill = x + 2 * (SLOT + 2);
+        slot(c, drill, y, "tool.drill", p.drilling());
+        int tool = x + 3 * (SLOT + 2);
+        slot(c, tool, y, p.utility(), false);
+        if ("tool.siphon".equals(p.utility())) {
+            float level = Math.min(1, p.utilityAmount() / TANK);
+            c.fill(tool + SLOT - 5, y + 3, 3, 18, Palette.INK[0], 1);
+            if (p.utilityMat() != 0) {
+                float high = Math.max(1, Math.round(18 * level));
+                c.fill(tool + SLOT - 5, y + 21 - high, 3, high, colors.of(p.utilityMat(), 0, 1), 1);
+            }
+        } else if (p.utility() != null) {
+            small(c, p.utilityAmount(), tool + SLOT - 2, y + 14, p.utilityAmount() == 0 ? Palette.FLESH[5] : Palette.BONE[5]);
+        }
+    }
+
+    private void slot(Canvas c, int x, int y, String id, boolean lit) {
+        c.panel(x, y, SLOT, 24);
+        if (lit) {
+            c.frame(x, y, SLOT, 24, Palette.EMBER[4]);
+        }
+        if (id != null) {
+            c.image(services.sprites().icon(id), x + 4, y + 4);
+        }
+    }
+
+    /** A number in a corner, ending at x, readable over an icon. */
+    private static void small(Canvas c, int n, float x, float y, int rgb) {
+        String text = Integer.toString(n);
+        c.fill(x - PixelFont.width(text) - 2, y - 1, PixelFont.width(text) + 3, 9, Palette.INK[0], 0.8f);
+        c.textRight(text, x, y, rgb);
+    }
+
+    private void bag(Canvas c, int x, int y) {
+        BagView bag = run.bag();
+        c.panel(x, y, 136, 15);
+        boolean full = bag.used() >= bag.capacity();
+        boolean heavy = bag.used() >= 0.7f * bag.capacity();
+        String total = bag.used() + "/" + bag.capacity();
+        if (full) {
+            total = "Bag full  " + total;
+        }
+        boolean bright = !full || fullAge < 60 && fullAge / 8 % 2 == 0 || tick / 30 % 2 == 0;
+        c.textRight(total, x + 131, y + 4, !heavy ? Palette.BONE[5] : bright ? Palette.EMBER[5] : Palette.EMBER[4]);
+        float at = x + 4;
+        float end = x + 131 - PixelFont.width(total) - 5;
+        if (bag.contents().isEmpty()) {
+            c.text("Bag", at, y + 4, Palette.BONE[3]);
+        }
+        for (Map.Entry<String, Integer> e : bag.contents().entrySet().stream().limit(3).toList()) {
+            String n = e.getValue().toString();
+            if (at + 9 + PixelFont.width(n) > end) {
+                break;
+            }
+            c.glyph(Glyph.ofResource(e.getKey()), at, y + 4);
+            c.text(n, at + 9, y + 4, Palette.BONE[4]);
+            at += 9 + PixelFont.width(n) + 5;
+        }
+    }
+
+    /** Returns the top edge of what is in the bottom middle. */
+    private int boss(Canvas c, int y) {
+        for (EnemyView e : run.enemies()) {
+            if (e.type().startsWith("boss.")) {
+                int w = Math.min(210, c.w() - 40);
+                int x = (c.w() - w) / 2 - (c.w() < 400 ? 0 : 15);
+                c.fill(x - 1, y - 1, w + 2, 10, Palette.INK[0], 1);
+                c.bar(x, y, w, 8, e.health01(), Palette.HEALTH);
+                c.labelCentered(EnemyTypes.ALL.get(e.type()).name(), x + w / 2f, y - 12, Palette.BONE[5], 1);
+                return y - 14;
+            }
+        }
+        return c.w() < 400 ? c.h() - 29 : c.h() - 34;
+    }
+
+    // Middle
+
+    private boolean announcing() {
+        return banner != null && bannerAge < BANNER;
+    }
+
+    /** Returns where the text ends. */
+    private int messages(Canvas c, float middle, int top) {
+        int y = top;
+        if (announcing()) {
+            c.labelCentered(banner, middle, y, Palette.EMBER[5], 2);
+            c.labelCentered(bannerAbout, middle, y + 21, Palette.BONE[4], 1);
+            return y + 32;
+        }
+        for (Line l : notices) {
+            c.labelCentered(l.text, middle, y, l.age < NOTICE - 20 ? l.rgb : Palette.mix(l.rgb, Palette.INK[1], (l.age - NOTICE + 20) / 25f), 1);
+            y += PixelFont.LINE;
+        }
+        return y;
+    }
+
+    /** What E does here: over the thing itself, or with large text in the hint line, where it covers nothing. */
+    private int prompt(Canvas c, int below, int line) {
+        Prop f = run.focus();
+        Channel ch = run.channel();
+        if (f == null || f.prompt() == null || ch != null && !ch.id().equals("crank")) {
+            return line;
+        }
+        boolean compact = c.w() < 400;
+        String text = "{INTERACT} " + f.prompt();
+        int w = Rich.width(services.bindings(), text);
+        float x = compact ? (c.w() - w) / 2f : Math.clamp(screenX(c, f.x()) - w / 2f, 8, Math.max(8, c.w() - w - 8));
+        float y = compact ? line : Math.clamp(screenY(c, f.y() - f.h()) - 18, below + 6, c.h() - 74);
+        c.fill(x - 5, y - 4, w + 9, 16, Palette.INK[0], 0.75f);
+        Rich.draw(c, services.bindings(), text, x, y, Palette.BONE[5]);
+        return compact ? line - 17 : line;
+    }
+
+    private void channel(Canvas c) {
+        Channel ch = run.channel();
+        if (ch == null) {
+            return;
+        }
+        Body b = run.player().body();
+        float x = screenX(c, b.centerX());
+        float y = screenY(c, b.footY()) + 8;
+        c.labelCentered(Texts.channel(ch.id()), x, y + 6, Palette.BONE[5], 1);
+        c.fill(x - 31, y - 1, 62, 5, Palette.INK[0], 1);
+        c.bar(x - 30, y, 60, 3, ch.progress01(), Palette.FUNGUS);
+    }
+
+    /** Returns the top edge of what it wrote. */
+    private int hint(Canvas c, int y) {
+        String text = services.settings().hints ? hints.current() : null;
+        if (text == null) {
+            return y + 13;
+        }
+        int w = Rich.width(services.bindings(), text);
+        List<String> lines = w <= c.w() - 20 ? List.of(text) : halves(text);
+        int row = y - (lines.size() - 1) * 13;
+        for (String line : lines) {
+            int width = Rich.width(services.bindings(), line);
+            c.fill((c.w() - width) / 2f - 5, row - 3, width + 10, 13, Palette.INK[0], 0.6f);
+            Rich.centered(c, services.bindings(), line, c.w() / 2f, row, Palette.BONE[5]);
+            row += 13;
+        }
+        return y - (lines.size() - 1) * 13;
+    }
+
+    /** Splits at the space nearest to the middle that is not inside a key. */
+    static List<String> halves(String text) {
+        int best = -1;
+        for (int i = 1; i < text.length() - 1; i++) {
+            if (text.charAt(i) == ' ' && Math.abs(i - text.length() / 2) < Math.abs(best - text.length() / 2)) {
+                best = i;
+            }
+        }
+        return best < 0 ? List.of(text) : List.of(text.substring(0, best), text.substring(best + 1));
+    }
+
+    private void captions(Canvas c, int bottom) {
+        if (!services.settings().captions) {
+            return;
+        }
+        int y = bottom;
+        for (Captions.Line l : captions.lines()) {
+            boolean arrow = l.toX() != 0 || l.toY() != 0;
+            int w = PixelFont.width(l.text()) + (arrow ? 11 : 0) + 6;
+            c.fill(5, y - 2, w, 12, Palette.INK[0], 0.8f);
+            c.text(l.text(), 8, y, Palette.BONE[5]);
+            if (arrow) {
+                c.glyph(Glyph.arrow(l.toX(), l.toY()), w - 5, y, Palette.EMBER[5], 1);
+            }
+            y -= 13;
+        }
+    }
+
+    /** A red edge that breathes slowly; it never flashes. */
+    private void lowHealth(Canvas c) {
+        PlayerView p = run.player();
+        float health = p.health() / p.maxHealth();
+        if (health >= 0.25f) {
+            return;
+        }
+        float breath = services.settings().reduceMotion ? 1 : 0.85f + 0.15f * (float) Math.sin(tick * 0.05);
+        float strength = (0.4f + 0.6f * (1 - health * 4)) * breath;
+        for (int i = 0; i < 10; i++) {
+            float alpha = strength * 0.07f;
+            int wide = 3 + i * 3;
+            c.fill(0, 0, wide, c.h() + 1, Palette.FLESH[3], alpha);
+            c.fill(c.w() + 1 - wide, 0, wide, c.h() + 1, Palette.FLESH[3], alpha);
+            c.fill(0, 0, c.w() + 1, wide * 0.7f, Palette.FLESH[3], alpha);
+            c.fill(0, c.h() + 1 - wide * 0.7f, c.w() + 1, wide * 0.7f, Palette.FLESH[3], alpha);
+        }
+    }
+
+    // Pointing out places
+
+    private void pointers(Canvas c) {
+        Body b = run.player().body();
+        boolean fleeing = run.phase() == RunPhase.SURGE;
+        for (Marker m : run.markers()) {
+            switch (m.type()) {
+                case "home" -> {
+                    if (fleeing) {
+                        point(c, m.x(), m.y() - 20, Glyph.HOME, Palette.FUNGUS[4], true);
+                    }
+                }
+                case "vein" -> point(c, m.x(), m.y(), Glyph.VEIN, Palette.BRASS[5], false);
+                default -> point(c, m.x(), m.y() - 10, Glyph.TARGET, Palette.EMBER[5], false);
+            }
+        }
+        GateView next = null;
+        float nearest = Float.MAX_VALUE;
+        int tier = run.layout().tierAt((int) b.centerX(), (int) b.centerY());
+        for (GateView g : run.gates()) {
+            // Before the surge the way to an unknown gate, after it the way to any that can still be cranked.
+            boolean wanted = fleeing ? g.found() && !g.dead() && g.y() < b.footY() + 60 && !g.id().equals("gate.base")
+                    : !g.found() && tier > 0 && run.layout().tierAt(g.x(), g.y() - 8) == tier;
+            float d = (float) Math.hypot(g.x() - b.centerX(), g.y() - b.centerY());
+            if (wanted && d < nearest) {
+                nearest = d;
+                next = g;
+            }
+        }
+        if (next != null) {
+            point(c, next.x(), next.y() - 30, Glyph.GATE, Palette.FUNGUS[4], false);
+        }
+    }
+
+    /** At the edge an arrow, the icon and the distance; in view a small bobbing icon, unless the thing shows itself. */
+    private void point(Canvas c, float worldX, float worldY, Glyph glyph, int rgb, boolean always) {
+        float x = screenX(c, worldX);
+        float y = screenY(c, worldY);
+        int marginX = 26;
+        int top = 62;
+        // Above the hint and the build legend.
+        int bottom = c.h() - (c.w() < 400 ? 80 : 76);
+        boolean inside = x > 8 && x < c.w() - 8 && y > 8 && y < c.h() - 8;
+        if (inside) {
+            if (glyph != Glyph.GATE || always) {
+                float bob = services.settings().reduceMotion ? 0 : Math.round(Math.sin(tick * 0.08) * 1.5);
+                c.glyph(glyph, x - 3, y - 14 + bob);
+            }
+            return;
+        }
+        float cx = c.w() / 2f;
+        float cy = c.h() / 2f;
+        float dx = x - cx;
+        float dy = y - cy;
+        float t = Math.min(dx == 0 ? 9 : (cx - marginX) / Math.abs(dx), dy == 0 ? 9 : (dy < 0 ? cy - top : bottom - cy) / Math.abs(dy));
+        float ex = cx + dx * t;
+        float ey = cy + dy * t;
+        Body b = run.player().body();
+        String far = Math.round(Math.hypot(worldX - b.centerX(), worldY - b.centerY())) + " m";
+        c.glyph(Glyph.arrow(dx, dy), ex - 3, ey - 13, Palette.INK[0], 0.8f);
+        c.glyph(Glyph.arrow(dx, dy), ex - 4, ey - 14, rgb, 1);
+        c.glyph(glyph, ex - 4, ey - 4);
+        c.labelCentered(far, ex, ey + 6, rgb, 1);
+    }
+
+    private void reticle(Canvas c) {
+        PlayerView p = run.player();
+        if (p.dead() || build.on()) {
+            return;
+        }
+        Settings s = services.settings();
+        int rgb = SettingsScreen.RETICLES[Math.clamp(s.reticleColor, 0, SettingsScreen.RETICLES.length - 1)];
+        float x = Math.round(screenX(c, p.aimX()));
+        float y = Math.round(screenY(c, p.aimY()));
+        int length = 3 + s.reticleSize;
+        float gap = 2 + s.reticleSize + spread - (hitAge < 6 ? 1.5f : 0);
+        if (p.drilling()) {
+            drillReach(c, p, rgb);
+        }
+        int[][] arms = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int pass = 0; pass < 2; pass++) {
+            int color = pass == 0 ? Palette.INK[0] : hitAge < 6 ? Palette.EMBER[6] : rgb;
+            int off = pass == 0 ? 1 : 0;
+            c.fill(x + off, y + off, 1, 1, color, 1);
+            for (int[] a : arms) {
+                float ax = x + a[0] * gap - (a[0] < 0 ? length - 1 : 0);
+                float ay = y + a[1] * gap - (a[1] < 0 ? length - 1 : 0);
+                c.fill(ax + off, ay + off, a[0] != 0 ? length : 1, a[1] != 0 ? length : 1, color, pass == 0 ? 0.7f : 1);
+            }
+        }
+    }
+
+    /** Dots along the arc the drill can get to, on the side it points to. */
+    private void drillReach(Canvas c, PlayerView p, int rgb) {
+        Body b = p.body();
+        double aim = Math.atan2(p.aimY() - b.centerY(), p.aimX() - b.centerX());
+        int reach = Tools.ALL.get("tool.drill").reach();
+        for (int i = -5; i <= 5; i++) {
+            double a = aim + i * 0.17;
+            float x = screenX(c, b.centerX() + (float) Math.cos(a) * reach);
+            float y = screenY(c, b.centerY() + (float) Math.sin(a) * reach);
+            c.fill(x, y, 1, 1, rgb, 0.8f - Math.abs(i) * 0.12f);
+        }
     }
 }
