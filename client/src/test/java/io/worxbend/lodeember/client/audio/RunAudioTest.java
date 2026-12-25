@@ -1,0 +1,154 @@
+package io.worxbend.lodeember.client.audio;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.worxbend.lodeember.core.api.DirectorView;
+import io.worxbend.lodeember.core.api.GameEvent;
+import io.worxbend.lodeember.core.cell.Mat;
+import io.worxbend.lodeember.core.run.Expedition;
+import io.worxbend.lodeember.core.scenario.Scenario;
+import io.worxbend.lodeember.core.scenario.Scenarios;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class RunAudioTest {
+    private record Played(String id, float gain, float pan, float pitch) {}
+
+    /** Writes down what is asked for. */
+    private static final class Ear implements AudioOut {
+        final List<Played> once = new ArrayList<>();
+        final List<Played> loops = new ArrayList<>();
+        String track;
+        int layers;
+        boolean muffled;
+
+        @Override
+        public void play(String id, float gain, float pan, float pitch) {
+            once.add(new Played(id, gain, pan, pitch));
+        }
+
+        @Override
+        public void loop(String id, float gain, float pan, float pitch) {
+            loops.add(new Played(id, gain, pan, pitch));
+        }
+
+        @Override
+        public void music(String newTrack, int intensity) {
+            track = newTrack;
+            layers = intensity;
+        }
+
+        @Override
+        public void muffle(boolean on) {
+            muffled = on;
+        }
+
+        @Override
+        public void tick() {}
+
+        boolean heard(String id) {
+            return once.stream().anyMatch(p -> p.id().equals(id));
+        }
+    }
+
+    private final Ear ear = new Ear();
+    private final RunAudio audio = new RunAudio(ear);
+
+    private static Expedition arena() {
+        return Scenarios.all().get("jetpack").start(1);
+    }
+
+    @Test
+    void soundsComeFromWhereTheyHappen() {
+        try (Expedition run = arena()) {
+            float x = run.player().body().centerX();
+            float y = run.player().body().centerY();
+            audio.event(new GameEvent.Cue("sfx.shatter", x + 120, y, 1), run);
+            audio.event(new GameEvent.Cue("sfx.shatter", x - 240, y, 1), run);
+            audio.event(new GameEvent.Cue("sfx.shatter", x + 500, y, 1), run);
+            assertEquals(2, ear.once.size(), "out of earshot is silent");
+            assertEquals(0.5f, ear.once.get(0).pan(), 0.01f);
+            assertEquals(-1, ear.once.get(1).pan(), 0.01f);
+            assertTrue(ear.once.get(0).gain() > ear.once.get(1).gain() * 1.5f);
+        }
+    }
+
+    @Test
+    void rockInBetweenHalvesASound() {
+        try (Expedition run = arena()) {
+            int x = (int) run.player().body().centerX();
+            int y = (int) run.player().body().centerY();
+            assertFalse(RunAudio.rockBetween(run.world(), x, y, x + 150, y));
+            for (int yy = y - 40; yy < y + 8; yy++) {
+                for (int xx = x + 50; xx < x + 90; xx++) {
+                    run.world().put(xx, yy, Mat.STONE);
+                }
+            }
+            assertTrue(RunAudio.rockBetween(run.world(), x, y, x + 150, y));
+        }
+    }
+
+    @Test
+    void pickupsClimbTheScaleAndStartOverAfterAPause() {
+        try (Expedition run = arena()) {
+            for (int i = 0; i < 3; i++) {
+                audio.event(new GameEvent.PickedUp("res.iron", 1, 0, 0), run);
+                // The same pickup told a second time, as a cue.
+                audio.event(new GameEvent.Cue("sfx.pickup", 0, 0, 1), run);
+                for (int t = 0; t < 10; t++) {
+                    audio.tick(run);
+                }
+            }
+            assertEquals(3, ear.once.size());
+            assertTrue(ear.once.get(2).pitch() > ear.once.get(1).pitch() && ear.once.get(1).pitch() > ear.once.get(0).pitch());
+            for (int t = 0; t < 80; t++) {
+                audio.tick(run);
+            }
+            audio.event(new GameEvent.PickedUp("res.iron", 1, 0, 0), run);
+            assertEquals(1, ear.once.getLast().pitch(), 0.001f);
+        }
+    }
+
+    @Test
+    void theHornSoundsWithACaption() {
+        try (Expedition run = arena()) {
+            audio.event(new GameEvent.BeatChanged(DirectorView.Beat.SURGE), run);
+            assertTrue(ear.heard("sfx.surge_horn"));
+            assertEquals(1, audio.captions().lines().size());
+            for (int t = 0; t < Captions.LIFE; t++) {
+                audio.tick(run);
+            }
+            assertTrue(audio.captions().lines().isEmpty());
+        }
+    }
+
+    @Test
+    void aRunHasMusicAndTheJetIsHeard() {
+        Scenario s = Scenarios.all().get("jetpack");
+        try (Expedition run = arena()) {
+            boolean jet = false;
+            for (int i = 0; i < 120; i++) {
+                run.tick(s.script().input(run.tick(), run));
+                run.drain(e -> audio.event(e, run));
+                ear.loops.clear();
+                audio.tick(run);
+                jet |= ear.loops.stream().anyMatch(p -> p.id().equals("sfx.jet_loop"));
+            }
+            assertTrue(jet);
+            assertTrue(ear.heard("sfx.jump"));
+            assertEquals("mus.base", ear.track);
+        }
+    }
+
+    @Test
+    void everyIdAskedForExists() {
+        for (String mat : List.of("stone", "soft", "metal", "ice")) {
+            assertTrue(SoundTable.ALL.has("sfx.step_" + mat));
+        }
+        assertEquals("ice", RunAudio.surface(Mat.ICE));
+        assertEquals("soft", RunAudio.surface(Mat.LOAM));
+    }
+}
