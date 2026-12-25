@@ -20,10 +20,41 @@ public final class ContractTypes {
         ALL.add(new ContractDef("msn.queen", "Quench the Mother", "Kill the Mother Furnace", 4, 4));
     }
 
+    /** An ore a haul may ask for, and how many units. */
+    public record Quota(String resourceId, int units) {}
+
+    /** What restarting one boiler takes. */
+    public record BoilerNeeds(int coal, int waterCells, int holdSeconds) {}
+
+    private static final List<List<Quota>> HAUL = List.of(
+            List.of(new Quota("res.iron", 90), new Quota("res.coal", 60)),
+            List.of(new Quota("res.blastspar", 50), new Quota("res.gold", 45)),
+            List.of(new Quota("res.rimeglass", 60), new Quota("res.gold", 50)),
+            List.of(new Quota("res.ember", 50)));
+
+    /** Molten gold cells the crucible needs, by tier; none at tier 1. */
+    private static final int[] CRUCIBLE_CELLS = {0, 900, 1200, 1400};
+
+    private static final List<BoilerNeeds> BOILERS = List.of(new BoilerNeeds(8, 200, 30), new BoilerNeeds(12, 300, 35),
+            new BoilerNeeds(12, 300, 40), new BoilerNeeds(14, 350, 45));
+
     /** Factor on resource rewards, by Hazard level 1 to 3. */
     private static final float[] HAZARD_REWARD = {1, 1.4f, 1.8f};
 
     private ContractTypes() {}
+
+    /** The quotas a haul of this tier may ask for, tier 1 to 4. */
+    public static List<Quota> quotas(int tier) {
+        return HAUL.get(tier - 1);
+    }
+
+    public static int crucibleCells(int tier) {
+        return CRUCIBLE_CELLS[tier - 1];
+    }
+
+    public static BoilerNeeds boilers(int tier) {
+        return BOILERS.get(tier - 1);
+    }
 
     /** What this contract pays on extraction. */
     public static Cost reward(RunSpec spec) {

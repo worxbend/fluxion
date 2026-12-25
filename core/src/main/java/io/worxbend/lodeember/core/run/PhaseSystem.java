@@ -1,0 +1,187 @@
+package io.worxbend.lodeember.core.run;
+
+import io.worxbend.lodeember.core.api.Channel;
+import io.worxbend.lodeember.core.api.Cost;
+import io.worxbend.lodeember.core.api.Director;
+import io.worxbend.lodeember.core.api.GameEvent;
+import io.worxbend.lodeember.core.api.PlayerInput;
+import io.worxbend.lodeember.core.api.Prop;
+import io.worxbend.lodeember.core.api.RunContext;
+import io.worxbend.lodeember.core.api.RunPhase;
+import io.worxbend.lodeember.core.meta.ContractTypes;
+import java.util.List;
+import java.util.Map;
+
+/** Where the run stands, from the first step to one of the three ends: game-design.md sections 15 and 16. */
+final class PhaseSystem {
+    private static final float CHARGE = 75;
+    /** For a player who was at home already and had no climb. */
+    private static final float LONG_CHARGE = 100;
+    private static final float LEAVE_HOLD = 2;
+
+    private final Expedition run;
+    private final Tide tide;
+    private RunPhase phase = RunPhase.BRIEF;
+    private float charge;
+    private float leaving;
+    /** The mission crate: weightless, not to be spent, lost only by death. */
+    private String crateOre;
+    private int crateUnits;
+    private Cost reward = Cost.FREE;
+    private int seals;
+
+    PhaseSystem(Expedition run) {
+        this.run = run;
+        tide = new Tide(run);
+    }
+
+    RunPhase phase() {
+        return phase;
+    }
+
+    Tide tide() {
+        return tide;
+    }
+
+    float siegeLeft() {
+        return phase == RunPhase.SIEGE ? charge : 0;
+    }
+
+    Cost reward() {
+        return reward;
+    }
+
+    int seals() {
+        return seals;
+    }
+
+    void seal(String ore, int units) {
+        crateOre = ore;
+        crateUnits = units;
+    }
+
+    /** Before anything else moves in a tick. */
+    void begin() {
+        if (phase == RunPhase.BRIEF) {
+            enter(RunPhase.DEPLOY);
+        }
+    }
+
+    void tick() {
+        if (run.player().dead()) {
+            end(RunPhase.FAILED);
+            return;
+        }
+        if (phase == RunPhase.DEPLOY && !run.atBase()) {
+            enter(RunPhase.OBJECTIVE);
+            run.director().mode(Director.Mode.CYCLE);
+        }
+        if ((phase == RunPhase.DEPLOY || phase == RunPhase.OBJECTIVE) && run.contract().complete()) {
+            wakeTheDeep();
+        }
+        if (phase == RunPhase.SIEGE && charge > 0 && run.atBase()) {
+            charge = Math.max(0, charge - RunContext.DT);
+        }
+        leaveEarly();
+    }
+
+    private void wakeTheDeep() {
+        run.gateSystem().powerDown();
+        tide.start();
+        run.events().cue("sfx.wake", run.player().body().centerX(), run.player().body().centerY());
+        if (run.atBase()) {
+            besiege(LONG_CHARGE);
+        } else {
+            enter(RunPhase.SURGE);
+            run.director().mode(Director.Mode.FLIGHT);
+        }
+    }
+
+    private void besiege(float seconds) {
+        charge = seconds;
+        enter(RunPhase.SIEGE);
+        run.director().mode(Director.Mode.SIEGE);
+    }
+
+    private void enter(RunPhase next) {
+        RunPhase from = phase;
+        phase = next;
+        run.events().emit(new GameEvent.PhaseChanged(from, next));
+    }
+
+    /** E at the Ascender. */
+    private void useAscender() {
+        if (phase == RunPhase.SURGE) {
+            besiege(CHARGE);
+        } else if (phase == RunPhase.SIEGE && charge == 0) {
+            run.base().deposit();
+            reward = ContractTypes.reward(run.spec());
+            seals = ContractTypes.seals(run.spec());
+            run.bank().change(run.profile().withExtraction());
+            run.bank().reward(reward, seals);
+            run.events().cue("sfx.extracted", run.player().body().centerX(), run.player().body().centerY());
+            end(RunPhase.EXTRACTED);
+        }
+    }
+
+    /** Before the objective is done the Ascender takes a player home who holds E long enough to mean it. */
+    private void leaveEarly() {
+        Prop focus = run.focus();
+        boolean early = phase == RunPhase.DEPLOY || phase == RunPhase.OBJECTIVE;
+        if (!early || focus == null || !focus.type().equals("prop.ascender") || !run.input().is(PlayerInput.INTERACT)) {
+            leaving = 0;
+            return;
+        }
+        leaving += RunContext.DT;
+        if (leaving >= LEAVE_HOLD) {
+            abandon();
+        }
+    }
+
+    /** Leaving or quitting. At the base the bag is safe, and so is what the crate holds. */
+    void abandon() {
+        if (phase.ended()) {
+            return;
+        }
+        if (run.atBase() && !run.player().dead()) {
+            if (crateUnits > 0) {
+                run.bank().bringHome(Map.of(crateOre, crateUnits));
+            }
+            run.base().deposit();
+        }
+        end(RunPhase.ABANDONED);
+    }
+
+    private void end(RunPhase how) {
+        run.director().mode(Director.Mode.OFF);
+        enter(how);
+        // Seen by nobody as a hitch, and the next screen reads the file.
+        run.bank().commit(run.profile());
+        run.bank().flush();
+    }
+
+    Channel channel() {
+        return leaving > 0 && !phase.ended() ? new Channel("leave", leaving / LEAVE_HOLD) : null;
+    }
+
+    void spots(List<Spot> out) {
+        int x = run.layout().baseX() + Base.ASCENDER;
+        int y = run.layout().groundY();
+        String prompt = switch (phase) {
+            case BRIEF, DEPLOY, OBJECTIVE -> "Hold to leave early";
+            case SURGE -> "Start the Ascender";
+            case SIEGE -> charge == 0 ? "Board the Ascender" : null;
+            default -> null;
+        };
+        String state = phase != RunPhase.SIEGE ? "idle" : charge > 0 ? "work" : "open";
+        float value = phase != RunPhase.SIEGE ? 0 : 1 - charge / LONG_CHARGE;
+        out.add(new Spot(new Prop(50, "prop.ascender", null, x, y, 40, 40, state, value, prompt), 20, this::useAscender));
+        if (crateUnits > 0 && phase == RunPhase.SIEGE) {
+            out.add(Spot.scenery(new Prop(51, "prop.mission_crate", crateOre, x - 30, y, 16, 12, "idle", 1, null)));
+        }
+    }
+
+    int hiddenState() {
+        return (tide.hiddenState() * 31 + Float.floatToIntBits(leaving)) * 31 + crateUnits;
+    }
+}
