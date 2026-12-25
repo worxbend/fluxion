@@ -2,31 +2,311 @@ package io.worxbend.lodeember.client.screen;
 
 import io.worxbend.lodeember.client.app.Screen;
 import io.worxbend.lodeember.client.app.Services;
+import io.worxbend.lodeember.client.gfx.Canvas;
+import io.worxbend.lodeember.client.input.InputState;
+import io.worxbend.lodeember.core.api.BagView;
+import io.worxbend.lodeember.core.api.Card;
+import io.worxbend.lodeember.core.api.Channel;
 import io.worxbend.lodeember.core.api.Cost;
+import io.worxbend.lodeember.core.api.DirectorView;
+import io.worxbend.lodeember.core.api.GameEvent;
+import io.worxbend.lodeember.core.api.GateView;
+import io.worxbend.lodeember.core.api.Marker;
+import io.worxbend.lodeember.core.api.MissionView;
+import io.worxbend.lodeember.core.api.PlayerInput;
+import io.worxbend.lodeember.core.api.PlayerView;
+import io.worxbend.lodeember.core.api.Prop;
+import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.api.RunPhase;
+import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.api.RunSummary;
+import io.worxbend.lodeember.core.api.Stat;
+import io.worxbend.lodeember.core.api.Stats;
+import io.worxbend.lodeember.core.api.Status;
+import io.worxbend.lodeember.core.cell.Mat;
+import io.worxbend.lodeember.core.gen.LayeredWorldGen;
+import io.worxbend.lodeember.core.gen.Place;
+import io.worxbend.lodeember.core.gen.WorldGen;
+import io.worxbend.lodeember.core.meta.ContractTypes;
+import io.worxbend.lodeember.core.meta.Profile;
+import io.worxbend.lodeember.core.meta.SaveStores;
+import io.worxbend.lodeember.core.run.Expedition;
+import io.worxbend.lodeember.core.run.RunSetup;
+import io.worxbend.lodeember.core.scenario.Arena;
 import io.worxbend.lodeember.core.scenario.Scenario;
 import io.worxbend.lodeember.core.util.Registry;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
 
-/** One scenario per screen, and the way to open a screen by name. Owned by the interface workstream. */
+/**
+ * One scenario per screen, and the way to open a screen by name. Every one exists with normal and with large text, as
+ * {@code NAME} and {@code NAME-large}. Owned by the interface workstream.
+ */
 public final class UiScenarios {
+    private static final String LARGE = "-large";
+    private static final Map<String, String> SCREENS = new LinkedHashMap<>();
+
+    static {
+        SCREENS.put("title", "The title screen");
+        SCREENS.put("contracts", "The contract board with three cards");
+        SCREENS.put("summary", "The summary after a death");
+        SCREENS.put("ui-extracted", "The summary after an extraction, with Seals");
+        SCREENS.put("ui-ending", "The card after the last boss");
+        SCREENS.put("ui-first", "The question at the first start");
+        SCREENS.put("ui-error", "A world that could not be made");
+        SCREENS.put("ui-loading", "Digging out a mountain");
+        SCREENS.put("ui-records", "Upgrades and records");
+        SCREENS.put("ui-video", "Settings, video");
+        SCREENS.put("ui-sound", "Settings, sound");
+        SCREENS.put("ui-controls", "Settings, controls");
+        SCREENS.put("ui-access", "Settings, accessibility");
+        SCREENS.put("ui-hud", "The HUD with everything lit");
+        SCREENS.put("ui-surge", "The HUD in the surge");
+        SCREENS.put("ui-siege", "The HUD in the siege, health low");
+        SCREENS.put("ui-gate", "Feeding a gate");
+        SCREENS.put("ui-map", "The map");
+        SCREENS.put("ui-travel", "Choosing where a gate leads");
+        SCREENS.put("ui-build", "Build mode");
+        SCREENS.put("ui-levelup", "Three cards");
+        SCREENS.put("ui-pause", "The pause menu");
+        SCREENS.put("ui-leave", "What leaving costs");
+        SCREENS.put("ui-briefing", "The board at the base");
+        SCREENS.put("ui-hearth", "Hearth panel");
+        SCREENS.put("ui-vault", "Vault panel");
+        SCREENS.put("ui-forge", "Forge panel");
+        SCREENS.put("ui-workshop", "Workshop panel");
+        SCREENS.put("ui-medbay", "Medbay panel, not built yet");
+        SCREENS.put("ui-drafting", "Drafting Hall panel");
+        SCREENS.put("ui-gatehouse", "Gatehouse panel, fully upgraded");
+    }
+
     private UiScenarios() {}
 
     public static void register(Registry<Scenario> all) {
-        for (String screen : new String[] {"title", "contracts", "summary"}) {
-            all.add(Scenario.named(screen, "The " + screen + " screen").withScreen(screen));
+        SCREENS.forEach((name, about) -> {
+            all.add(Scenario.named(name, about).withScreen(name));
+            all.add(Scenario.named(name + LARGE, about + ", large text").withScreen(name + LARGE));
+        });
+    }
+
+    /** Opens a screen as it would look in the middle of a game. */
+    public static Screen open(String screen, Services services, Scenario scenario, long seed) {
+        String name = screen;
+        if (name.endsWith(LARGE)) {
+            name = name.substring(0, name.length() - LARGE.length());
+            services.settings().largeText = true;
+            services.canvas().style(true, services.settings().panelOpacity);
+        }
+        if (!SCREENS.containsKey(name)) {
+            throw new IllegalArgumentException("Unknown screen: " + screen);
+        }
+        RunSpec spec = scenario.spec().withSeed(seed);
+        return switch (name) {
+            case "title" -> new TitleScreen(services);
+            case "contracts" -> new ContractsScreen(services, veteran(), _ -> board(seed));
+            case "summary" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.FAILED, spec,
+                    new RunSummary(Map.of("DRILLED", 142, "BLASTED", 19), 12, 64, 87, Cost.FREE, 0),
+                    Map.of("res.iron", 41, "res.gold", 17, "res.blastspar", 9, "res.coal", 3), veteran().bank(), 60 * 731));
+            case "ui-extracted" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.EXTRACTED, board(seed).get(2),
+                    new RunSummary(Map.of("DRILLED", 181, "MELTED", 66, "BLASTED", 48, "RIG", 40, "SHOT", 6), 23, 341, 412,
+                            ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343));
+            case "ui-ending" -> new EndingScreen(services, 60 * 1711);
+            case "ui-first" -> new FirstStartScreen(services);
+            case "ui-loading" -> new LoadingScreen(services, spec, veteran(), (_, progress) -> {
+                progress.accept(0.6);
+                return slowly();
+            });
+            case "ui-error" -> new ErrorScreen(services, "The mountain fell in", "World " + seed
+                    + " could not be made. Nothing of yours is lost.", new IllegalStateException("no route from biome.rootloam to biome.tar_hollows"),
+                    () -> { });
+            case "ui-records" -> over(services, new RecordsScreen(services, veteran()));
+            case "ui-video" -> over(services, new SettingsScreen(services, "VIDEO"));
+            case "ui-sound" -> over(services, new SettingsScreen(services, "SOUND"));
+            case "ui-controls" -> over(services, new SettingsScreen(services, "CONTROLS"));
+            case "ui-access" -> over(services, new SettingsScreen(services, "ACCESS"));
+            default -> play(name, services, seed);
+        };
+    }
+
+    /** A menu with the title behind it. */
+    private static Screen over(Services services, Screen top) {
+        return new Opening(services, new TitleScreen(services), () -> services.screens().push(top));
+    }
+
+    /** Shows one screen and does something with it in the first tick, as if somebody had opened a menu. */
+    private record Opening(Services services, Screen below, Runnable then) implements Screen {
+        @Override
+        public void tick(InputState in) {
+            services.screens().show(below);
+            then.run();
+        }
+
+        @Override
+        public void draw(Canvas c) {}
+    }
+
+    private static WorldGen.Result slowly() {
+        try {
+            Thread.sleep(20_000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        throw new IllegalStateException("only for show");
+    }
+
+    /** Somebody with a few hours behind them. */
+    static Profile veteran() {
+        return new Profile(Map.of("res.iron", 212, "res.coal", 95, "res.gold", 61, "res.blastspar", 28, "res.rimeglass", 17),
+                Map.of("bld.hearth", 3, "bld.vault", 2, "bld.forge", 3, "bld.workshop", 2, "bld.drafting", 2, "bld.gatehouse", 5),
+                Set.of("wpn.scattergun", "wpn.mortar", "tool.satchel"),
+                Map.of("slot.0", "wpn.rivet_gun", "slot.1", "wpn.scattergun", "slot.2", "tool.satchel"), 7, 12, 8, 2, Set.of(), 5);
+    }
+
+    private static List<RunSpec> board(long seed) {
+        return List.of(new RunSpec(seed + 11, "msn.boilers", 2, "res.coal", 3, 1, false),
+                new RunSpec(seed + 12, "msn.haul", 1, "res.iron", 60, 1, false),
+                new RunSpec(seed + 13, "msn.crucible", 3, "res.gold", 1200, 1, false));
+    }
+
+    // Moments of a run
+
+    private record Mission(String title, String task, int done, int target) implements MissionView {}
+
+    private record Threat(Beat beat, float untilSurge, float minute) implements DirectorView {}
+
+    private record Bag(Map<String, Integer> contents, int used, int capacity) implements BagView {
+        @Override
+        public int count(String id) {
+            return contents.getOrDefault(id, 0);
         }
     }
 
-    /** @param scenario supplies profile and spec; null for a normal start */
-    public static Screen open(String screen, Services services, Scenario scenario, long seed) {
-        return switch (screen) {
-            case "title" -> new TitleScreen(services);
-            case "contracts" -> new ContractsScreen(services, scenario.profile());
-            case "summary" -> new SummaryScreen(services, RunPhase.FAILED, scenario.spec().withSeed(seed),
-                    new RunSummary(Map.of("DRILLED", 42, "BLASTED", 9), 5, 30, 17, Cost.FREE, 0));
-            default -> throw new IllegalArgumentException("Unknown screen: " + screen);
-        };
+    private record Ranks(Stats base, Map<String, Integer> ranks) implements Stats {
+        @Override
+        public float get(Stat stat) {
+            return base.get(stat);
+        }
+
+        @Override
+        public int rank(String id) {
+            return ranks.getOrDefault(id, 0);
+        }
+    }
+
+    private static Bag bag() {
+        Map<String, Integer> units = new LinkedHashMap<>();
+        units.put("res.ember", 6);
+        units.put("res.gold", 31);
+        units.put("res.iron", 48);
+        units.put("res.coal", 12);
+        return new Bag(units, 103, 140);
+    }
+
+    private static Screen play(String name, Services services, long seed) {
+        boolean wide = name.equals("ui-map") || name.equals("ui-travel");
+        Arena arena = new Arena();
+        WorldGen gen = wide ? new LayeredWorldGen() : arena;
+        Profile profile = veteran();
+        services.settings().captions = name.equals("ui-surge");
+        Expedition real = Expedition.start(new RunSetup(RunSpec.first(seed), profile, SaveStores.memory(profile), gen), _ -> { });
+        if (!wide && !name.equals("ui-siege")) {
+            real.player().teleport(arena.baseX() + 250, arena.groundY());
+        }
+        if (wide) {
+            Place first = real.layout().places(Place.Type.GATE).get(1);
+            real.player().teleport(first.x(), first.y());
+        }
+        int x = Math.round(real.player().body().centerX());
+        int y = Math.round(real.player().body().footY());
+        Staged s = new Staged(real).with("bag", bag()).with("level", 7).with("xp01", 0.62f).with("rerollsLeft", 1)
+                .with("mission", new Mission("Ore Quota: Iron", "Mine iron and bring it to the Vault", 36, 60))
+                .with("director", new Threat(DirectorView.Beat.CALM, 42, 3)).with("phase", RunPhase.OBJECTIVE)
+                .with("stats", new Ranks(real.stats(), Map.of("up.iron_lungs", 1, "up.conductor", 1, "up.blood_iron", 2, "up.prospector", 1)))
+                .with("offer", List.of()).with("props", List.of()).with("markers", List.of());
+        s.with("player", hero(real.player(), 0.72f, 0));
+        s.with("gates", gates(real, x, y));
+        Function<PlayScreen, Screen> top = _ -> null;
+        List<GameEvent> events = new ArrayList<>();
+        switch (name) {
+            case "ui-hud" -> {
+                s.with("player", hero(real.player(), 0.72f, Status.BURNING | Status.WET));
+                s.with("focus", new Prop(1, "poi.cache", null, x + 60, y, 20, 14, "idle", 0, "Open the cache"));
+                s.with("markers", List.of(new Marker("objective", x + 900, y + 300), new Marker("vein", x - 70, y)));
+                events.add(new GameEvent.Notice("msg.cannot_pay"));
+                events.add(new GameEvent.Banked(42));
+            }
+            case "ui-surge" -> {
+                s.with("phase", RunPhase.SURGE).with("tideY", y + 214).with("channel", new Channel("crank", 0.4f));
+                s.with("mission", new Mission("Ore Quota: Iron", "Get back to the base and start the Ascender", 60, 60));
+                s.with("markers", List.of(new Marker("home", x - 700, y - 500)));
+                events.add(new GameEvent.PhaseChanged(RunPhase.OBJECTIVE, RunPhase.SURGE));
+                events.add(new GameEvent.BeatChanged(DirectorView.Beat.SURGE));
+            }
+            case "ui-siege" -> {
+                s.with("phase", RunPhase.SIEGE).with("siegeLeft", 31f).with("player", hero(real.player(), 0.17f, Status.CHILLED));
+                s.with("mission", new Mission("Quench the Mother", "Hold the base until the Ascender is ready", 1, 1));
+                s.with("bag", new Bag(bag().contents(), 140, 140));
+                real.swarm().spawn("boss.mother_furnace", arena.baseX() + 130, arena.groundY());
+                events.add(new GameEvent.Notice("msg.bag_full"));
+            }
+            case "ui-gate" -> top = p -> new GateScreen(services, p, "gate.t1_a");
+            case "ui-map" -> top = p -> new MapScreen(services, p, false);
+            case "ui-travel" -> {
+                s.with("focus", new Prop(1, "prop.gate", "gate.t1_b", x, y, 58, 60, "open", 1, "Travel"));
+                top = p -> new MapScreen(services, p, true);
+            }
+            case "ui-levelup" -> s.with("offer", List.of(new Card("up.blood_iron", 2), new Card("up.conductor", 1), new Card("up.rock_shield", 1)));
+            case "ui-pause" -> top = p -> new PauseScreen(services, p);
+            case "ui-leave" -> top = p -> new ConfirmScreen(services, "Leave now?", PauseScreen.loss(p.run()), "Leave", () -> { });
+            case "ui-briefing" -> top = p -> new BriefingScreen(services, p.run());
+            case "ui-build" -> { }
+            default -> top = p -> new BuildingScreen(services, p, "bld." + name.substring(3));
+        }
+        PlayScreen play = new PlayScreen(services, s.run(), (_, run) -> new PlayerInput(name.equals("ui-hud") ? PlayerInput.DRILL : 0,
+                run.player().body().centerX() + 70, run.player().body().centerY() + 20));
+        // What a player has seen after a while: a ragged band down to a little below.
+        play.reveal((wx, wy) -> Math.abs(wx - x) < 700 - (wy - y) * 0.2f + 300 * BiomeStrip.noise(wx / 160.0, wy / 160.0, 1) && wy < y + 420);
+        Function<PlayScreen, Screen> opened = top;
+        return new Opening(services, play, () -> {
+            events.forEach(play::event);
+            Screen menu = opened.apply(play);
+            if (menu != null) {
+                services.screens().push(menu);
+            } else if (name.equals("ui-build")) {
+                play.buildMode().toggle();
+            }
+        });
+    }
+
+    /** The real prospector with other numbers. */
+    private static PlayerView hero(PlayerView real, float health, int status) {
+        List<PlayerView.WeaponView> weapons = List.of(new PlayerView.WeaponView("wpn.rivet_gun", 17, 24, 0),
+                new PlayerView.WeaponView("wpn.scattergun", 0, 6, 0.4f));
+        Map<String, Object> answers = Map.of("health", health * 120, "maxHealth", 120f, "status", status, "air", 0.55f, "fuel", 0.4f,
+                "weapons", weapons, "utility", "tool.siphon", "utilityAmount", 240, "utilityMat", Mat.LAVA, "barrier", 20f);
+        return (PlayerView) Proxy.newProxyInstance(PlayerView.class.getClassLoader(), new Class<?>[] {PlayerView.class}, (_, method, args) -> {
+            Object answer = answers.get(method.getName());
+            return answer != null ? answer : method.invoke(real, args);
+        });
+    }
+
+    /** The gates of the world, some of them found; in a world without any, one far away and one here. */
+    private static List<GateView> gates(Run run, int x, int y) {
+        List<GateView> all = new ArrayList<>();
+        all.add(new GateView("gate.base", run.layout().baseX() - 60, run.layout().groundY(), true, true, 1, false));
+        int n = 0;
+        for (Place p : run.layout().places(Place.Type.GATE)) {
+            n++;
+            all.add(new GateView(p.ref(), p.x(), p.y(), n < 6, n == 1 || n == 2 || n == 4, 0, n == 5));
+        }
+        if (n == 0) {
+            all.add(new GateView("gate.t1_a", x - 1300, y + 40, false, false, 0.25f, false));
+        }
+        return all;
     }
 }

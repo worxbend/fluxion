@@ -10,19 +10,38 @@ import io.worxbend.lodeember.client.input.Action;
 import io.worxbend.lodeember.client.input.InputState;
 import io.worxbend.lodeember.client.render.GameRenderer;
 import io.worxbend.lodeember.core.api.Command;
+import io.worxbend.lodeember.core.api.GameEvent;
+import io.worxbend.lodeember.core.api.GateView;
 import io.worxbend.lodeember.core.api.PlayerInput;
+import io.worxbend.lodeember.core.api.PlayerView;
+import io.worxbend.lodeember.core.api.Prop;
 import io.worxbend.lodeember.core.api.Run;
+import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.scenario.Scenario;
+import java.util.List;
+import java.util.function.BiPredicate;
 
-/** Drives a run and shows it with the HUD on top. */
+/** Drives a run and shows it with the HUD on top. Menus over it hold the run still until they close. */
 public final class PlayScreen implements Screen {
+    /** What a press during a hit-stop must not lose. */
+    private static final int PRESSES = PlayerInput.JUMP | PlayerInput.FIRE | PlayerInput.UTILITY | PlayerInput.INTERACT | PlayerInput.RELOAD;
+    /** Ticks between death and the summary. */
+    private static final int LAST_LOOK = 70;
+
     private final Services services;
     private final Run run;
     private final Scenario.Script script;
     private final GameRenderer renderer;
     private final RunAudio audio;
+    private final BuildMode build;
     private final Hud hud;
     private TextureRegion picture;
+    /** A menu of ours holds the run. */
+    private boolean halted;
+    private boolean lostFocus;
+    private BiPredicate<Integer, Integer> revealed = (_, _) -> false;
+    private int kept;
+    private int sinceEnd;
 
     /** @param script plays instead of the person at the keyboard; may be null */
     public PlayScreen(Services services, Run run, Scenario.Script script) {
@@ -30,39 +49,208 @@ public final class PlayScreen implements Screen {
         this.run = run;
         this.script = script;
         renderer = GameRenderer.create(services.sprites(), services.settings());
+        services.audio().seed(run.spec().seed());
         audio = new RunAudio(services.audio());
-        hud = new Hud(run);
+        build = new BuildMode(services, run);
+        hud = new Hud(services, run, renderer, audio.captions(), build);
+    }
+
+    Run run() {
+        return run;
     }
 
     @Override
     public void tick(InputState in) {
-        if (in.pressed(Action.PAUSE)) {
-            run.command(new Command.Pause(true));
-            services.screens().push(new PauseScreen(services, run));
-            return;
+        if (halted) {
+            halted = false;
+            run.command(new Command.Pause(false));
         }
-        if (in.pressed(Action.WEAPON_1)) {
-            run.command(new Command.SelectWeapon(0));
-        }
-        if (in.pressed(Action.WEAPON_2)) {
-            run.command(new Command.SelectWeapon(1));
-        }
-        if (renderer.holdsTime()) {
-            return;
-        }
-        PlayerInput input = script != null ? script.input(run.tick(), run)
-                : in.toPlayer(renderer.worldX(in.mouseX()), renderer.worldY(in.mouseY()));
-        run.tick(input);
-        run.drain(e -> {
-            renderer.event(e);
-            audio.event(e, run);
-            hud.event(e);
-        });
-        renderer.tick(run);
-        audio.tick(run);
         if (run.phase().ended()) {
-            services.screens().show(new SummaryScreen(services, run.phase(), run.spec(), run.summary()));
+            end();
+            return;
         }
+        if (!run.offer().isEmpty()) {
+            build.off();
+            services.screens().push(new LevelUpScreen(services, this));
+            return;
+        }
+        if (lostFocus) {
+            lostFocus = false;
+            open(new PauseScreen(services, this));
+            return;
+        }
+        if (keys(in)) {
+            return;
+        }
+        PlayerInput input = script != null ? script.input(run.tick(), run) : hands(in);
+        if (renderer.holdsTime()) {
+            kept |= input.buttons() & PRESSES;
+            return;
+        }
+        run.tick(new PlayerInput(input.buttons() | kept, input.aimX(), input.aimY()));
+        kept = 0;
+        drain();
+        watch();
+        hud.tick();
+        audio.tick(run);
+    }
+
+    private PlayerInput hands(InputState in) {
+        float x = pointerX(in);
+        float y = pointerY(in);
+        PlayerInput input = in.toPlayer(x, y, run.player().body().onGround);
+        if (!build.on()) {
+            return input;
+        }
+        build.tick(in, x, y);
+        return new PlayerInput(input.buttons() & ~(PlayerInput.FIRE | PlayerInput.DRILL | PlayerInput.INTERACT), x, y);
+    }
+
+    private float pointerX(InputState in) {
+        return renderer.worldX(in.mouseX() / services.canvas().zoom());
+    }
+
+    private float pointerY(InputState in) {
+        return renderer.worldY(in.mouseY() / services.canvas().zoom());
+    }
+
+    /** True if something was opened. */
+    private boolean keys(InputState in) {
+        if (in.pressed(Action.PAUSE)) {
+            if (build.on()) {
+                build.toggle();
+                return false;
+            }
+            open(new PauseScreen(services, this));
+            return true;
+        }
+        if (in.pressed(Action.MAP)) {
+            open(new MapScreen(services, this, false));
+            return true;
+        }
+        if (in.pressed(Action.BUILD)) {
+            build.toggle();
+        }
+        if (in.pressed(Action.SWAP_UTILITY)) {
+            run.command(new Command.SwapUtility());
+        }
+        if (build.on()) {
+            return false;
+        }
+        weapons(in);
+        return in.pressed(Action.INTERACT) && use(run.focus());
+    }
+
+    private void weapons(InputState in) {
+        List<PlayerView.WeaponView> all = run.player().weapons();
+        int now = run.player().weaponSlot();
+        int slot = now;
+        if (in.pressed(Action.WEAPON_1)) {
+            slot = 0;
+        } else if (in.pressed(Action.WEAPON_2)) {
+            slot = 1;
+        } else if (in.wheel() != 0 || in.pressed(Action.NEXT_WEAPON)) {
+            slot = 1 - now;
+        }
+        if (slot != now && slot < all.size() && all.get(slot) != null) {
+            run.command(new Command.SelectWeapon(slot));
+        }
+    }
+
+    /** Opens what E shows here. Everything that has no screen is the simulation's. */
+    private boolean use(Prop focus) {
+        if (focus == null) {
+            return false;
+        }
+        if (focus.type().startsWith("bld.")) {
+            open(new BuildingScreen(services, this, focus.type()));
+            return true;
+        }
+        if (focus.type().equals("prop.board")) {
+            open(new BriefingScreen(services, run));
+            return true;
+        }
+        if (!focus.type().equals("prop.gate")) {
+            return false;
+        }
+        for (GateView g : run.gates()) {
+            if (!g.id().equals(focus.ref()) || g.dead()) {
+                continue;
+            }
+            if (g.powered()) {
+                open(new MapScreen(services, this, true));
+                return true;
+            }
+            // Once the Deep is awake no fuel helps: E belongs to the crank.
+            if (run.phase() != RunPhase.SURGE && run.phase() != RunPhase.SIEGE) {
+                open(new GateScreen(services, this, g.id()));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Holds the run and puts a screen on top. */
+    private void open(Screen screen) {
+        run.command(new Command.Pause(true));
+        // A running simulation takes commands at the start of a tick; a halted one does nothing else in it.
+        run.tick(PlayerInput.NONE);
+        halted = true;
+        drain();
+        services.screens().push(screen);
+    }
+
+    /** For the screens on top: carries out a decision and shows what comes of it. */
+    void command(Command command) {
+        run.command(command);
+        drain();
+    }
+
+    /** Lets effects play on while the run is held. */
+    void watch() {
+        renderer.tick(run);
+    }
+
+    /** Has the player seen this spot? */
+    boolean explored(int x, int y) {
+        return revealed.test(x, y) || renderer.explored(x, y);
+    }
+
+    /** Shows more of the map than has been seen, for scenarios. */
+    void reveal(BiPredicate<Integer, Integer> spots) {
+        revealed = spots;
+    }
+
+    BuildMode buildMode() {
+        return build;
+    }
+
+    private void drain() {
+        run.drain(this::event);
+    }
+
+    void event(GameEvent e) {
+        renderer.event(e);
+        audio.event(e, run);
+        hud.event(e);
+    }
+
+    private void end() {
+        if (run.phase() == RunPhase.FAILED && sinceEnd++ < LAST_LOOK) {
+            watch();
+            return;
+        }
+        services.screens().show(new SummaryScreen(services, SummaryScreen.Outcome.of(run)));
+    }
+
+    @Override
+    public boolean ownPointer() {
+        return !build.on() && !run.phase().ended();
+    }
+
+    @Override
+    public void away() {
+        lostFocus = script == null && !run.phase().ended();
     }
 
     @Override
@@ -72,19 +260,12 @@ public final class PlayScreen implements Screen {
 
     @Override
     public void draw(Canvas c) {
-        c.image(picture, 0, 0);
-        hud.draw(c);
-        reticle(c, run.player().aimX() - renderer.worldX(0), run.player().aimY() - renderer.worldY(0));
-    }
-
-    private static void reticle(Canvas c, float aimX, float aimY) {
-        int x = Math.round(aimX);
-        int y = Math.round(aimY);
-        c.fill(x, y, 1, 1, Palette.BONE[5], 1);
-        c.fill(x - 7, y, 4, 1, Palette.BONE[4], 1);
-        c.fill(x + 4, y, 4, 1, Palette.BONE[4], 1);
-        c.fill(x, y - 7, 1, 4, Palette.BONE[4], 1);
-        c.fill(x, y + 4, 1, 4, Palette.BONE[4], 1);
+        c.world(picture, 0xffffff);
+        if (services.screens().top() == this && !run.phase().ended()) {
+            hud.draw(c);
+        } else if (run.phase() == RunPhase.FAILED) {
+            c.dim(Palette.INK[0], Math.min(0.8f, sinceEnd / (float) LAST_LOOK));
+        }
     }
 
     @Override

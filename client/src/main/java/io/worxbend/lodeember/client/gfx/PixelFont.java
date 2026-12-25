@@ -1,11 +1,13 @@
 package io.worxbend.lodeember.client.gfx;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * The game's own proportional 7 px font, as grids. No GL here, so tests can measure text. Rows 7 and 8 are descenders.
- * Glyphs still missing are listed in art-audio.md section 8.
+ * Pictures such as arrows and mouse buttons are in {@link Glyph}.
  */
 public final class PixelFont {
     public static final int HEIGHT = 9;
@@ -82,6 +84,23 @@ public final class PixelFont {
                 . .. . # ..#. .#.. ... ..#.. . .#.. #. .#
                 . .# # . .... #... ... ..... . #... #. .#
                 # #. . # ..#. #... ... ..... . #..# .# #.""");
+        strip("\";#=*<>[]_", """
+                #.# . ..... ... ..... ...# #... ## ## ....
+                #.# . .#.#. ... ..#.. ..#. .#.. #. .# ....
+                ... # ##### ### #.#.# .#.. ..#. #. .# ....
+                ... . .#.#. ... .###. #... ...# #. .# ....
+                ... . ##### ### #.#.# .#.. ..#. #. .# ....
+                ... # .#.#. ... ..#.. ..#. .#.. #. .# ....
+                ... # ..... ... ..... ...# #... ## ## ####
+                ... # ..... ... ..... .... .... .. .. ....""");
+        strip("|~@^$`\\", """
+                # ..... .###. .#. ..#.. #. #...
+                # ..... #...# #.# .#### .# .#..
+                # .#..# #.### ... #.#.. .. .#..
+                # #.##. #.#.# ... .###. .. ..#.
+                # ..... #.### ... ..#.# .. ..#.
+                # ..... #.... ... ####. .. ...#
+                # ..... .###. ... ..#.. .. ...#""");
     }
 
     private PixelFont() {}
@@ -115,6 +134,33 @@ public final class PixelFont {
     /** Pixels to the start of the next character. */
     public static int advance(char c) {
         return c == ' ' ? SPACE : glyph(c)[0].length() + 1;
+    }
+
+    /** Breaks text into lines no wider than this. A single word that is too long gets a line of its own. */
+    public static List<String> wrap(String text, int width) {
+        List<String> lines = new ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split(" ")) {
+            if (!line.isEmpty() && width(line + " " + word) > width) {
+                lines.add(line.toString());
+                line.setLength(0);
+            }
+            line.append(line.isEmpty() ? "" : " ").append(word);
+        }
+        lines.add(line.toString());
+        return lines;
+    }
+
+    /** The text, or its start and two dots if it does not fit. */
+    public static String fit(String text, int width) {
+        if (width(text) <= width) {
+            return text;
+        }
+        int n = text.length();
+        while (n > 0 && width(text.substring(0, n).stripTrailing() + "..") > width) {
+            n--;
+        }
+        return text.substring(0, n).stripTrailing() + "..";
     }
 
     public static int width(String text) {

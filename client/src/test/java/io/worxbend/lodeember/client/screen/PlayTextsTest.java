@@ -1,0 +1,181 @@
+package io.worxbend.lodeember.client.screen;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.worxbend.lodeember.client.input.Action;
+import io.worxbend.lodeember.client.input.Bindings;
+import io.worxbend.lodeember.core.api.BagView;
+import io.worxbend.lodeember.core.api.Bonus;
+import io.worxbend.lodeember.core.api.GameEvent;
+import io.worxbend.lodeember.core.api.Run;
+import io.worxbend.lodeember.core.api.RunSpec;
+import io.worxbend.lodeember.core.api.Stat;
+import io.worxbend.lodeember.core.cell.Mat;
+import io.worxbend.lodeember.core.meta.BuildingDef;
+import io.worxbend.lodeember.core.meta.Buildings;
+import io.worxbend.lodeember.core.meta.ContractTypes;
+import io.worxbend.lodeember.core.meta.Profile;
+import io.worxbend.lodeember.core.meta.SaveStores;
+import io.worxbend.lodeember.core.run.Expedition;
+import io.worxbend.lodeember.core.run.RunSetup;
+import io.worxbend.lodeember.core.scenario.Arena;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+/** What the screens say, checked without a window. */
+class PlayTextsTest {
+    private static final int LARGE_W = 320;
+
+    private final Arena arena = new Arena();
+    private final Expedition real = Expedition.start(new RunSetup(RunSpec.first(1), Profile.fresh(1), SaveStores.memory(Profile.fresh(1)), arena),
+            _ -> { });
+
+    @AfterEach
+    void close() {
+        real.close();
+    }
+
+    private record Bag(Map<String, Integer> contents, int used, int capacity) implements BagView {
+        @Override
+        public int count(String id) {
+            return contents.getOrDefault(id, 0);
+        }
+    }
+
+    @Test
+    void numbersReadWell() {
+        assertEquals("0:42", Texts.clock(41.2f));
+        assertEquals("1:05", Texts.clock(65));
+        assertEquals("0:00", Texts.clock(0));
+        assertEquals("1.3", Texts.number(1.3f));
+        assertEquals("+10%", Texts.value(Bonus.percent(Stat.WEAPON_DAMAGE, 0.1f)));
+        assertEquals("-20%", Texts.value(Bonus.percent(Stat.STRUCTURE_COST, -0.2f)));
+        assertEquals("25%", Texts.value(Bonus.set(Stat.RECALL_LOSS, 0.25f)));
+        assertEquals("msg.from_the_future", Texts.message("msg.from_the_future"));
+    }
+
+    @Test
+    void everyBuildingBonusHasAName() {
+        for (BuildingDef d : Buildings.ALL.all()) {
+            for (int level = 1; level <= d.maxLevel(); level++) {
+                for (Bonus b : d.bonuses(level)) {
+                    String name = Texts.stat(b.stat());
+                    assertTrue(Character.isUpperCase(name.charAt(0)), b.stat() + " is shown as " + name);
+                }
+            }
+        }
+    }
+
+    @Test
+    void cluesOnCardsNameTheGoal() {
+        assertEquals("Bring together 60 iron", ContractCard.objective(RunSpec.first(1)));
+        ContractTypes.ALL.all().forEach(d -> assertFalse(
+                ContractCard.objective(new RunSpec(1, d.id(), 4, "res.gold", 3, 1, false)).isBlank()));
+    }
+
+    @Test
+    void aGateCostsLessTheMoreItWasCranked() {
+        assertEquals(20, GateScreen.units(20, 0, false));
+        assertEquals(10, GateScreen.units(20, 0, true));
+        assertEquals(5, GateScreen.units(20, 0.75f, false));
+        assertEquals(1, GateScreen.units(4, 0.99f, true));
+    }
+
+    @Test
+    void buildingsSayWhatIsMissing() {
+        BuildingDef vault = Buildings.ALL.get("bld.vault");
+        Profile poor = Profile.fresh(1).withBuildings(Map.of("bld.hearth", 2));
+        assertEquals("Not enough ore", BuildingScreen.refusal(vault, poor));
+        assertNull(BuildingScreen.refusal(vault, poor.withBank(Map.of("res.iron", 80, "res.coal", 30))));
+        assertEquals("Needs Hearth level 2", BuildingScreen.refusal(vault, Profile.fresh(1).withBank(Map.of("res.iron", 999, "res.coal", 999))));
+        assertEquals("Needs 2 Seals", BuildingScreen.refusal(Buildings.ALL.get("bld.hearth"), poor.withBuildings(Map.of())));
+        assertEquals("Fully upgraded", BuildingScreen.refusal(vault, poor.withBuildings(Map.of("bld.vault", 5))));
+        assertNull(BuildingScreen.refusal(Buildings.ALL.get("bld.medbay"), Profile.fresh(1).withBank(Map.of("res.iron", 40, "res.coal", 20))));
+    }
+
+    @Test
+    void leavingTellsWhereTheBagGoes() {
+        Run run = new Staged(real).with("bag", new Bag(Map.of("res.iron", 12, "res.coal", 5), 17, 100)).run();
+        assertTrue(PauseScreen.loss(run).contains("banked first: 17 units"));
+        real.player().teleport(arena.baseX() + 300, arena.groundY());
+        assertTrue(PauseScreen.loss(run).contains("You lose the 17 units"));
+        assertTrue(PauseScreen.loss(new Staged(real).with("bag", new Bag(Map.of(), 0, 100)).run()).contains("Your bag is empty"));
+    }
+
+    @Test
+    void hintsFitTheScreenWithLargeText() {
+        Bindings bindings = new Bindings();
+        for (String text : new Hints(real, _ -> { }).texts()) {
+            List<String> lines = Rich.width(bindings, text) <= LARGE_W - 20 ? List.of(text) : Hud.halves(text);
+            for (String line : lines) {
+                assertTrue(Rich.width(bindings, line) <= LARGE_W - 4, line + " is " + Rich.width(bindings, line));
+            }
+        }
+    }
+
+    @Test
+    void keysInTextsFollowTheBindings() {
+        Bindings bindings = new Bindings();
+        int before = Rich.width(bindings, "{INTERACT} opens");
+        bindings.bind(Action.INTERACT, com.badlogic.gdx.Input.Keys.SPACE);
+        assertNotEquals(before, Rich.width(bindings, "{INTERACT} opens"));
+    }
+
+    private static void ticks(Hints h, int n) {
+        for (int i = 0; i < n; i++) {
+            h.tick();
+        }
+    }
+
+    @Test
+    void aHintStaysUntilItIsFollowedAndNeverComesBack() {
+        List<String> learned = new ArrayList<>();
+        real.player().teleport(arena.baseX() + 300, arena.groundY());
+        Hints h = new Hints(new Staged(real).with("phase", io.worxbend.lodeember.core.api.RunPhase.OBJECTIVE)
+                .with("profile", new Profile(Map.of(), Map.of(), Set.of(), Map.of(), 0, 0, 0, 1, Set.of("hint.move"), 1)).run(), learned::add);
+        ticks(h, 20);
+        assertEquals("Hold {DRILL} to drill", h.current(), "walking was learnt in an earlier run");
+        h.event(new GameEvent.Dug(Mat.STONE, 60, 0, 0));
+        ticks(h, 600);
+        assertEquals("Hold {DRILL} to drill", h.current());
+        h.event(new GameEvent.Dug(Mat.STONE, 60, 0, 0));
+        ticks(h, 20);
+        assertEquals(List.of("hint.drill"), learned);
+        assertNotEquals("Hold {DRILL} to drill", h.current());
+    }
+
+    @Test
+    void oreNearbyIsExplainedForAsLongAsItIsNear() {
+        Profile skilled = new Profile(Map.of(), Map.of(), Set.of(), Map.of(), 0, 0, 0, 1, Set.of("hint.move", "hint.drill"), 1);
+        Hints h = new Hints(new Staged(real).with("profile", skilled).run(), _ -> { });
+        ticks(h, 20);
+        assertNull(h.current());
+        for (int x = 0; x < 20; x++) {
+            for (int y = 0; y < 20; y++) {
+                real.world().put(arena.baseX() + 40 + x, arena.groundY() + 5 + y, Mat.BLASTSPAR);
+            }
+        }
+        ticks(h, 20);
+        assertEquals("Heat sets it off. Wet it, or tap the drill", h.current());
+        real.player().teleport(arena.baseX() - 200, arena.groundY());
+        ticks(h, 400);
+        assertNull(h.current());
+    }
+
+    @Test
+    void volumesMoveInTenths() {
+        assertEquals(0.6f, SettingsScreen.step(0.7f, -1, 0), 1e-6);
+        assertEquals(0, SettingsScreen.step(0, -1, 0));
+        assertEquals(1, SettingsScreen.step(1, 1, 0));
+        assertEquals(0.6f, SettingsScreen.step(0.6f, -1, 0.6f), 1e-6);
+        assertEquals(0.8f, SettingsScreen.step(0.84f, 0, 0), 1e-6);
+    }
+}

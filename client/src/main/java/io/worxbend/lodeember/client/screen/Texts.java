@@ -1,0 +1,83 @@
+package io.worxbend.lodeember.client.screen;
+
+import io.worxbend.lodeember.core.api.Bonus;
+import io.worxbend.lodeember.core.api.Stat;
+import java.util.Locale;
+import java.util.Map;
+
+/** Words for ids and numbers. */
+final class Texts {
+    private static final Map<String, String> MESSAGES = Map.ofEntries(
+            Map.entry("msg.not_ready", "Not now"),
+            Map.entry("msg.bag_full", "Bag full"),
+            Map.entry("msg.cannot_pay", "Not enough ore"),
+            Map.entry("msg.no_room", "No room here"),
+            Map.entry("msg.limit_reached", "Limit reached"),
+            Map.entry("msg.wake_warning", "Finishing this will wake the Deep"),
+            Map.entry("msg.gate_unpowered", "That gate has no power"),
+            Map.entry("msg.save_failed", "The save could not be written. Check the disk"),
+            Map.entry("msg.vein_found", "The ground shifts: a new vein, marked on the map"));
+
+    private static final Map<Stat, String> STATS = Map.ofEntries(
+            Map.entry(Stat.MAX_HEALTH, "Health"), Map.entry(Stat.BASE_HEAL, "Healing per second"), Map.entry(Stat.REVIVES, "Revives per run"),
+            Map.entry(Stat.BAG, "Bag"), Map.entry(Stat.PICKUP_RADIUS, "Pickup reach"), Map.entry(Stat.WEAPON_DAMAGE, "Weapon damage"),
+            Map.entry(Stat.DRILL_POWER, "Drill power"), Map.entry(Stat.REROLLS, "Card rerolls per run"), Map.entry(Stat.GATE_FUEL, "Gate fuel"),
+            Map.entry(Stat.GATE_CRANK, "Seconds to crank"), Map.entry(Stat.RECALL_LOSS, "Lost by a recall"),
+            Map.entry(Stat.STRUCTURE_COST, "Price of structures"), Map.entry(Stat.RAMPART_TURRETS, "Turrets in the siege"),
+            Map.entry(Stat.RAMPART_TURRET_DAMAGE, "Turret damage"), Map.entry(Stat.RAMPART_HEALTH, "Wall health"));
+
+    private Texts() {}
+
+    /** Unknown ids are shown as they are, so that a mismatch is seen. */
+    static String message(String id) {
+        return MESSAGES.getOrDefault(id, id);
+    }
+
+    static String stat(Stat stat) {
+        return STATS.getOrDefault(stat, stat.name().toLowerCase(Locale.ROOT).replace('_', ' '));
+    }
+
+    static String value(Bonus b) {
+        if (b.op() == Bonus.Op.PERCENT) {
+            return (b.amount() > 0 ? "+" : "") + Math.round(b.amount() * 100) + "%";
+        }
+        return switch (b.stat()) {
+            case RECALL_LOSS -> Math.round(b.amount() * 100) + "%";
+            case RAMPART_TURRET_DAMAGE -> "x" + number(b.amount());
+            default -> number(b.amount());
+        };
+    }
+
+    /** At most one digit after the point, none if it is whole. */
+    static String number(float x) {
+        return x == Math.round(x) ? Integer.toString(Math.round(x)) : String.format(Locale.ROOT, "%.1f", x);
+    }
+
+    /** Minutes and seconds, rounded up, so that a countdown ends at 0:00. */
+    static String clock(float seconds) {
+        int s = Math.max(0, (int) Math.ceil(seconds - 1e-3));
+        return s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60;
+    }
+
+    /** What the player is waiting for, by {@code Channel} id. */
+    static String channel(String id) {
+        return switch (id) {
+            case "recall" -> "Recalling";
+            case "teleport" -> "Opening the gate";
+            case "crank" -> "Cranking";
+            case "repair" -> "Repairing";
+            case "leave" -> "Leaving early";
+            default -> id;
+        };
+    }
+
+    static String roman(int n) {
+        return switch (n) {
+            case 1 -> "I";
+            case 2 -> "II";
+            case 3 -> "III";
+            case 4 -> "IV";
+            default -> Integer.toString(n);
+        };
+    }
+}

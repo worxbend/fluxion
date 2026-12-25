@@ -13,6 +13,14 @@ public interface Screen extends Disposable {
 
     void draw(Canvas c);
 
+    /** True if it draws a pointer of its own instead of the system's. */
+    default boolean ownPointer() {
+        return false;
+    }
+
+    /** The window lost the focus or was hidden. */
+    default void away() {}
+
     /** True if the screen below should still be drawn. */
     default boolean overlay() {
         return false;

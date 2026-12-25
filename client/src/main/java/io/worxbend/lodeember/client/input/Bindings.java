@@ -2,7 +2,11 @@ package io.worxbend.lodeember.client.input;
 
 import com.badlogic.gdx.Input.Buttons;
 import com.badlogic.gdx.Input.Keys;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Which codes trigger which action, up to two each. A mouse button is stored as a negative code. */
@@ -40,11 +44,115 @@ public final class Bindings {
         return -1 - button;
     }
 
+    /** Replaces both codes. */
     public void bind(Action action, int... newCodes) {
-        codes.put(action, newCodes);
+        codes.put(action, newCodes.clone());
     }
 
     public int[] codes(Action action) {
         return codes.get(action);
+    }
+
+    /**
+     * Puts a code into the first or second place of an action. A code the action has already moves there.
+     *
+     * @param slot 0 or 1
+     */
+    public void set(Action action, int slot, int code) {
+        int[] old = codes.get(action);
+        int other = old.length > 1 - slot ? old[1 - slot] : code;
+        if (other == code) {
+            bind(action, code);
+        } else {
+            bind(action, slot == 0 ? new int[] {code, other} : new int[] {other, code});
+        }
+    }
+
+    /** Empties a place. The last code of an action stays: an action nobody can trigger helps nobody. */
+    public boolean clear(Action action, int slot) {
+        int[] old = codes.get(action);
+        if (old.length < 2) {
+            return false;
+        }
+        bind(action, old[1 - slot]);
+        return true;
+    }
+
+    /** The other actions of the same kind, game or menu, that this action shares a code with. */
+    public List<Action> conflicts(Action action) {
+        List<Action> found = new ArrayList<>();
+        for (Action other : Action.values()) {
+            if (other != action && other.menu == action.menu && shares(action, other)) {
+                found.add(other);
+            }
+        }
+        return found;
+    }
+
+    private boolean shares(Action a, Action b) {
+        for (int x : codes.get(a)) {
+            for (int y : codes.get(b)) {
+                if (x == y) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** As a new player finds them. */
+    public void reset() {
+        Bindings fresh = new Bindings();
+        codes.putAll(fresh.codes);
+    }
+
+    /** What to show on a key cap, short. */
+    public static String name(int code) {
+        return switch (code) {
+            case Keys.ESCAPE -> "Esc";
+            case Keys.SHIFT_LEFT -> "Shift";
+            case Keys.SHIFT_RIGHT -> "R Shift";
+            case Keys.CONTROL_LEFT -> "Ctrl";
+            case Keys.CONTROL_RIGHT -> "R Ctrl";
+            case Keys.ALT_LEFT -> "Alt";
+            case Keys.ALT_RIGHT -> "R Alt";
+            case Keys.BACKSPACE -> "Backspace";
+            case -1 -> "LMB";
+            case -2 -> "RMB";
+            case -3 -> "MMB";
+            default -> code < 0 ? "Mouse " + -code : Keys.toString(code) == null ? "Key " + code : Keys.toString(code);
+        };
+    }
+
+    /** Text for the settings file. Mouse buttons are {@code Mouse1} and so on. */
+    static String write(int code) {
+        return code < 0 ? "Mouse" + -code : Keys.toString(code);
+    }
+
+    /** @return {@link Keys#UNKNOWN} for text that names nothing */
+    static int read(String text) {
+        if (text.matches("Mouse[1-9]")) {
+            return -(text.charAt(5) - '0');
+        }
+        int code = Keys.valueOf(text);
+        return code < 0 ? Keys.UNKNOWN : code;
+    }
+
+    /** Names of the codes of every action, for saving. */
+    public Map<String, List<String>> toNames() {
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        codes.forEach((action, list) -> out.put(action.name(), Arrays.stream(list).mapToObj(Bindings::write).toList()));
+        return out;
+    }
+
+    /** Takes over what makes sense; actions that are missing or damaged keep what they have. */
+    public void fromNames(Map<String, List<String>> names) {
+        for (Action action : Action.values()) {
+            int[] list = names.getOrDefault(action.name(), List.of()).stream().mapToInt(Bindings::read)
+                    .filter(c -> c != Keys.UNKNOWN).distinct().limit(2).toArray();
+            if (list.length > 0) {
+                bind(action, list);
+            }
+        }
     }
 }
