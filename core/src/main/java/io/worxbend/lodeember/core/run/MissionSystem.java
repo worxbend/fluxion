@@ -1,38 +1,97 @@
 package io.worxbend.lodeember.core.run;
 
+import io.worxbend.lodeember.core.api.Channel;
+import io.worxbend.lodeember.core.api.GameEvent;
+import io.worxbend.lodeember.core.api.Marker;
 import io.worxbend.lodeember.core.api.MissionView;
-import io.worxbend.lodeember.core.api.RunContext;
-import io.worxbend.lodeember.core.meta.ContractTypes;
-import io.worxbend.lodeember.core.meta.Resources;
+import io.worxbend.lodeember.core.api.RunPhase;
+import io.worxbend.lodeember.core.api.RunSpec;
+import java.util.ArrayList;
+import java.util.List;
 
-/** Placeholder: shows the ore quota but never completes. To be written by the progression workstream. */
+/** Runs the contract, warns before it wakes the Deep, and says what to do next. */
 final class MissionSystem implements MissionView {
-    private final RunContext ctx;
+    private static final float WARN_AT = 0.8f;
 
-    MissionSystem(RunContext ctx) {
-        this.ctx = ctx;
+    private final Expedition run;
+    private final Contract contract;
+    private boolean warned;
+
+    MissionSystem(Expedition run) {
+        this.run = run;
+        RunSpec spec = run.spec();
+        contract = switch (spec.contractId()) {
+            case "msn.haul" -> new HaulContract(run);
+            case "msn.crucible" -> new CrucibleContract(run);
+            case "msn.boilers" -> new BoilersContract(run);
+            case "msn.queen" -> new QueenContract(run);
+            default -> throw new IllegalArgumentException("Unknown contract: " + spec.contractId());
+        };
+        run.events().on(GameEvent.EnemyKilled.class, k -> {
+            if (k.type().equals(QueenContract.BOSS)) {
+                run.bank().commit(run.profile().withHazard(3));
+            }
+        });
     }
 
-    void tick() {}
+    void tick() {
+        if (contract.complete()) {
+            return;
+        }
+        contract.tick();
+        if (!warned && !contract.complete() && contract.progress01() >= WARN_AT) {
+            warned = true;
+            run.notice("msg.wake_warning");
+            run.events().cue("sfx.collapse", run.player().body().centerX(), run.player().body().centerY());
+        }
+    }
+
+    Contract contract() {
+        return contract;
+    }
+
+    Channel channel() {
+        return contract.channel();
+    }
+
+    List<Marker> markers() {
+        List<Marker> out = new ArrayList<>();
+        out.add(new Marker("home", run.layout().baseX() + Base.ASCENDER, run.layout().groundY()));
+        if (!contract.complete()) {
+            contract.markers(out);
+        }
+        return out;
+    }
 
     @Override
     public String title() {
-        return ContractTypes.ALL.get(ctx.spec().contractId()).name() + ": "
-                + Resources.ALL.get(ctx.spec().resourceId()).name();
+        return contract.title();
     }
 
     @Override
     public String task() {
-        return "Hold " + target() + " " + Resources.ALL.get(ctx.spec().resourceId()).name().toLowerCase(java.util.Locale.ROOT);
+        RunPhase phase = run.phase();
+        if (phase == RunPhase.SURGE) {
+            return run.atBase() ? "Start the Ascender" : "Outrun the tide to the Ascender";
+        }
+        if (phase == RunPhase.SIEGE) {
+            return !run.atBase() ? "Back to the base" : run.siegeLeft() > 0 ? "Hold the base" : "Board the Ascender";
+        }
+        return contract.task();
     }
 
     @Override
     public int done() {
-        return ctx.loot().bag().count(ctx.spec().resourceId());
+        return contract.done();
     }
 
     @Override
     public int target() {
-        return ctx.spec().target();
+        return contract.target();
+    }
+
+    @Override
+    public float progress01() {
+        return contract.complete() ? 1 : contract.progress01();
     }
 }

@@ -1,0 +1,253 @@
+package io.worxbend.lodeember.core.run;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.worxbend.lodeember.core.api.Command;
+import io.worxbend.lodeember.core.api.Damage;
+import io.worxbend.lodeember.core.api.DirectorView;
+import io.worxbend.lodeember.core.api.GameEvent;
+import io.worxbend.lodeember.core.api.Marker;
+import io.worxbend.lodeember.core.api.PlayerInput;
+import io.worxbend.lodeember.core.api.Prop;
+import io.worxbend.lodeember.core.api.RunPhase;
+import io.worxbend.lodeember.core.api.RunSpec;
+import io.worxbend.lodeember.core.cell.Mat;
+import io.worxbend.lodeember.core.meta.Profile;
+import io.worxbend.lodeember.core.phys.Blast;
+import io.worxbend.lodeember.core.scenario.Arena;
+import io.worxbend.lodeember.core.scenario.Scenario;
+import io.worxbend.lodeember.core.scenario.Scenarios;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** The three other contracts, the vein guard, places of interest, and the way out. */
+class ContractsTest {
+    private static List<Prop> props(Expedition run, String type) {
+        return run.props().stream().filter(p -> p.type().equals(type)).toList();
+    }
+
+    private static void press(Expedition run) {
+        RunRules.idle(run, 1);
+        RunRules.hold(run, PlayerInput.INTERACT, 1);
+        RunRules.idle(run, 1);
+    }
+
+    private static void healthy(Expedition run, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            RunRules.idle(run, 1);
+            run.player().heal(100);
+        }
+    }
+
+    @Test
+    void threeBoilersAreFedLitHeldAndDone() {
+        try (Expedition run = RunRules.scenario("boilers")) {
+            assertEquals("tool.siphon", lent(run), "a loaner siphon");
+            for (int i = 0; i < 3; i++) {
+                Prop b = props(run, "prop.boiler").get(i);
+                run.player().teleport(b.x(), b.y());
+                press(run);
+                assertTrue(run.mission().task().startsWith("Coal 8/8"), run.mission().task());
+                pour(run, b, 120);
+                healthy(run, 30);
+                // The water that reaches it runs in, and up to a second of condensing may have come on top.
+                assertEquals(130 / 200f, props(run, "prop.boiler").get(i).value01(), 0.08f);
+                // No more water anywhere: it condenses the rest, 10 cells a second.
+                healthy(run, 60 * 10);
+                assertEquals("Light the boiler", run.mission().task());
+                press(run);
+                healthy(run, 5);
+                assertEquals(DirectorView.Beat.SURGE, run.director().beat());
+                healthy(run, 15 * 60);
+                assertEquals(0.5f, props(run, "prop.boiler").get(i).value01(), 0.02f);
+                run.player().teleport(i == 0 ? b.x() + 200 : b.x() - 200, b.y());
+                healthy(run, 60);
+                assertEquals(0.5f, props(run, "prop.boiler").get(i).value01(), 0.02f, "pauses, keeps");
+                run.player().teleport(b.x(), b.y());
+                healthy(run, 16 * 60);
+                assertEquals(i + 1, run.mission().done());
+            }
+            assertEquals(RunPhase.SURGE, run.phase());
+            assertTrue(RunRules.noticed(run, "msg.wake_warning"));
+        }
+    }
+
+    private static String lent(Expedition run) {
+        RunRules.idle(run, 2);
+        return run.player().utility();
+    }
+
+    private static void pour(Expedition run, Prop at, int cells) {
+        for (int i = 0; i < cells; i++) {
+            run.world().put(at.x() - 10 + i % 20, at.y() - 30 + i / 20, Mat.WATER);
+        }
+    }
+
+    @Test
+    void aBittenBoilerStallsAndTheDrillRepairsIt() {
+        try (Expedition run = RunRules.scenario("boilers")) {
+            RunRules.idle(run, 2);
+            Prop b = props(run, "prop.boiler").getFirst();
+            run.player().teleport(b.x(), b.y());
+            press(run);
+            pour(run, b, 220);
+            healthy(run, 10);
+            press(run);
+            for (int i = 0; i < 400 && !props(run, "prop.boiler").getFirst().state().equals("broken"); i++) {
+                if (run.enemies().size() < 12) {
+                    run.swarm().spawn("enm.borer", b.x(), b.y());
+                }
+                healthy(run, 10);
+            }
+            assertEquals("broken", props(run, "prop.boiler").getFirst().state());
+            run.targets().blast(new Blast(b.x(), b.y() - 8, 200, 0, 100_000, 0, false));
+            healthy(run, 30);
+            run.player().teleport(b.x(), b.y());
+            for (int i = 0; i < 100; i++) {
+                run.tick(new PlayerInput(PlayerInput.DRILL, b.x(), b.y() - 20));
+                run.player().heal(100);
+            }
+            assertEquals("repair", run.channel().id());
+            for (int i = 0; i < 90; i++) {
+                run.tick(new PlayerInput(PlayerInput.DRILL, b.x(), b.y() - 20));
+                run.player().heal(100);
+            }
+            assertEquals("work", props(run, "prop.boiler").getFirst().state());
+        }
+    }
+
+    @Test
+    void theCrucibleFillsWithMoltenGoldAndTakesSolidGoldAtHalfValue() {
+        try (Expedition run = RunRules.scenario("crucible")) {
+            healthy(run, 240);
+            assertEquals(28 * 20, run.mission().done(), 28, "what was poured in, less what splashed");
+            int before = run.mission().done();
+            Prop vessel = props(run, "prop.crucible").getFirst();
+            run.player().teleport(vessel.x() - 36, vessel.y());
+            healthy(run, 2);
+            assertEquals("Throw in solid gold", run.focus().prompt());
+            press(run);
+            healthy(run, 10);
+            int used = 60 - run.bag().count("res.gold");
+            assertTrue(used >= (900 - before) / 8 - 1, "used " + used);
+            assertEquals(RunPhase.SURGE, run.phase());
+            assertEquals(900, run.mission().done());
+        }
+    }
+
+    @Test
+    void theQueenContractEndsWithHerDeath() {
+        RunSpec spec = new RunSpec(1, "msn.queen", 4, "res.heartstone", 1, 1, false);
+        try (Expedition run = Scenario.named("q", "").withWorld(new Arena()).withSpec(spec).start(1)) {
+            RunRules.stand(run, 300);
+            RunRules.idle(run, 2);
+            assertEquals(0, run.mission().done());
+            run.events().emit(new GameEvent.EnemyKilled("boss.mother_furnace", 0, 800, 300));
+            RunRules.idle(run, 1);
+            assertEquals(RunPhase.SURGE, run.phase());
+            assertEquals(3, run.profile().hazardUnlocked());
+        }
+    }
+
+    @Test
+    void finishingAtHomeSkipsTheClimbAndLeavingTheBasePausesTheCharge() {
+        try (Expedition run = RunRules.scenario("siege")) {
+            healthy(run, 3);
+            assertEquals(RunPhase.SIEGE, run.phase());
+            assertEquals(100, run.siegeLeft(), 0.2f);
+            assertEquals(DirectorView.Beat.SURGE, run.director().beat());
+            healthy(run, 60);
+            float left = run.siegeLeft();
+            run.player().teleport(run.layout().baseX() + 230, run.layout().groundY());
+            healthy(run, 60);
+            assertEquals(left, run.siegeLeft(), 0.03f);
+            assertEquals("Back to the base", run.mission().task());
+        }
+    }
+
+    @Test
+    void aSpentMountainGrowsANewVein() {
+        Scenario yard = Scenarios.all().get("haul");
+        try (Expedition run = yard.withSpec(new RunSpec(1, "msn.haul", 1, "res.coal", 60, 1, false)).start(3)) {
+            // The gallery is 350 px deep in rock on one side, and there is no coal at all.
+            run.player().teleport(run.layout().shaftX(), 680);
+            healthy(run, 120);
+            List<Marker> veins =
+                    run.markers().stream().filter(m -> m.type().equals("vein")).toList();
+            assertFalse(veins.isEmpty());
+            int cells = 0;
+            for (int i = 0; i < run.world().cells.length; i++) {
+                cells += (run.world().cells[i] & 0xFF) == Mat.COAL ? 1 : 0;
+            }
+            assertTrue(cells >= 1.5 * 960, "enough for the quota: " + cells);
+            float dx = veins.getFirst().x() - run.layout().shaftX();
+            float dy = veins.getFirst().y() - 672;
+            assertTrue(Math.sqrt(dx * dx + dy * dy) < 520);
+            int known = veins.size();
+            healthy(run, 300);
+            assertEquals(known, run.markers().stream().filter(m -> m.type().equals("vein")).count(), "and then it stops");
+        }
+    }
+
+    @Test
+    void aHandMadeWorldWithoutVeinsIsLeftAlone() {
+        try (Expedition run = RunRules.arena(Profile.fresh(1))) {
+            RunRules.stand(run, 300);
+            long before = run.world().hash();
+            healthy(run, 200);
+            assertEquals(before, run.world().hash());
+        }
+    }
+
+    @Test
+    void chestsShrinesAndGlowCapsGiveOnce() {
+        try (Expedition run = RunRules.scenario("nuggets")) {
+            Prop chest = props(run, "poi.cache").getFirst();
+            run.player().teleport(chest.x(), chest.y());
+            press(run);
+            assertEquals("open", props(run, "poi.cache").getFirst().state());
+            healthy(run, 90);
+            int got = run.bag().count(chest.ref());
+            assertTrue(got >= 15 && got <= 30, "got " + got);
+            press(run);
+            healthy(run, 90);
+            assertEquals(got, run.bag().count(chest.ref()));
+
+            Prop shrine = props(run, "poi.shrine").getFirst();
+            run.player().teleport(shrine.x(), shrine.y());
+            press(run);
+            assertTrue(run.paused());
+            assertEquals(1, run.level(), "a card without a level");
+            run.command(new Command.PickCard(0));
+            assertFalse(run.paused());
+
+            Prop cap = props(run, "prop.glowcap").getFirst();
+            run.player().damage(1, Damage.of(40, Damage.Kind.CRUSH, 0));
+            float hurt = run.player().health();
+            run.player().teleport(cap.x(), cap.y());
+            RunRules.idle(run, 30);
+            assertEquals(hurt + 12, run.player().health(), 0.01f);
+        }
+    }
+
+    @Test
+    void theTideNeedsAboutFortySecondsToReachWhoStaysAndHoldsOnceForHim() {
+        try (Expedition run = RunRules.scenario("tide")) {
+            healthy(run, 3);
+            assertEquals(1024, run.tideY());
+            healthy(run, 24 * 60);
+            assertEquals(1024, run.tideY(), "it waits first");
+            healthy(run, 13 * 60);
+            int close = run.tideY();
+            assertTrue(close > 680 && close < 790, "at " + close);
+            healthy(run, 8 * 60);
+            assertTrue(run.tideY() > 680, "held once for a player who does not get away, at " + run.tideY());
+            healthy(run, 20 * 60);
+            assertEquals(576, run.tideY());
+            assertEquals(Mat.LAVA, run.world().mat(run.layout().shaftX(), 600));
+            assertEquals(Mat.STONE, run.world().mat(200, 900), "rock stays");
+        }
+    }
+}

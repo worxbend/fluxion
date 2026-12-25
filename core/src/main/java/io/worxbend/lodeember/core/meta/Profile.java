@@ -1,5 +1,7 @@
 package io.worxbend.lodeember.core.meta;
 
+import io.worxbend.lodeember.core.api.Unlock;
+import io.worxbend.lodeember.core.util.Rng;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
@@ -44,11 +46,53 @@ public record Profile(Map<String, Integer> bank, Map<String, Integer> buildings,
         return buildings.getOrDefault(buildingId, Buildings.ALL.get(buildingId).startLevel());
     }
 
+    /** The new player's one contract is offered only once. */
+    public boolean firstRun() {
+        return runs == 0;
+    }
+
+    /** Weapons and tools without a recipe are owned by everybody. */
+    public boolean owns(String itemId, Unlock unlock) {
+        return unlock == null || unlocked.contains(itemId);
+    }
+
     public Profile withBank(Map<String, Integer> newBank) {
         return new Profile(newBank, buildings, unlocked, loadout, seals, runs, extractions, hazardUnlocked, hintsDone, nextSeed);
     }
 
     public Profile withBuildings(Map<String, Integer> levels) {
         return new Profile(bank, levels, unlocked, loadout, seals, runs, extractions, hazardUnlocked, hintsDone, nextSeed);
+    }
+
+    public Profile withUnlocked(Set<String> recipes) {
+        return new Profile(bank, buildings, recipes, loadout, seals, runs, extractions, hazardUnlocked, hintsDone, nextSeed);
+    }
+
+    public Profile withLoadout(Map<String, String> items) {
+        return new Profile(bank, buildings, unlocked, items, seals, runs, extractions, hazardUnlocked, hintsDone, nextSeed);
+    }
+
+    public Profile withSeals(int earned) {
+        return new Profile(bank, buildings, unlocked, loadout, earned, runs, extractions, hazardUnlocked, hintsDone, nextSeed);
+    }
+
+    /** Opens a Hazard level, never closes one. */
+    public Profile withHazard(int level) {
+        return new Profile(bank, buildings, unlocked, loadout, seals, runs, extractions, Math.max(level, hazardUnlocked),
+                hintsDone, nextSeed);
+    }
+
+    public Profile withHints(Set<String> done) {
+        return new Profile(bank, buildings, unlocked, loadout, seals, runs, extractions, hazardUnlocked, done, nextSeed);
+    }
+
+    /** One more expedition set out: it counts from here on, however it ends, and the board is drawn anew. */
+    public Profile withRunStarted() {
+        return new Profile(bank, buildings, unlocked, loadout, seals, runs + 1, extractions, hazardUnlocked, hintsDone,
+                Rng.mix(nextSeed + 0x9E3779B97F4A7C15L));
+    }
+
+    public Profile withExtraction() {
+        return new Profile(bank, buildings, unlocked, loadout, seals, runs, extractions + 1, hazardUnlocked, hintsDone, nextSeed);
     }
 }
