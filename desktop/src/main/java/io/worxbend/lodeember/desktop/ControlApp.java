@@ -2,6 +2,7 @@ package io.worxbend.lodeember.desktop;
 
 import com.badlogic.gdx.ApplicationListener;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Pixmap;
@@ -10,9 +11,15 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import io.worxbend.lodeember.client.app.GameApp;
 import io.worxbend.lodeember.client.app.Screen;
+import io.worxbend.lodeember.client.input.Action;
+import io.worxbend.lodeember.client.input.Bindings;
+import io.worxbend.lodeember.client.screen.PlayScreen;
 import io.worxbend.lodeember.core.api.GameEvent;
+import io.worxbend.lodeember.core.api.PlayerInput;
 import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.api.RunView;
+import io.worxbend.lodeember.core.scenario.Scenario;
+import io.worxbend.lodeember.core.scenario.Scenarios;
 import java.io.File;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -31,6 +38,13 @@ import java.util.TreeMap;
  * JSON objects with an {@code op}; docs/testing.md lists them. The window shows the state between orders.
  */
 final class ControlApp implements ApplicationListener {
+    private static final Map<Action, Integer> KEYS = Map.of(Action.LEFT, PlayerInput.LEFT, Action.RIGHT, PlayerInput.RIGHT, Action.JUMP,
+            PlayerInput.JUMP, Action.FIRE, PlayerInput.FIRE, Action.DRILL, PlayerInput.DRILL, Action.UTILITY, PlayerInput.UTILITY,
+            Action.INTERACT, PlayerInput.INTERACT);
+
+    private final Bindings keys = new Bindings();
+    private final Scenario.Script miner = Scenarios.miner();
+    private long pilotTicks;
     private static final long IDLE_LIMIT = Long.getLong("lodeember.control.idleMinutes", 15) * 60_000_000_000L;
     private static final int MAX_TICKS = 60 * 60 * 10;
     /** Counted, but not listed one by one. */
@@ -167,6 +181,10 @@ final class ControlApp implements ApplicationListener {
             if (aim != null && top.run() != null) {
                 game.aim(top.run().player().body().centerX() + aim[0], top.run().player().body().centerY() + aim[1]);
             }
+            if (o.getBoolean("bot", false) && !pilot(top)) {
+                stoppedBy = name(top);
+                break;
+            }
             tick();
             done++;
             RunView run = run();
@@ -191,6 +209,24 @@ final class ControlApp implements ApplicationListener {
         out.putAll(happened());
         out.putAll(where());
         return out;
+    }
+
+    /** The bot at the keys. False on a screen that needs somebody who can read. */
+    private boolean pilot(Screen top) {
+        long now = pilotTicks++;
+        boolean playing = top instanceof PlayScreen;
+        String screen = name(top);
+        PlayerInput in = playing ? miner.input(top.run().tick(), top.run()) : PlayerInput.NONE;
+        KEYS.forEach((action, button) -> game.input().hold(keys.codes(action)[0], (in.buttons() & button) != 0));
+        game.input().hold(Input.Keys.NUM_1, screen.equals("LevelUpScreen") && now % 30 == 29);
+        // It opens a panel now and then by pressing E near a building.
+        boolean strayed = screen.equals("BuildingScreen") || screen.equals("GateScreen") || screen.equals("MapScreen")
+                || screen.equals("BriefingScreen");
+        game.input().hold(Input.Keys.ESCAPE, strayed && now % 30 == 29);
+        if (playing) {
+            game.aim(in.aimX(), in.aimY());
+        }
+        return playing || strayed || screen.equals("LevelUpScreen");
     }
 
     /** A bad argument inside the game is a bug of the game, not a mistake in the order. */

@@ -51,6 +51,20 @@ class PlayTextsTest {
     }
 
     @Test
+    void aTipMakesRoomAfterAWhile() {
+        Hints hints = new Hints(real, _ -> { });
+        for (int i = 0; i < 60; i++) {
+            hints.tick();
+        }
+        String first = hints.current();
+        assertTrue(first.contains("to walk"), first);
+        for (int i = 0; i < 1000; i++) {
+            hints.tick();
+        }
+        assertNotEquals(first, hints.current());
+    }
+
+    @Test
     void numbersReadWell() {
         assertEquals("0:42", Texts.clock(41.2f));
         assertEquals("1:05", Texts.clock(65));

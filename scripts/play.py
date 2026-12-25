@@ -392,6 +392,7 @@ def main():
     a.add_argument("--stop", default="", help="end early at these events, for example LevelUp,PlayerHurt")
     a.add_argument("--sheet", type=int, default=0, metavar="N", help="N pictures of the step on one sheet")
     a.add_argument("--no-shot", action="store_true")
+    a.add_argument("--bot", action="store_true", help="the miner bot plays, with real keys; it stops at screens it cannot handle")
     a = sub.add_parser("wait")
     a.add_argument("for_screen", help="for example PlayScreen, after loading")
     a.add_argument("--seconds", type=float, default=60)
@@ -429,7 +430,7 @@ def main():
         stem = s.picture("sheet" if o.sheet else "step") if s.data else ""
         answer = s.order("step", ticks=o.ticks, hold=hold or None, aim=o.aim, pointer=o.pointer, wheel=o.wheel,
                          stop=[e for e in o.stop.split(",") if e] or None,
-                         every=max(1, o.ticks // o.sheet) if o.sheet else None, prefix=stem if o.sheet else None)
+                         every=max(1, o.ticks // o.sheet) if o.sheet else None, prefix=stem if o.sheet else None, bot=o.bot or None)
         print(report(answer))
         if answer.get("shots"):
             sheet(answer["shots"], stem + ".png")

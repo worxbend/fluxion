@@ -27,6 +27,8 @@ minutes without orders. Always `stop` a session you started.
 - Pick your own session name: several can run side by side.
 - Time stands still between orders. 60 ticks are one second. `--stop LevelUp,PlayerHurt` ends a step early.
 - `--aim` is in world px from the player's middle, y down. `--pointer` is in canvas px (480x270) for menus.
+- `step 3600 --bot` lets the miner bot play on with the normal keys, on the contract of the running expedition. It ends at the
+  summary or any screen it cannot handle. It is clumsy: use it to reach the late parts of a run, not to judge difficulty.
 - `--sheet 6` puts six moments of the step on one picture: the way to judge movement, effects and readability.
 - `map` prints the surroundings as text: `#` rock, `$` ore, `~` liquid, `!` hot, `:` gas, `,` powder, `E` enemy, `G` gate,
   `o` object. Use it to find the way.

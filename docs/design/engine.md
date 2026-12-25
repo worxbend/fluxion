@@ -375,6 +375,26 @@ One more run fell into a load average near 38 and is left out: there the one-scr
 
 So play fits with room to spare on a machine that is not overloaded, but the worst case does not until workstream 1 adds the worker pool and the load cap. Both are required, not optional.
 
+**The merged game**, 4 cores at low priority, load average 7 to 10, Radeon RX 580. The cell step with all reactions, `CellBench`, ms per tick, median / 99th:
+
+| Scene | 1 thread | 2 | 3 | 4 |
+|---|---|---|---|---|
+| chaos | 7.4 / 9.1 | 5.1 / 26 | 3.9 / 37 | 2.3 / 5.6 |
+| loose | 10.8 / 19.7 | 5.6 / 7.1 | 3.7 / 5.3 | 2.9 / 6.4 |
+| fire | 13.3 / 16.7 | 6.8 / 8.1 | 4.7 / 5.5 | 3.6 / 6.4 |
+| cave | 1.5 / 2.9 | 0.8 / 1.5 | 0.6 / 1.1 | 0.5 / 0.9 |
+
+Whole frames at 960 x 540 (`play.py live 8`: tick, light, drawing, graphics card), ms:
+
+| Scene | Median | 95th pct | 99th pct |
+|---|---|---|---|
+| `tier2` | 8.8 | 14.5 | 23 |
+| `cellstorm` | 3.1 | 12.7 | 18 |
+| `swarm` | 8.2 | 14.9 | 22 |
+| `art_swarm`, 100 enemies and effects | 10.4 | 19.5 | 36 |
+
+So 60 frames a second hold at the median everywhere, with dropped frames at the 99th percentile under this load. Not measured on an idle machine.
+
 **Limits of these numbers.** Load average was 5 to 8 from other programs. While the machine was compiling other software (load 17 to 96), the same chaos scene on 6 threads had medians from 3.8 to 17 ms, so expect stutter on a busy desktop. The prototype lacks timers, heat zones, events and most of the materials, so the real step will be slower. Repeat the benchmark once `core.cell` exists.
 
 ### Frame budget, 16.7 ms

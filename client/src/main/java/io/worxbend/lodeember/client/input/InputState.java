@@ -74,6 +74,15 @@ public final class InputState extends InputAdapter {
         injected.put(code, ticks);
     }
 
+    /** Holds a key or lets it go without a keyboard, until told otherwise. */
+    public void hold(int code, boolean on) {
+        if (on && !held.contains(code)) {
+            down(code);
+        } else if (!on && held.contains(code)) {
+            up(code);
+        }
+    }
+
     /** Puts the pointer somewhere without a mouse, in interface px. Lasts until the next {@link #poll}. */
     public void point(float x, float y) {
         mouseX = x;

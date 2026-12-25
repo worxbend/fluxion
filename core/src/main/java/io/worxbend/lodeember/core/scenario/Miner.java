@@ -106,6 +106,13 @@ final class Miner implements Scenario.Script {
             vein = null;
             banking = false;
             healing = false;
+            resting = false;
+            wasAt = 0;
+            nudgeUntil = 0;
+            oreAt = 0;
+            veinSince = 0;
+            over = 0;
+            exitAt = 0;
             exit = null;
         }
         now = tick;

@@ -26,6 +26,8 @@ import java.util.function.Consumer;
 final class Hints {
     /** Ticks a tip stays after its reason has gone. */
     private static final int LINGER = 240;
+    /** Ticks a tip has in one run. Who has not followed it by then has read it, and others wait behind it. */
+    private static final int AIRTIME = 15 * 60;
     private static final int LOOK_EVERY = 15;
     private static final int ORE_REACH = 80;
 
@@ -36,6 +38,7 @@ final class Hints {
         final BooleanSupplier done;
         long wanted = -LINGER;
         boolean finished;
+        int shown;
 
         Hint(String id, String text, BooleanSupplier when, BooleanSupplier done) {
             this.id = id;
@@ -128,6 +131,10 @@ final class Hints {
     /** Once per tick of the run. */
     void tick() {
         tick++;
+        Hint now = showing();
+        if (now != null) {
+            now.shown++;
+        }
         Body b = run.player().body();
         if (!Float.isNaN(lastY) && !b.onGround && b.y < lastY && run.player().anim().equals("fly")) {
             flown += lastY - b.y;
@@ -157,9 +164,14 @@ final class Hints {
 
     /** The tip to show now, with keys as {@code {ACTION}}, or null. */
     String current() {
+        Hint now = showing();
+        return now == null ? null : now.text;
+    }
+
+    private Hint showing() {
         for (Hint h : hints) {
-            if (!h.finished && tick - h.wanted < LINGER && h.wanted >= 0) {
-                return h.text;
+            if (!h.finished && h.shown < AIRTIME && tick - h.wanted < LINGER && h.wanted >= 0) {
+                return h;
             }
         }
         return null;

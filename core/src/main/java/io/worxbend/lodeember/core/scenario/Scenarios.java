@@ -6,6 +6,11 @@ import io.worxbend.lodeember.core.util.Registry;
 public final class Scenarios {
     private Scenarios() {}
 
+    /** Plays any contract, clumsily: for tools that need a whole expedition and have nobody to play it. */
+    public static Scenario.Script miner() {
+        return new Miner();
+    }
+
     public static Registry<Scenario> all() {
         Registry<Scenario> all = new Registry<>("scenario", Scenario::name);
         CellScenarios.register(all);

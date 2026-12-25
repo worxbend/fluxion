@@ -461,6 +461,8 @@ Expeditions are not resumable in the first build. The save is written on every b
 
 ## 17. Onboarding hints
 
+A hint has 15 s of screen time per run, then makes room for the next.
+
 One line at a time, bottom centre, never pausing. Each is shown until done, then never again. They can be turned off.
 
 | Id | When | Text | Done when |

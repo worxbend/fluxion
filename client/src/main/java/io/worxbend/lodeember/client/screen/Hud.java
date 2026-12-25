@@ -282,7 +282,8 @@ final class Hud {
         int y = 43;
         if (!announcing() && (taskAge < 600 || run.phase() == RunPhase.SURGE || run.phase() == RunPhase.SIEGE)) {
             for (String line : PixelFont.wrap(task, w)) {
-                c.text(line, x + w - PixelFont.width(line) + 1, y + 1, Palette.INK[0]);
+                int wide = PixelFont.width(line);
+                c.fill(x + w - wide - 3, y - 2, wide + 6, 10, Palette.INK[0], 0.55f);
                 c.textRight(line, x + w, y, Palette.BONE[4]);
                 y += 10;
             }
