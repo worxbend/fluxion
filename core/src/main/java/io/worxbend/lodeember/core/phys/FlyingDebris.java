@@ -37,8 +37,8 @@ public final class FlyingDebris implements Debris {
     }
 
     @Override
-    public void spray(int mat, float px, float py, float speedX, float speedY) {
-        add(CellWorld.fresh(mat, count), 0, px, py, speedX, speedY, Integer.MAX_VALUE);
+    public void spray(int packed, float px, float py, float speedX, float speedY) {
+        add(CellWorld.fresh(Cell.mat(packed), count) | packed & ~Cell.MAT_MASK, 0, px, py, speedX, speedY, Integer.MAX_VALUE);
     }
 
     @Override

@@ -14,6 +14,7 @@ import io.worxbend.lodeember.core.api.Gates;
 import io.worxbend.lodeember.core.api.Loot;
 import io.worxbend.lodeember.core.api.MissionView;
 import io.worxbend.lodeember.core.api.Nugget;
+import io.worxbend.lodeember.core.api.Placement;
 import io.worxbend.lodeember.core.api.Player;
 import io.worxbend.lodeember.core.api.PlayerInput;
 import io.worxbend.lodeember.core.api.Projectiles;
@@ -204,12 +205,33 @@ public final class Expedition implements Run, RunContext {
 
     @Override
     public long hash() {
-        Body b = player.body();
-        long h = world.hash();
-        for (float f : new float[] {b.x, b.y, b.vx, b.vy, player.health(), swarm.living().size(), projectiles.count()}) {
+        long h = Rng.mix(world.hash() ^ tick << 8 ^ phase.ordinal());
+        h = mix(h, player.body());
+        h = mix(h, player.health(), player.fuel(), player.air(), player.status(), player.utilityAmount());
+        h = mix(h, director.minute(), director.untilSurge(), siegeLeft(), tideY(), level(), xp01());
+        for (EnemyView e : swarm.living()) {
+            h = mix(mix(h, e.body()), e.id(), e.health01(), e.status());
+        }
+        for (int i = 0; i < projectiles.count(); i++) {
+            h = mix(h, projectiles.x(i), projectiles.y(i), projectiles.vx(i), projectiles.vy(i));
+        }
+        for (int i = 0; i < debris.count(); i++) {
+            h = mix(h, debris.x(i), debris.y(i), debris.cell(i));
+        }
+        // Records of plain numbers and strings, so their hash codes repeat.
+        return Rng.mix(h ^ structures.all().hashCode() * 31L ^ loot.nuggets().hashCode() * 961L
+                ^ gates.all().hashCode() * 29791L ^ loot.bag().contents().hashCode());
+    }
+
+    private static long mix(long h, Body b) {
+        return mix(h, b.x, b.y, b.vx, b.vy);
+    }
+
+    private static long mix(long h, float... values) {
+        for (float f : values) {
             h = Rng.mix(h ^ Float.floatToIntBits(f));
         }
-        return Rng.mix(h ^ phase.ordinal());
+        return h;
     }
 
     @Override
@@ -330,6 +352,11 @@ public final class Expedition implements Run, RunContext {
     @Override
     public List<StructureView> structures() {
         return structures.all();
+    }
+
+    @Override
+    public Placement plan(String structureId, int x, int y, int rotation) {
+        return structures.plan(structureId, x, y, rotation);
     }
 
     @Override

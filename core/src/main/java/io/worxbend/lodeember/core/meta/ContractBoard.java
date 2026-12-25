@@ -7,8 +7,13 @@ import java.util.List;
 public final class ContractBoard {
     private ContractBoard() {}
 
-    /** The contracts on the board, a pure function of the profile. One on the very first run, else three. */
-    public static List<RunSpec> offers(Profile profile) {
+    /**
+     * The contracts on the board, a pure function of its arguments, at Hazard 1: the screen applies the player's choice
+     * with {@code RunSpec.withHazard}. One on the very first run, else three.
+     *
+     * @param wantedTier tier the player set for the last slot, 0 to leave it to the board
+     */
+    public static List<RunSpec> offers(Profile profile, int wantedTier) {
         return List.of(RunSpec.first(profile.nextSeed()));
     }
 }

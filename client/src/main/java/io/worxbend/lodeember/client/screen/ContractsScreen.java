@@ -22,7 +22,7 @@ public final class ContractsScreen implements Screen {
     public ContractsScreen(Services services, Profile profile) {
         this.services = services;
         List<Menu.Item> items = new ArrayList<>();
-        for (RunSpec s : ContractBoard.offers(profile)) {
+        for (RunSpec s : ContractBoard.offers(profile, 0)) {
             String text = ContractTypes.ALL.get(s.contractId()).name() + ": " + s.target() + " "
                     + Resources.ALL.get(s.resourceId()).name();
             items.add(new Menu.Item(text, () -> services.screens().show(new LoadingScreen(services, s, profile))));

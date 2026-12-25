@@ -59,6 +59,12 @@ class ScenarioTest {
         try (Expedition run = play("descend", 1, 700)) {
             assertEquals(RunPhase.OBJECTIVE, run.phase());
             assertTrue(run.player().body().y > run.layout().groundY() + 90);
+            float x = run.player().body().x;
+            Scenario s = Scenarios.all().get("descend");
+            for (int i = 0; i < 300; i++) {
+                run.tick(s.script().input(run.tick(), run));
+            }
+            assertTrue(run.player().body().x > x + 40, "the drill opens a way, moved " + (run.player().body().x - x));
         }
     }
 

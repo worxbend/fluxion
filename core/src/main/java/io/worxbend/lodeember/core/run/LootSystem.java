@@ -46,6 +46,9 @@ final class LootSystem implements Loot, BagView {
     }
 
     @Override
+    public void wasted(Yield yield) {}
+
+    @Override
     public void drop(String resourceId, int units, float x, float y) {
         stow(resourceId, units);
     }

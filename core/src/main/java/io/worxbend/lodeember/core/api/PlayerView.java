@@ -44,6 +44,16 @@ public interface PlayerView {
     /** Satchel charges, or siphon cells held. */
     int utilityAmount();
 
+    /** Material in the siphon's tank, 0 when empty or not a siphon. */
+    default int utilityMat() {
+        return 0;
+    }
+
+    /** Points of {@code up.rock_shield} left. */
+    default float barrier() {
+        return 0;
+    }
+
     boolean drilling();
 
     boolean dead();

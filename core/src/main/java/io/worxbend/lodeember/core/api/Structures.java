@@ -6,10 +6,10 @@ import java.util.List;
 public interface Structures extends TargetGroup {
     void tick();
 
-    /** Null if it fits and can be paid, else a reason id such as {@code msg.no_room}. For the ghost, and before placing. */
-    String refusal(String type, int x, int y, int rotation);
+    /** Where it would go if asked for here (left and top edge), snapped, and whether that is allowed. Changes nothing. */
+    Placement plan(String type, int x, int y, int rotation);
 
-    /** Places and pays. Returns the refusal, or null when built. */
+    /** Places what {@link #plan} says and pays. Returns the refusal, or null when built. */
     String build(String type, int x, int y, int rotation);
 
     /** Removes it and refunds half. */

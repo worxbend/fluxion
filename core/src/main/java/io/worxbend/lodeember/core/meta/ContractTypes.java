@@ -1,6 +1,7 @@
 package io.worxbend.lodeember.core.meta;
 
 import io.worxbend.lodeember.core.api.Cost;
+import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.util.Registry;
 import java.util.List;
 
@@ -19,5 +20,19 @@ public final class ContractTypes {
         ALL.add(new ContractDef("msn.queen", "Quench the Mother", "Kill the Mother Furnace", 4, 4));
     }
 
+    /** Factor on resource rewards, by Hazard level 1 to 3. */
+    private static final float[] HAZARD_REWARD = {1, 1.4f, 1.8f};
+
     private ContractTypes() {}
+
+    /** What this contract pays on extraction. */
+    public static Cost reward(RunSpec spec) {
+        return REWARD.get(spec.tier() - 1).times(HAZARD_REWARD[spec.hazard() - 1]);
+    }
+
+    /** Guild Seals it earns: 1, 1, 2, 2 by tier, 3 for the boss, and 1 more per Hazard level above 1. */
+    public static int seals(RunSpec spec) {
+        int base = spec.contractId().equals("msn.queen") ? 3 : spec.tier() >= 3 ? 2 : 1;
+        return base + spec.hazard() - 1;
+    }
 }

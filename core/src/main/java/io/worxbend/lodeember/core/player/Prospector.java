@@ -34,8 +34,10 @@ public final class Prospector implements Player {
     private static final float GROUND_ACCEL = 900;
     private static final float GROUND_DECEL = 1100;
     private static final int DRILL_REACH = 28;
+    /** Where the bit starts to bite, the edge of the body. */
+    private static final int DRILL_START = 4;
     private static final Projectiles.Spec RIVET = new Projectiles.Spec("shot.rivet", 0, 1, 30, 9, Damage.Kind.BULLET, 0,
-            4, 0, 0, Mat.AIR, 0);
+            0, false, 4, 0, 0, Mat.AIR, 0);
 
     private final RunContext ctx;
     private final Body body = new Body(8, 16);
@@ -129,12 +131,23 @@ public final class Prospector implements Player {
         float d = Math.max(0.01f, (float) Math.sqrt(dx * dx + dy * dy));
         drilling = in.is(PlayerInput.DRILL);
         if (drilling) {
-            float reach = Math.min(d, DRILL_REACH);
             dug.clear();
-            int x = Math.round(cx + dx / d * reach);
-            int y = Math.round(cy + dy / d * reach);
-            ctx.terrain().dig(x, y, Math.round(ctx.stats().get(Stat.DRILL_RADIUS)),
-                    ctx.stats().get(Stat.DRILL_POWER) * dt, dug);
+            int radius = Math.round(ctx.stats().get(Stat.DRILL_RADIUS));
+            // Aimed level, the hole ends at the feet, so the way ahead stays level and high enough to walk through.
+            float fromY = body.footY() - radius;
+            float end = Math.min(d, DRILL_REACH);
+            float energy = ctx.stats().get(Stat.DRILL_POWER) * dt;
+            int x = 0;
+            int y = 0;
+            // Sweeps outwards, so a near wall is opened before anything behind it.
+            for (float at = Math.min(DRILL_START, end); energy > 0; at += 2) {
+                x = (int) Math.floor(cx + dx / d * Math.min(at, end));
+                y = (int) Math.floor(fromY + dy / d * Math.min(at, end));
+                energy = ctx.terrain().dig(x, y, radius, energy, dug);
+                if (at >= end) {
+                    break;
+                }
+            }
             for (int m = 0; m < dug.cells.length; m++) {
                 if (dug.cells[m] > 0) {
                     ctx.events().emit(new GameEvent.Dug(m, dug.cells[m], x, y));
@@ -207,7 +220,7 @@ public final class Prospector implements Player {
 
     @Override
     public int sweep(Team attacker, float x0, float y0, float x1, float y1, float radius, Terrain.Hit out) {
-        return attacker == Team.HOSTILE && !dead()
+        return attacker != Team.FRIENDLY && !dead()
                 && Sweep.box(body, x0, y0, x1, y1, radius, out) ? PLAYER : NONE;
     }
 
@@ -216,7 +229,7 @@ public final class Prospector implements Player {
         if (target != PLAYER || dead() || shield > 0) {
             return;
         }
-        effects.apply(d.status());
+        effects.apply(d.status(), d.statusSeconds());
         body.vx += d.pushX();
         body.vy += d.pushY();
         shield = 0.5f;

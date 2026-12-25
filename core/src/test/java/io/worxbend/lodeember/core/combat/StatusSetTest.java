@@ -60,4 +60,16 @@ class StatusSetTest {
             assertEquals(enemy ? 0 : 0.65f, s.speed());
         }
     }
+
+    @Test
+    void aShortEffectNeitherLastsLongerNorCutsALongOne() {
+        StatusSet s = new StatusSet(true);
+        s.apply(Status.CHILLED, 1);
+        pass(s, 1.1f);
+        assertFalse(s.has(Status.CHILLED));
+        s.apply(Status.CHILLED);
+        s.apply(Status.CHILLED, 1);
+        pass(s, 1.5f);
+        assertTrue(s.has(Status.CHILLED));
+    }
 }

@@ -164,6 +164,7 @@ public final class GridTerrain implements Terrain {
         b.touchLo = b.touchHi = 0;
         b.liquidMat = Mat.AIR;
         int wet = 0;
+        int falling = 0;
         for (int y = top - 1; y <= top + b.h; y++) {
             for (int x = left - 1; x <= left + b.w; x++) {
                 int c = world.get(x, y);
@@ -173,8 +174,12 @@ public final class GridTerrain implements Terrain {
                     wet++;
                     b.liquidMat = c & Cell.MAT_MASK;
                 }
+                if (inside && Materials.KIND[c & Cell.MAT_MASK] == Kind.POWDER && !blocks(c)) {
+                    falling++;
+                }
             }
         }
+        b.fallingCells = falling;
         b.submerged = wet / (float) (b.w * b.h);
         b.groundMat = b.onGround ? world.mat(floor(b.centerX()), top + b.h) : Mat.AIR;
     }
@@ -245,14 +250,15 @@ public final class GridTerrain implements Terrain {
     }
 
     @Override
-    public void dig(int x, int y, int radius, float energy, Yield out) {
+    public float dig(int x, int y, int radius, float energy, Yield out) {
         int left = Math.round(energy * 16);
         for (int o : disc) {
             if (left <= 0 || o >>> 16 > radius * radius) {
-                return;
+                break;
             }
             left -= spend(x + dx(o), y + dy(o), left, out);
         }
+        return Math.max(0, left) / 16f;
     }
 
     /** Puts up to {@code e16} of dig energy into a cell and returns what it took. */

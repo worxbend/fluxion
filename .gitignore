@@ -1,6 +1,8 @@
 # Gradle and Java
 .gradle/
-build/
+# Anchored on purpose: a bare build/ would also hide the source package core.build.
+/build/
+/*/build/
 *.class
 hs_err_pid*.log
 

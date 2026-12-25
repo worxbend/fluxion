@@ -358,14 +358,18 @@ Self-damage from the player's own explosions is 40%; from materials it is 100%.
 
 | Id | Name | Stats | Unlock |
 |---|---|---|---|
-| `tool.drill` | Drill | reach 28, disc radius 9 at the aim point, 1100 E/s, 25 damage/s; no fuel. A 16 px tunnel advances about 69 px/s in loam, 23 in stone, 14 in basalt | start |
+| `tool.drill` | Drill | reach 28, disc radius 9 swept from the body towards the aim point, so near rock goes first, 1100 E/s, 25 damage/s; no fuel. A 16 px tunnel advances about 69 px/s in loam, 23 in stone, 14 in basalt | start |
 | `tool.fabricator` | Fabricator | places structures within 64 px; shows a pixel ghost; dismantling refunds 50% | start |
 | `tool.satchel` | Satchel Charge | sticks; press again to detonate; 100 damage, radius 26, 40 E per cell; 3 charges, one returns every 20 s | Workshop 1: 50 Fe, 30 Co |
 | `tool.siphon` | Siphon | sucks any liquid at 500 cells/s from 48 px, tank 400 cells of one liquid, sprays at 600 cells/s; molten gold can be stored straight into the bag at 3 units per 32 cells (the 150% yield) | Workshop 2: 80 Fe, 40 Co, 20 Au |
 
+**Siphon control.** One key does both, decided when F is pressed and kept until it is released: if the aim point is within 6 px of liquid the tank can take (any liquid when empty, else the same one, and not full), it sucks; otherwise it sprays. Molten gold goes to the bag, except in `msn.crucible`, where it fills the tank first.
+
+**Satchel control.** F throws a charge; while one is stuck, F detonates it instead.
+
 ### 12.2 Structures
 
-Paid from the bag. They persist until the expedition ends.
+Paid from the bag. They persist until the expedition ends. A bore rig drops what it holds as nuggets when the player comes within pickup radius.
 
 | Id | Name | Cost | Size | Effect | Health | Limit | Drafting level |
 |---|---|---|---|---|---|---|---|

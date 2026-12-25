@@ -11,13 +11,18 @@ public final class SwarmDirector implements Director {
 
     private Mode mode = Mode.OFF;
     private float seconds;
+    private float cycle;
 
     public SwarmDirector(RunContext ctx) {}
 
     @Override
     public void tick() {
+        // The threat clock always runs, but the cycle waits while a mode holds one beat.
         if (mode != Mode.OFF) {
             seconds += RunContext.DT;
+        }
+        if (mode == Mode.CYCLE) {
+            cycle += RunContext.DT;
         }
     }
 
@@ -31,14 +36,17 @@ public final class SwarmDirector implements Director {
 
     @Override
     public Beat beat() {
-        float at = seconds % CYCLE;
-        return mode == Mode.OFF ? Beat.CALM : at < LULL ? Beat.LULL : at < LULL + BUILD ? Beat.BUILD : Beat.SURGE;
+        float at = cycle % CYCLE;
+        if (mode != Mode.CYCLE) {
+            return mode == Mode.OFF ? Beat.CALM : mode == Mode.FLIGHT ? Beat.BUILD : Beat.SURGE;
+        }
+        return at < LULL ? Beat.LULL : at < LULL + BUILD ? Beat.BUILD : Beat.SURGE;
     }
 
     @Override
     public float untilSurge() {
-        float at = seconds % CYCLE;
-        return at < LULL + BUILD ? LULL + BUILD - at : 0;
+        float at = cycle % CYCLE;
+        return mode == Mode.CYCLE && at < LULL + BUILD ? LULL + BUILD - at : 0;
     }
 
     @Override

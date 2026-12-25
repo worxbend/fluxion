@@ -207,7 +207,7 @@ Struct of arrays, cap 4096. `eject` removes the cell and carries its packed valu
 
 Alpha carries glow, as `art-audio.md` 6.1 expects. The client keeps its own lookup table per material for colour ramps and position-based patterns.
 
-**Lighting.** The CPU light grid of `art-audio.md` 6.1 is the design: 136 x 84 cells of 4 x 4 px, RGB floats, sweeps with a maximum rule. It is pure Java in `client.light`, so it is unit-tested without GL. My own similar grid (152 x 99, 4 sweeps) took 1.0 ms of CPU; the art prototype reports 1.4 ms. Run it on a worker while the frame composes if a slow machine needs it. The headlamp cone and the composition are fragment shaders.
+**Lighting.** The CPU light grid of `art-audio.md` 6.1 is the design: 136 x 84 cells of 4 x 4 px, RGB floats, sweeps with a maximum rule. It is pure Java in `client.render`, so it is unit-tested without GL. My own similar grid (152 x 99, 4 sweeps) took 1.0 ms of CPU; the art prototype reports 1.4 ms. Run it on a worker while the frame composes if a slow machine needs it. The headlamp cone and the composition are fragment shaders.
 
 **GL level**: OpenGL 3.2 core, GLSL 150. *Checked* on llvmpipe and a real Radeon. Risk: some arm64 boards offer only 3.1 plus OpenGL ES 3.1; see section 16.
 
@@ -360,6 +360,20 @@ Prototype: Java 25.0.5.1, Ryzen 7 5700X (8 cores, 16 threads), window 1024 x 768
 | cave | 314k / 33k | 2.4 | 1.3 | 0.8 | **0.6** | 0.8 | 0.9 |
 
 Times are ms of wall clock per tick, medians unless marked. Per visited cell on one thread: 7 ns when nothing moves, 17 ns in chaos. **Conclusion: the worst case fits in under a fifth of a frame here.** A sleeping world costs almost nothing.
+
+**The skeleton itself**, one thread, without reactions, on 4 busy cores of the same machine at low priority (load average 8 to 19). Whole ticks of `Expedition` unless marked, ms:
+
+| Scene | Median | 95th pct | 99th pct |
+|---|---|---|---|
+| walk, drop and drill in a full world | under 0.01 | 0.02 | 0.02 |
+| 60 enemies and drilling | 0.04 to 0.07 | 0.05 to 0.11 | 0.1 to 1.3 |
+| one screen of falling sand, water, oil and lava, blasts, 48 enemies (48 chunks awake) | 1.5 to 2.6 | 2.3 to 3.1 | 3.2 to 3.5 |
+| the same over the whole window (189 chunks awake) | 6.7 to 9.6 | 10.3 to 13.4 | 12.9 to 16.1 |
+| chaos, cell step only | 20 to 22 | 23 to 31 | 25 to 42 |
+
+One more run fell into a load average near 38 and is left out: there the one-screen scene had a median of 14.5 and a 95th percentile of 82, because the game got little CPU time.
+
+So play fits with room to spare on a machine that is not overloaded, but the worst case does not until workstream 1 adds the worker pool and the load cap. Both are required, not optional.
 
 **Limits of these numbers.** Load average was 5 to 8 from other programs. While the machine was compiling other software (load 17 to 96), the same chaos scene on 6 threads had medians from 3.8 to 17 ms, so expect stutter on a busy desktop. The prototype lacks timers, heat zones, events and most of the materials, so the real step will be slower. Repeat the benchmark once `core.cell` exists.
 

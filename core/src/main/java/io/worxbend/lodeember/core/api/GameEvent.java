@@ -21,11 +21,15 @@ public sealed interface GameEvent {
     /** A reaction reported by the cell simulation. */
     record Reaction(CellEvents.Type type, int x, int y, int mat) implements GameEvent {}
 
+    /** An attack that is a line and not a shot: arc bolts ({@code vfx.arc}), cryo and flame streams, the boss's cone. */
+    record Beam(String id, float x0, float y0, float x1, float y1) implements GameEvent {}
+
     record EnemyHurt(int enemyId, float amount, float x, float y) implements GameEvent {}
 
     /** @param cost director price, which is also the glimmer paid */
     record EnemyKilled(String type, int cost, float x, float y) implements GameEvent {}
 
+    /** Hits at once; damage from materials and effects added up and reported at most twice a second. */
     record PlayerHurt(float amount, Damage.Kind kind) implements GameEvent {}
 
     record PlayerDied() implements GameEvent {}
@@ -48,6 +52,7 @@ public sealed interface GameEvent {
 
     record StructureBuilt(int id, String type, int x, int y) implements GameEvent {}
 
+    /** Destroyed or dismantled. For {@code str.relay_gate} this also closes the gate. */
     record StructureLost(int id, String type, int x, int y) implements GameEvent {}
 
     record PhaseChanged(RunPhase from, RunPhase to) implements GameEvent {}

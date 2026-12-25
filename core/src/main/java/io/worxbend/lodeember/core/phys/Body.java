@@ -27,6 +27,8 @@ public final class Body {
     /** Material of most of that liquid, or air. */
     public int liquidMat;
     public int groundMat;
+    /** Cells of falling powder inside the box. 30 or more is a cave-in: 20 damage. */
+    public int fallingCells;
     /** One bit per material id touched, ids 0 to 127. */
     public long touchLo;
     public long touchHi;

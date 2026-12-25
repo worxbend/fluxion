@@ -7,7 +7,7 @@ Paths are below `io.worxbend.lodeember`. Owning a package means its `main` and `
 ## 1. Rules
 
 1. **Edit only files you own.** Everything in section 2 is frozen.
-2. **Keep the entry points of section 4** (class name, constructor, public methods). Everything behind them may change completely; split big classes into package-private ones.
+2. No workstream waits for another: all seven can start at once from the same commit. **Keep the entry points of section 4** (class name, constructor, public methods). Everything behind them may change completely; split big classes into package-private ones.
 3. Need something from another workstream that its contract does not offer? First look for an event, a `Stat` or a `Cue`. If there is none, make a commit of its own, subject `api: ...`, that **only adds** to `core.api`: a new event record, a new `Stat` at the end, or a `default` method on an interface. Never rename, reorder or remove. The lead merges `api:` commits first.
 4. Work against the baselines of the others. Do not wait for them and do not copy their code. If you need a situation they have not built yet, set it up in your scenario file.
 5. Content tables hold the numbers of `game-design.md`. Changing a number is fine in the table you own; say so in the commit.
@@ -17,7 +17,7 @@ Paths are below `io.worxbend.lodeember`. Owning a package means its `main` and `
 
 ## 2. Frozen, owned by the lead
 
-`core.api`, `core.util`, `core.scenario.{Scenario, Scenarios, Arena}`, `core.ArchitectureTest`, `core.ContentTest`, `core.scenario.ScenarioTest`, `client.ClientContractTest`, all Gradle files, `scripts/`, `docs/`, `.gitignore`, `.sdkmanrc`. `docs/design/art-proof/` is deleted by the lead once workstreams 6 and 7 have ported it.
+`core.api`, `core.util`, `core.scenario.{Scenario, Scenarios, Arena}`, `core.ArchitectureTest`, `core.ContentTest`, `core.scenario.ScenarioTest`, `client.ClientContractTest`, all Gradle files (wrapper and module build files included), `scripts/`, `docs/`, `.gitignore`, `.gitattributes`, `.sdkmanrc`. `docs/design/art-proof/` is deleted by the lead once workstreams 6 and 7 have ported it.
 
 ## 3. The workstreams
 
@@ -77,11 +77,47 @@ Paths are below `io.worxbend.lodeember`. Owning a package means its `main` and `
 
 ### WS7 Interface, input, audio, launcher
 
-**Owns** `client.gfx`, `client.app`, `client.screen`, `client.input`, `client.audio`, `desktop`.
+**Owns** `client.gfx`, `client.app`, `client.screen`, `client.input`, `client.audio`, and the sources of `desktop` (its build file belongs to the lead).
 
 **Builds** every screen and the HUD of art-audio.md 9, build mode, map, rebinding, settings file, accessibility, hints (done ones go out as `Command.HintDone`), the synthesiser, sound effects, music and captions, and launcher polish: icon, fullscreen, error dialog for a failed world.
 
 **Watch**: WS6 draws with `Palette`, `Canvas.upright`, `Canvas.topDown`, `Canvas.opaque` and `Shaders`; keep those as they are.
+
+### Who does what
+
+Every item of the design has one owner. *Data* is the contract that carries it across. Items not listed here follow their package.
+
+| Item | Owner | Data |
+|---|---|---|
+| Ore reactions, burning, wet and fused blastspar, molten gold setting | 1 | cell timers, `Reaction` |
+| Size of a blastspar or gas explosion; cold burst over a lake when rimeglass is **blasted** | 1 | `BlastQueue`, `HeatZone` |
+| Cold burst of **drilled** rimeglass, lava from dry ember, drill heat | 3 | `Yield`, `HeatZone`, `Debris.spray` |
+| Cave-in damage | 3 for the player, 4 for enemies | `Body.fallingCells` |
+| Falling icicles | 3 | a shot of `Team.NEUTRAL` |
+| Rivets in rock, satchels | 3 | `Spec.sticks`, `Projectiles.detonate` |
+| Scattergun push on sand and water | 3 | `Debris.eject` |
+| Flamer | 3 | `Debris.spray(Mat.OIL \| Cell.BURNING, ...)`, `HeatZone` |
+| Cryo lance, arc coil, `up.conductor`: the visible line | 3 emits, 6 draws | `GameEvent.Beam` |
+| Chance to ignite or chill, with its own duration | 3 rolls it | `Damage.status`, `Damage.statusSeconds` |
+| Rampart turrets and walls | 3 | `StructureTypes.RAMPART_TURRET`, `RAMPART_WALL`, `Stat.RAMPART_*` |
+| Build ghost, snapping, free platform, price | 3 works it out, 7 shows it | `RunView.plan`, `Placement` |
+| Turret, smelter, bore rig, bulwark, platform | 3 | `StructureView.state`, `aim`, `value01` |
+| Relay gate | 3 builds it, 5 runs it | `Gates.addRelay`, `StructureLost` |
+| Front armour of the rimeback | 4 | side of `Damage.source` |
+| Lodeback load, bare rimeback, hardened magmaw, quenched boss: the look | 4 sets, 6 draws | `EnemyView.variant` |
+| Ore that enemies eat | 4 | `Loot.wasted` |
+| Mother Furnace: appears when the player first enters `BOSS_ARENA`; never refused by the limit of 60; slag door, adds, rising lava | 4 | `Flood.area`, `Beam` |
+| Lodeback guarding each `SHRINE`, and at minutes 4, 8 and 12 | 4 | `Layout.places` |
+| Surge while a boiler is held | 5 asks, 4 does | `Director.Mode.SURGE`, then back to `CYCLE` |
+| Glow caps, caches, shrines (free level-up), boilers, crucible, board, Ascender | 5 | `Prop`, `focus()` |
+| Loaner siphon | 5 | `Player.equip(2, ...)` |
+| Vein guard and tide pause | 5 | `VeinGrower.grow`, `RunView.markers` |
+| Recall, teleport, crank and repair progress | 5 | `RunView.channel`, `recallWait` |
+| Gates on the map from Gatehouse 2, compass, contract marks | 7 | `gates()`, `markers()`, `profile().level` |
+| Tier of one board slot; Hazard level | 7 asks, 5 offers | `ContractBoard.offers(profile, tier)`, `RunSpec.withHazard` |
+| Reward and Seals on a contract card | 7 shows | `ContractTypes.reward`, `seals` |
+| Drill on or off, siphon liquid, rock shield on the HUD | 3 fills, 7 shows | `PlayerView.drilling`, `utilityMat`, `barrier` |
+| Ending card after the queen at Hazard 3 | 7 | `RunSpec` and `RunPhase` |
 
 ## 4. Entry points
 

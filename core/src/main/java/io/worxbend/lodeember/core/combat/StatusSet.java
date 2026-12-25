@@ -24,8 +24,17 @@ public final class StatusSet {
         this.canFreeze = canFreeze;
     }
 
-    /** Adds or renews effects. Water puts out fire; a wet body does not catch it for a second. */
+    /** Adds or renews effects for their usual time. */
     public void apply(int bits) {
+        apply(bits, 0);
+    }
+
+    /**
+     * Adds effects, or renews those with less time left. Water puts out fire; a wet body does not catch it for a second.
+     *
+     * @param seconds how long they last, 0 for the usual time of each
+     */
+    public void apply(int bits, float seconds) {
         if ((bits & Status.WET) != 0) {
             end(Status.BURNING);
             end(Status.OILED);
@@ -35,7 +44,7 @@ public final class StatusSet {
             int bit = 1 << i;
             boolean refused = bit == Status.BURNING && fireproof > 0 || bit == Status.FROZEN && !canFreeze;
             if ((bits & bit) != 0 && !refused) {
-                left[i] = LASTS[i];
+                left[i] = Math.max(left[i], seconds > 0 ? seconds : LASTS[i]);
             }
         }
         if ((bits & Status.BURNING) != 0) {

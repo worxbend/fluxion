@@ -24,6 +24,7 @@ public final class ProjectileSystem implements Projectiles {
         float vx;
         float vy;
         int life;
+        boolean stuck;
     }
 
     private final RunContext ctx;
@@ -59,13 +60,16 @@ public final class ProjectileSystem implements Projectiles {
 
     /** True when the shot is spent. */
     private boolean advance(Shot s) {
+        if (s.stuck) {
+            return --s.life <= 0;
+        }
         s.vy += 520 * s.spec.gravity() * RunContext.DT;
         float nx = s.x + s.vx * RunContext.DT;
         float ny = s.y + s.vy * RunContext.DT;
         int target = ctx.targets().sweep(s.team, s.x, s.y, nx, ny, s.spec.radius(), targetHit);
         boolean wall = ctx.terrain().raycast(s.x, s.y, nx, ny, wallHit);
         if (target != TargetGroup.NONE && (!wall || targetHit.dist <= wallHit.dist)) {
-            ctx.targets().damage(target, new Damage(s.spec.damage(), s.spec.kind(), s.source, 0, 0, s.spec.status()));
+            ctx.targets().damage(target, new Damage(s.spec.damage(), s.spec.kind(), s.source, 0, 0, s.spec.status(), s.spec.statusSeconds()));
             land(s, targetHit);
             return true;
         }
@@ -73,6 +77,14 @@ public final class ProjectileSystem implements Projectiles {
             dug.clear();
             ctx.terrain().dig(wallHit.x, wallHit.y, 3, s.spec.digEnergy(), dug);
             ctx.loot().mined(dug, io.worxbend.lodeember.core.api.Loot.Method.SHOT, wallHit.x, wallHit.y);
+            if (s.spec.sticks()) {
+                s.stuck = true;
+                s.vx = 0;
+                s.vy = 0;
+                s.x = wallHit.x + wallHit.nx;
+                s.y = wallHit.y + wallHit.ny;
+                return false;
+            }
             land(s, wallHit);
             return true;
         }
@@ -81,11 +93,28 @@ public final class ProjectileSystem implements Projectiles {
         return --s.life <= 0;
     }
 
+    @Override
+    public int detonate(int source) {
+        int before = shots.size();
+        shots.removeIf(s -> {
+            boolean due = s.stuck && s.source == source && s.spec.blastRadius() > 0;
+            if (due) {
+                explode(s, (int) Math.floor(s.x), (int) Math.floor(s.y));
+            }
+            return due;
+        });
+        return before - shots.size();
+    }
+
     private void land(Shot s, Terrain.Hit at) {
         ctx.events().cue("vfx.spark", at.x, at.y);
         if (s.spec.blastRadius() > 0) {
-            ctx.blast(new Blast(at.x, at.y, s.spec.blastRadius(), s.spec.blastPower(), s.spec.damage(), s.source, true));
+            explode(s, at.x, at.y);
         }
+    }
+
+    private void explode(Shot s, int x, int y) {
+        ctx.blast(new Blast(x, y, s.spec.blastRadius(), s.spec.blastPower(), s.spec.damage(), s.source, true));
     }
 
     @Override

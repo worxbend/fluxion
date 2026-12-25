@@ -14,7 +14,7 @@ final class PlayerScenarios {
             boolean below = b.y > run.layout().groundY() + 90;
             int buttons = below ? PlayerInput.DRILL | PlayerInput.RIGHT
                     : b.centerX() < run.layout().shaftX() ? PlayerInput.RIGHT : 0;
-            return new PlayerInput(buttons, b.centerX() + 40, b.centerY() + (below ? 4 : 0));
+            return new PlayerInput(buttons, b.centerX() + 40, b.centerY());
         }));
         all.add(Scenario.named("jetpack", "Hop and fly in an empty hall").withWorld(new Arena()).withScript((t, run) -> {
             Body b = run.player().body();

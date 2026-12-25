@@ -3,6 +3,7 @@ package io.worxbend.lodeember.core;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.api.Cost;
 import io.worxbend.lodeember.core.api.Stat;
 import io.worxbend.lodeember.core.api.Unlock;
@@ -111,5 +112,14 @@ class ContentTest {
         assertEquals(100, s.get(Stat.MAX_HEALTH));
         assertEquals(100, s.get(Stat.BAG));
         assertEquals(1, s.get(Stat.REROLLS));
+    }
+
+    @Test
+    void rewardsAndSealsFollowTierAndHazard() {
+        RunSpec haul = new RunSpec(1, "msn.haul", 3, "res.rimeglass", 60, 1, false);
+        assertEquals(Map.of("res.iron", 50, "res.gold", 30, "res.rimeglass", 25), ContractTypes.reward(haul).units());
+        assertEquals(2, ContractTypes.seals(haul));
+        assertEquals(Map.of("res.iron", 90, "res.gold", 54, "res.rimeglass", 45), ContractTypes.reward(haul.withHazard(3)).units());
+        assertEquals(5, ContractTypes.seals(new RunSpec(1, "msn.queen", 4, "res.heartstone", 1, 3, false)));
     }
 }

@@ -14,8 +14,12 @@ public interface Terrain {
     /** The first solid or settled powder cell on a segment. */
     boolean raycast(float x0, float y0, float x1, float y1, Hit out);
 
-    /** Spends E on the cells of a disc, nearest to its centre first. What is left over stays as damage on a cell. */
-    void dig(int x, int y, int radius, float energy, Yield out);
+    /**
+     * Spends E on the cells of a disc, nearest to its centre first. A cell that is not finished keeps the damage.
+     *
+     * @return E left once the disc is empty, 0 if all was spent
+     */
+    float dig(int x, int y, int radius, float energy, Yield out);
 
     /** Breaks cells only. Use {@code RunContext.blast} from gameplay, which also hurts and sorts the loot. */
     void explode(Blast blast, Yield out);

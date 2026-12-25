@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.worxbend.lodeember.core.cell.Cell;
 import io.worxbend.lodeember.core.cell.CellWorld;
+import io.worxbend.lodeember.core.cell.Flood;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.util.Rng;
 import org.junit.jupiter.api.Test;
@@ -83,10 +85,10 @@ class TerrainTest {
         Yield got = new Yield();
         terrain.dig(60, 60, 5, 3, got);
         assertEquals(1, got.cells[Mat.SANDSTONE], "2 E each: one broken, one half done");
-        terrain.dig(60, 60, 5, 1, got);
+        assertEquals(0, terrain.dig(60, 60, 5, 1, got));
         assertEquals(2, got.total());
         fill(100, 60, 101, 61, Mat.BEDROCK);
-        terrain.dig(100, 60, 0, 1000, got);
+        assertEquals(1000, terrain.dig(100, 60, 0, 1000, got), "nothing to spend it on");
         assertEquals(Mat.BEDROCK, world.mat(100, 60));
     }
 
@@ -109,5 +111,42 @@ class TerrainTest {
         assertEquals(70, Terrain.unpackX(place));
         assertEquals(50, Terrain.unpackY(place));
         assertEquals(Terrain.NOWHERE, terrain.nearestFree(10, 50, 8, 16, 12));
+    }
+
+    @Test
+    void bodiesCountPowderThatIsStillFalling() {
+        Body b = walker(60, 60);
+        for (int i = 0; i < 40; i++) {
+            world.set(56 + i % 8, 46 + i / 8, Cell.withAux(Mat.GRAVEL, 10));
+        }
+        terrain.move(b, 0);
+        assertEquals(40, b.fallingCells);
+        fill(56, 46, 64, 51, Mat.AIR);
+        terrain.move(b, 0);
+        assertEquals(0, b.fallingCells);
+    }
+
+    @Test
+    void sprayedCellsKeepWhatWasPackedIntoThem() {
+        fill(0, 100, 256, 128, Mat.STONE);
+        FlyingDebris debris = new FlyingDebris(world);
+        debris.spray(Mat.OIL | Cell.BURNING, 50.5f, 98, 0, 60);
+        for (int i = 0; i < 30; i++) {
+            debris.tick(DT);
+        }
+        assertEquals(Mat.OIL, world.mat(50, 99));
+        assertTrue(Cell.burning(world.get(50, 99)));
+    }
+
+    @Test
+    void aFloodedAreaStopsAtItsSidesAndSparesSolids() {
+        fill(40, 90, 44, 100, Mat.STONE);
+        Flood.area(world, 20, 80, 60, 100, Mat.LAVA);
+        assertEquals(Mat.LAVA, world.mat(20, 80));
+        assertEquals(Mat.LAVA, world.mat(59, 99));
+        assertEquals(Mat.STONE, world.mat(41, 95));
+        assertEquals(Mat.AIR, world.mat(19, 90));
+        assertEquals(Mat.AIR, world.mat(60, 90));
+        assertEquals(Mat.AIR, world.mat(30, 100));
     }
 }

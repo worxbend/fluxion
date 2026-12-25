@@ -13,9 +13,12 @@ public interface Loot {
     /** Turns broken cells into nuggets at a point, by the yield rules. Cells that are not ore are ignored. */
     void mined(Yield yield, Method method, float x, float y);
 
+    /** Ore destroyed for nothing, by enemies or the tide. Only counted for the summary. */
+    void wasted(Yield yield);
+
     void drop(String resourceId, int units, float x, float y);
 
-    /** Straight into the bag, for molten gold from the siphon. Returns what fitted. */
+    /** Straight into the bag, for molten gold from the siphon; counts as {@link Method#MELTED}. Returns what fitted. */
     int stow(String resourceId, int units);
 
     /** Takes a cost from the bag, and at the base also from the bank. False, and nothing taken, if it cannot be paid. */

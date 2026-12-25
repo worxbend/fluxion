@@ -15,6 +15,10 @@ public record RunSpec(long seed, String contractId, int tier, String resourceId,
         return new RunSpec(seed, "msn.haul", 1, "res.iron", 60, 1, true);
     }
 
+    public RunSpec withHazard(int newHazard) {
+        return new RunSpec(seed, contractId, tier, resourceId, target, newHazard, firstRun);
+    }
+
     public RunSpec withSeed(long newSeed) {
         return new RunSpec(newSeed, contractId, tier, resourceId, target, hazard, firstRun);
     }

@@ -32,6 +32,9 @@ public interface RunView {
 
     List<StructureView> structures();
 
+    /** The ghost of build mode: see {@link Structures#plan}. */
+    Placement plan(String structureId, int x, int y, int rotation);
+
     List<Nugget> nuggets();
 
     List<GateView> gates();
@@ -40,6 +43,21 @@ public interface RunView {
 
     /** The prop E acts on right now, or null. The client opens a panel for {@code bld.*} and the map for a gate. */
     Prop focus();
+
+    /** Spots for the map and the compass. */
+    default List<Marker> markers() {
+        return List.of();
+    }
+
+    /** What the player is holding or waiting for right now, or null. */
+    default Channel channel() {
+        return null;
+    }
+
+    /** Seconds until the emergency recall works again, 0 when ready. */
+    default float recallWait() {
+        return 0;
+    }
 
     MissionView mission();
 
