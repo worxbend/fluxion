@@ -158,6 +158,7 @@ final class PhaseSystem {
         // Seen by nobody as a hitch, and the next screen reads the file.
         run.bank().commit(run.profile());
         run.bank().flush();
+        run.reportFailedSave();
     }
 
     Channel channel() {

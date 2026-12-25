@@ -160,10 +160,14 @@ public final class Expedition implements Run, RunContext {
         mission.tick();
         props.tick();
         phases.tick();
+        reportFailedSave();
+        tick++;
+    }
+
+    void reportFailedSave() {
         if (bank.takeFailure()) {
             notice("msg.save_failed");
         }
-        tick++;
     }
 
     private void report(CellEvents list) {

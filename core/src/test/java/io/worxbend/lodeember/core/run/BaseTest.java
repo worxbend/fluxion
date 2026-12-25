@@ -177,6 +177,9 @@ class BaseTest {
             RunRules.idle(run, 1);
             assertTrue(RunRules.noticed(run, "msg.save_failed"));
             assertEquals(1, run.profile().level("bld.medbay"));
+            run.command(new Command.Abandon());
+            RunRules.idle(run, 1);
+            assertTrue(RunRules.noticed(run, "msg.save_failed"), "the last save matters most");
         }
     }
 
