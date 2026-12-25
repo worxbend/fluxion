@@ -227,7 +227,10 @@ final class Firing {
                         aim.dy() * 30 + rng.range(-60, 20));
             }
         }
-        ctx.heat(new HeatZone(ex, ey, 10, 60, true));
+        // Held back near the body: a zone spares nobody, and would freeze a swimmer in.
+        if (reach > MUZZLE + 14) {
+            ctx.heat(new HeatZone(ex, ey, 10, 60, true));
+        }
         ctx.events().emit(new GameEvent.Beam("vfx.cryo", aim.atX(MUZZLE), aim.atY(MUZZLE), aim.atX(reach), aim.atY(reach)));
     }
 

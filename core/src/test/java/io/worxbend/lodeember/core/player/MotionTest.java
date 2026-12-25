@@ -92,6 +92,16 @@ class MotionTest {
     }
 
     @Test
+    void aTapOfTheJetJustAboveTheGroundIsNotAJump() {
+        try (Stage s = new Stage()) {
+            s.run.player().teleport(150, Stage.FLOOR - 3);
+            s.hold(JUMP).ticks(1).hold(0).ticks(12);
+            assertEquals(0, s.cues("sfx.jump"));
+            assertTrue(s.body().onGround);
+        }
+    }
+
+    @Test
     void aFullTankClimbsAbout190() {
         try (Stage s = new Stage()) {
             // From rest in mid-air, without the help of a jump.

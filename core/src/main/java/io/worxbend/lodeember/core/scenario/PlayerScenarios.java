@@ -1,9 +1,12 @@
 package io.worxbend.lodeember.core.scenario;
 
+import io.worxbend.lodeember.core.api.Command;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.PlayerInput;
+import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.api.RunContext;
 import io.worxbend.lodeember.core.api.RunPhase;
+import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.api.RunView;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.meta.Profile;
@@ -43,7 +46,9 @@ final class PlayerScenarios {
     /** A named scene in the arena with the player at {@link #HOME}, shooting range to the right. */
     private static Scenario scene(String name, String about, Consumer<RunContext> setup, Scenario.Script script) {
         return Scenario.named(name, about).withWorld(new Arena()).withProfile(Profile.fresh(1).withBuildings(BUILT))
-                .withSetup(run -> {
+                // Ore that no scene hands out, so that none of them completes the contract.
+                .withSpec(new RunSpec(1, "msn.haul", 4, "res.ember", 50, 1, false)).withSetup(run -> {
+                    run.events().on(GameEvent.LevelUp.class, _ -> ((Run) run).command(new Command.PickCard(0)));
                     run.player().teleport(HOME, FLOOR);
                     setup.accept(run);
                 }).withScript(script);

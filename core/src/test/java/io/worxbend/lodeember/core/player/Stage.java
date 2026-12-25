@@ -18,6 +18,7 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 /** A run in a small empty arena for tests: the player stands outside the base on a flat stone floor. */
 public final class Stage implements AutoCloseable {
@@ -25,6 +26,8 @@ public final class Stage implements AutoCloseable {
     public static final int FLOOR = 320;
 
     public final Expedition run;
+    /** The same run as core systems see it, by its contract. */
+    public final RunContext ctx;
     public final List<GameEvent> events = new ArrayList<>();
     private int buttons;
     private float aimDx = 60;
@@ -37,6 +40,7 @@ public final class Stage implements AutoCloseable {
     public Stage(RunSpec spec, Map<String, Integer> buildings) {
         Profile p = Profile.fresh(1).withBuildings(buildings);
         run = Expedition.start(new RunSetup(spec, p, SaveStores.memory(p), new Arena()), _ -> {});
+        ctx = run;
         run.player().teleport(HOME, FLOOR);
         ticks(3);
         events.clear();
@@ -113,13 +117,24 @@ public final class Stage implements AutoCloseable {
         return events.stream().filter(e -> e instanceof GameEvent.Beam b && b.id().equals(id)).count();
     }
 
+    /** The same run with another contract, which the arena has no place for. */
+    public static RunContext withSpec(RunContext run, RunSpec spec) {
+        return replacing(run, "spec", _ -> spec);
+    }
+
     /** The same run, but writing down the heat zones asked for instead of passing them on. */
     public static RunContext recordingHeat(RunContext run, List<HeatZone> zones) {
+        return replacing(run, "heat", args -> {
+            zones.add((HeatZone) args[0]);
+            return null;
+        });
+    }
+
+    private static RunContext replacing(RunContext run, String name, Function<Object[], Object> instead) {
         return (RunContext) Proxy.newProxyInstance(Stage.class.getClassLoader(), new Class<?>[] {RunContext.class},
                 (_, method, args) -> {
-                    if (method.getName().equals("heat")) {
-                        zones.add((HeatZone) args[0]);
-                        return null;
+                    if (method.getName().equals(name)) {
+                        return instead.apply(args);
                     }
                     try {
                         return method.invoke(run, args);

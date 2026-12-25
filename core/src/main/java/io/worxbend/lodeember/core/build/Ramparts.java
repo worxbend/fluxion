@@ -8,9 +8,9 @@ import io.worxbend.lodeember.core.cell.Materials;
 
 /** Raises the walls and turrets of {@code bld.ramparts} when the siege begins. */
 final class Ramparts {
-    /** From the middle of the base to the middle of a wall: just inside the 420 px zone. */
-    static final int WALL_AT = 196;
-    /** The first two turrets stand this far from the pad, on both sides. */
+    /** From the middle of the base to the middle of a wall: where {@code bld.ramparts} shows them. */
+    static final int WALL_AT = 203;
+    /** The first turret stands this far from the pad, towards the middle of the base. */
     private static final int TURRET_AT = 44;
     private static final int SEARCH = 48;
 
@@ -27,12 +27,14 @@ final class Ramparts {
             stand(StructureTypes.RAMPART_WALL, ctx.layout().baseX() - WALL_AT);
             stand(StructureTypes.RAMPART_WALL, ctx.layout().baseX() + WALL_AT);
         }
+        int off = pad() - ctx.layout().baseX();
+        int inner = off < 0 ? off + TURRET_AT : off - TURRET_AT;
         int turrets = Math.round(ctx.stats().get(Stat.RAMPART_TURRETS));
         for (int i = 0; i < Math.min(turrets, 4); i++) {
             int side = (i & 1) == 0 ? 1 : -1;
-            // Two guard the pad, the next two the walls.
+            // The first by the pad and the second across from it, because attacks come from both sides; then the walls.
             if (i < 2 || !mount(side)) {
-                stand(StructureTypes.RAMPART_TURRET, pad() + side * (i < 2 ? TURRET_AT : 2 * TURRET_AT));
+                stand(StructureTypes.RAMPART_TURRET, ctx.layout().baseX() + side * inner);
             }
         }
     }

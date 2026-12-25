@@ -49,6 +49,8 @@ final class Motion {
     private float sinceGround;
     private float sincePress = 1;
     private float sinceThrust = 1;
+    /** The last press fired the jet, so it only counts as a jump as well while the key is still down. */
+    private boolean pressUsed;
     private int walked;
     private float freeX;
     private float freeY;
@@ -107,12 +109,13 @@ final class Motion {
         jumpHeld = jump;
         dry &= jump;
         sincePress = pressed ? 0 : sincePress + dt;
+        pressUsed &= !pressed;
         sinceGround = body.onGround ? 0 : sinceGround + dt;
         float gravity = swims ? GRAVITY * 0.35f : GRAVITY;
         float limit = swims ? 0.6f : 1;
         boolean wasThrusting = thrusting;
         thrusting = false;
-        if (sincePress <= BUFFER && sinceGround <= COYOTE) {
+        if (sincePress <= BUFFER && sinceGround <= COYOTE && (jump || !pressUsed)) {
             // Half a tick of gravity ahead, so that the arc is as high as the formula says at any tick rate.
             body.vy = -JUMP * limit - gravity * dt / 2;
             body.onGround = false;
@@ -122,6 +125,7 @@ final class Motion {
             ctx.events().cue("sfx.jump", body.centerX(), body.footY());
         } else if (jump && !dry && !body.onGround && fuel > 0 && (pressed || wasThrusting || body.vy >= 0)) {
             thrusting = true;
+            pressUsed = true;
             jumping = false;
             burn(gravity, limit, dt);
         }

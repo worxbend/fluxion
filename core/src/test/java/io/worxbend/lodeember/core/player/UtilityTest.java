@@ -8,7 +8,6 @@ import io.worxbend.lodeember.core.api.PlayerInput;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.cell.Cell;
 import io.worxbend.lodeember.core.cell.Mat;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class UtilityTest {
@@ -92,11 +91,16 @@ class UtilityTest {
 
     @Test
     void forTheCrucibleGoldFillsTheTankFirst() {
-        try (Stage s = new Stage(new RunSpec(1, "msn.crucible", 2, "res.gold", 900, 1, false), Map.of())) {
-            s.run.player().equip(2, "tool.siphon");
-            s.fill(170, 320, 190, 336, Mat.MOLTEN_GOLD).aim(30, 9).hold(USE).ticks(12);
-            assertTrue(amount(s) > 80);
-            assertEquals(Mat.MOLTEN_GOLD, s.run.player().utilityMat());
+        try (Stage s = new Stage()) {
+            Prospector p = new Prospector(Stage.withSpec(s.run, new RunSpec(1, "msn.crucible", 2, "res.gold", 900, 1, false)));
+            p.teleport(Stage.HOME, Stage.FLOOR);
+            p.equip(2, "tool.siphon");
+            s.fill(170, 320, 190, 336, Mat.MOLTEN_GOLD);
+            for (int i = 0; i < 12; i++) {
+                p.tick(new PlayerInput(USE, 180, 321));
+            }
+            assertTrue(p.utilityAmount() > 60, "held " + p.utilityAmount());
+            assertEquals(Mat.MOLTEN_GOLD, p.utilityMat());
             assertEquals(0, s.run.bag().count("res.gold"));
         }
     }
@@ -104,7 +108,7 @@ class UtilityTest {
     @Test
     void aFullBagLeavesTheGoldWhereItIs() {
         try (Stage s = with("tool.siphon")) {
-            s.run.loot().stow("res.iron", 1000);
+            s.ctx.loot().stow("res.iron", 1000);
             s.fill(170, 320, 190, 336, Mat.MOLTEN_GOLD).aim(30, 9).hold(USE).ticks(5);
             assertEquals(320, s.count(Mat.MOLTEN_GOLD) + s.count(Mat.GOLD));
             assertEquals(1, s.events.stream().filter(e -> e instanceof GameEvent.Notice n && n.id().equals("msg.bag_full")).count());

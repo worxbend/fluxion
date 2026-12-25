@@ -26,11 +26,13 @@ import org.junit.jupiter.api.Test;
 
 class StructureSystemTest {
     private static Stage rich() {
-        Stage s = new Stage(RunSpec.first(1), Map.of("bld.hearth", 5, "bld.drafting", 5, "bld.vault", 5, "bld.ramparts", 4));
-        s.run.loot().stow("res.iron", 100);
-        s.run.loot().stow("res.coal", 40);
-        s.run.loot().stow("res.gold", 20);
-        s.run.loot().stow("res.rimeglass", 20);
+        // Ore that is not the contract's, and too little to win a level: neither may interrupt.
+        RunSpec spec = new RunSpec(1, "msn.haul", 4, "res.ember", 50, 1, false);
+        Stage s = new Stage(spec, Map.of("bld.hearth", 5, "bld.drafting", 5, "bld.vault", 5, "bld.ramparts", 4));
+        s.ctx.loot().stow("res.iron", 24);
+        s.ctx.loot().stow("res.coal", 8);
+        s.ctx.loot().stow("res.gold", 8);
+        s.ctx.loot().stow("res.rimeglass", 8);
         return s;
     }
 
@@ -74,7 +76,7 @@ class StructureSystemTest {
             assertNull(s.run.builder().build("str.relay_gate", 180, 296, 0));
             assertEquals("msg.limit_reached", s.run.plan("str.relay_gate", 100, 296, 0).refusal());
             assertEquals("msg.no_room", s.run.plan("str.turret", 185, 306, 0).refusal(), "taken");
-            s.run.loot().pay(new io.worxbend.lodeember.core.api.Cost(Map.of("res.coal", s.run.bag().count("res.coal"))));
+            s.ctx.loot().pay(new io.worxbend.lodeember.core.api.Cost(Map.of("res.coal", s.run.bag().count("res.coal"))));
             assertEquals("msg.cannot_pay", s.run.plan("str.turret", 110, 308, 0).refusal());
         }
     }
@@ -279,8 +281,8 @@ class StructureSystemTest {
             s.run.player().teleport(512, Stage.FLOOR);
             s.ticks(2);
             // Right at the foot of the wall, on both sides.
-            s.run.swarm().spawn("enm.lodeback", 512 + 196 + 7 + 15, Stage.FLOOR);
-            s.run.swarm().spawn("enm.lodeback", 512 - 196 - 7 - 15, Stage.FLOOR);
+            s.run.swarm().spawn("enm.lodeback", 512 + 203 + 7 + 15, Stage.FLOOR);
+            s.run.swarm().spawn("enm.lodeback", 512 - 203 - 7 - 15, Stage.FLOOR);
             List<EnemyView> prey = List.copyOf(s.run.enemies());
             s.ticks(40);
             assertEquals(2, prey.size());
