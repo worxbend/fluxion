@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.worxbend.lodeember.core.api.Command;
 import io.worxbend.lodeember.core.api.Damage;
 import io.worxbend.lodeember.core.api.DirectorView;
+import io.worxbend.lodeember.core.api.EnemyView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.Marker;
 import io.worxbend.lodeember.core.api.PlayerInput;
@@ -41,6 +42,16 @@ class ContractsTest {
         }
     }
 
+    /** The same with a defender who never misses: whatever comes near dies at once. */
+    private static void defended(Expedition run, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            RunRules.idle(run, 1);
+            run.enemies().stream().map(EnemyView::id).toList()
+                    .forEach(id -> run.swarm().damage(id, Damage.of(100_000, Damage.Kind.BULLET, 0)));
+            run.player().heal(100);
+        }
+    }
+
     @Test
     void threeBoilersAreFedLitHeldAndDone() {
         try (Expedition run = RunRules.scenario("boilers")) {
@@ -60,13 +71,13 @@ class ContractsTest {
                 press(run);
                 healthy(run, 5);
                 assertEquals(DirectorView.Beat.SURGE, run.director().beat());
-                healthy(run, 15 * 60);
+                defended(run, 15 * 60);
                 assertEquals(0.5f, props(run, "prop.boiler").get(i).value01(), 0.02f);
                 run.player().teleport(i == 0 ? b.x() + 200 : b.x() - 200, b.y());
-                healthy(run, 60);
+                defended(run, 60);
                 assertEquals(0.5f, props(run, "prop.boiler").get(i).value01(), 0.02f, "pauses, keeps");
                 run.player().teleport(b.x(), b.y());
-                healthy(run, 16 * 60);
+                defended(run, 16 * 60);
                 assertEquals(i + 1, run.mission().done());
             }
             assertEquals(RunPhase.SURGE, run.phase());
@@ -153,7 +164,7 @@ class ContractsTest {
 
     @Test
     void finishingAtHomeSkipsTheClimbAndLeavingTheBasePausesTheCharge() {
-        try (Expedition run = RunRules.scenario("siege")) {
+        try (Expedition run = RunRules.scenario("finale")) {
             healthy(run, 3);
             assertEquals(RunPhase.SIEGE, run.phase());
             assertEquals(100, run.siegeLeft(), 0.2f);

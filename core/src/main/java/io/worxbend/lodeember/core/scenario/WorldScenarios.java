@@ -21,7 +21,7 @@ final class WorldScenarios {
         }
         all.add(at("ember_lake", "Between a closed lake and the ember below it",
                 p -> p.type() == Place.Type.WATER_POCKET && p.ref().equals("mat.water"), 0, 0));
-        all.add(at("crucible", "The hall of The Pour", p -> p.type() == Place.Type.CRUCIBLE, 60, 0)
+        all.add(at("crucible_hall", "The hall of The Pour", p -> p.type() == Place.Type.CRUCIBLE, 60, 0)
                 .withSpec(new RunSpec(1, "msn.crucible", 3, "res.gold", 1200, 1, false)));
         all.add(at("boiler", "A cold boiler and its water pocket", p -> p.type() == Place.Type.BOILER, 30, 0)
                 .withSpec(new RunSpec(1, "msn.boilers", 1, "res.coal", 3, 1, false)));

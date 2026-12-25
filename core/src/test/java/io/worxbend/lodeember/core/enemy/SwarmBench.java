@@ -1,5 +1,6 @@
 package io.worxbend.lodeember.core.enemy;
 
+import io.worxbend.lodeember.core.api.Command;
 import io.worxbend.lodeember.core.api.Director;
 import io.worxbend.lodeember.core.api.PlayerInput;
 import io.worxbend.lodeember.core.phys.Body;
@@ -66,6 +67,9 @@ final class SwarmBench {
                 long start = System.nanoTime();
                 run.tick(new PlayerInput(t / 600 % 2 == 0 ? buttons : 0, p.centerX() + 50, p.centerY()));
                 cost[t] = System.nanoTime() - start;
+                while (!run.offer().isEmpty()) {
+                    run.command(new Command.PickCard(0));
+                }
                 for (var v : swarm.living()) {
                     Enemy e = swarm.enemy(v.id());
                     Row row = rows.computeIfAbsent(e.type(), _ -> new Row());

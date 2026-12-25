@@ -130,7 +130,7 @@ class BaseTest {
             RunRules.idle(run, 60);
             assertEquals(50, run.player().health(), 0.2f, "not outside");
         }
-        try (Expedition run = RunRules.scenario("siege")) {
+        try (Expedition run = RunRules.scenario("finale")) {
             RunRules.idle(run, 2);
             assertEquals(RunPhase.SIEGE, run.phase());
             float before = run.player().health();

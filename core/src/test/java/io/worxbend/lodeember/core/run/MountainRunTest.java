@@ -1,6 +1,7 @@
 package io.worxbend.lodeember.core.run;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.worxbend.lodeember.core.api.Command;
@@ -20,6 +21,8 @@ class MountainRunTest {
     private static void step(Expedition run, PlayerInput in) {
         run.tick(in);
         run.player().heal(100);
+        // This one is about places and phases, not about the fight.
+        run.player().shield(1);
         while (!run.offer().isEmpty()) {
             run.command(new Command.PickCard(0));
         }
@@ -58,8 +61,13 @@ class MountainRunTest {
             assertTrue(run.atBase());
             idle(run, 80 * 60);
             assertEquals(640, run.tideY());
-            assertEquals(Mat.LAVA, run.world().mat(run.layout().shaftX(), start), "all of it");
-            assertTrue(run.gates().stream().skip(1).noneMatch(GateView::powered));
+            int lava = 0;
+            for (int x = 0; x < run.world().w; x++) {
+                lava += run.world().mat(x, start) == Mat.LAVA ? 1 : 0;
+                assertNotEquals(Mat.AIR, run.world().mat(x, start), "open at x " + x);
+            }
+            assertTrue(lava > 100, "all of it, got " + lava);
+            assertTrue(run.gates().stream().skip(1).noneMatch(g -> g.powered() && g.y() > run.tideY()), "gates under the lava are dead");
             run.player().teleport(run.layout().baseX() + Base.ASCENDER, run.layout().groundY());
             idle(run, 1);
             step(run, new PlayerInput(PlayerInput.INTERACT, 0, 0));

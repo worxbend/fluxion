@@ -18,12 +18,20 @@ public final class Flood {
         x1 = Math.min(world.w, x1);
         for (int y = Math.max(0, y0); y < Math.min(world.h, y1); y++) {
             int row = world.idx(0, y);
-            for (int i = row + x0; i < row + x1; i++) {
+            for (int x = x0; x < x1; x++) {
+                int i = row + x;
                 if (Materials.KIND[world.cells[i] & Cell.MAT_MASK] != Kind.SOLID) {
-                    world.cells[i] = Cell.of(liquid, i * 31 >> 3);
+                    world.cells[i] = Cell.of(liquid, shade(x, y));
                 }
             }
         }
         world.wake(x0, y0 - 1, x1 - 1, y0);
+    }
+
+    /** Without stripes, and without a random stream. */
+    private static int shade(int x, int y) {
+        int n = x * 374_761_393 + y * 668_265_263;
+        n = (n ^ n >>> 13) * 1_274_126_177;
+        return n >>> 16;
     }
 }
