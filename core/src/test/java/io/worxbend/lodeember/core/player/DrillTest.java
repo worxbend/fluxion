@@ -48,6 +48,16 @@ class DrillTest {
     }
 
     @Test
+    void aimedUpOrLevelItLeavesTheGroundUnderTheFeet() {
+        for (int[] aim : new int[][] {{0, -60}, {0, -12}, {40, -40}, {60, 0}, {-60, -5}}) {
+            try (Stage s = new Stage()) {
+                s.aim(aim[0], aim[1]).hold(DRILL).ticks(120);
+                assertEquals(Stage.FLOOR, s.body().footY(), "aim " + aim[0] + " " + aim[1]);
+            }
+        }
+    }
+
+    @Test
     void leavesTheBuildersWorkAlone() {
         try (Stage s = new Stage()) {
             s.fill(165, 300, 170, 320, Mat.BUILT_METAL).fill(120, 300, 145, 302, Mat.PLATFORM).hold(DRILL).ticks(60);

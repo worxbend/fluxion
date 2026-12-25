@@ -121,7 +121,13 @@ final class PlayerScenarios {
             }
             run.player().equip(1, "wpn.mortar");
             crowd(run, "enm.rimeback", 250, 37, 3);
-        }, (t, run) -> at(run, PlayerInput.FIRE, 60 + t % 120, -76)));
+        }, (t, run) -> {
+            // Rivets first, then one shell from the mortar shakes down the rest.
+            if (t == 100) {
+                ((Run) run).command(new Command.SelectWeapon(1));
+            }
+            return at(run, t < 100 || t == 110 ? PlayerInput.FIRE : 0, t < 100 ? 60 + t : 175, -76);
+        }));
     }
 
     private static void tools(Registry<Scenario> all) {
@@ -150,7 +156,7 @@ final class PlayerScenarios {
     }
 
     private static void structures(Registry<Scenario> all) {
-        all.add(scene("structures", "One of each structure at work", run -> {
+        all.add(scene("machines", "One of each structure at work", run -> {
             run.loot().stow("res.iron", 130);
             run.loot().stow("res.coal", 40);
             run.loot().stow("res.gold", 20);

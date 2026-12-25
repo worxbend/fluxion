@@ -116,7 +116,8 @@ final class Drill {
         int left = (int) Math.floor(aim.x()) - 64;
         int top = (int) Math.floor(aim.y()) - 64;
         int span = Math.min(63, (int) Math.ceil(reach) + radius + 1);
-        // Aimed level or up, the rim is not cut below the feet, so the way ahead stays level.
+        // Aimed level or up, nothing is cut below the feet: the way ahead stays level, and nobody sinks while drilling
+        // at the ceiling. Aimed slightly down, only the lane goes deeper.
         float floor = aim.dy() < 0.35f ? body.footY() : Float.MAX_VALUE;
         int n = 0;
         for (int ry = 64 - span; ry <= 64 + span; ry++) {
@@ -136,7 +137,7 @@ final class Drill {
                     continue;
                 }
                 boolean lane = aside <= LANE;
-                if (!lane && top + ry >= floor) {
+                if (top + ry >= floor && (!lane || aim.dy() <= 0)) {
                     continue;
                 }
                 if (n == order.length) {

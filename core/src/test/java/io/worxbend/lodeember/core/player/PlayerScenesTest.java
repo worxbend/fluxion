@@ -26,7 +26,7 @@ class PlayerScenesTest {
     @Test
     void scenesRepeatExactly() {
         for (String name : List.of("rivet_gun", "scattergun", "mortar", "flamer", "cryo_lance", "arc_coil", "icicles",
-                "drill_ores", "satchel", "siphon", "structures", "ramparts")) {
+                "drill_ores", "satchel", "siphon", "machines", "ramparts")) {
             try (Expedition a = play(name, 150); Expedition b = play(name, 150)) {
                 assertEquals(a.hash(), b.hash(), name);
             }
