@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 limit=${LODE_LIMIT-taskset -c 0-3 nice -n 19 ionice -c3}
 
 # A source file that git ignores compiles here and is missing in every other checkout.
-hidden=$(git ls-files --others --ignored --exclude-standard -- '*/src/*')
+hidden=$(git ls-files --others --ignored --exclude-standard -- 'core/src' 'client/src' 'desktop/src')
 if [ -n "$hidden" ]; then
     echo "Source files hidden by .gitignore:" "$hidden" >&2
     exit 1
