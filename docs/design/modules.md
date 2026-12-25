@@ -14,6 +14,8 @@ Paths are below `io.worxbend.lodeember`. Owning a package means its `main` and `
 6. Core stays repeatable: no clock, no `Math.random`, `StrictMath` for `sin`, `cos`, `atan2`, no hash-order iteration that reaches the simulation, one `ctx.rng("name")` per purpose. `ArchitectureTest` catches the obvious cases.
 7. Heavy commands are limited: use `scripts/check.sh` and `scripts/capture.sh`, which set 4 cores and low priority, and run one at a time. Fast tests stay under a minute in total; tag long ones `@Tag("slow")`.
 8. Look at what you made: every workstream adds scenarios to its own file and checks the captures.
+9. Play what you made: `scripts/play.py` opens the game in a hidden window, takes actions step by step and reports state and
+   pictures. `docs/testing.md` explains it and the improvement loop.
 
 ## 2. Frozen, owned by the lead
 

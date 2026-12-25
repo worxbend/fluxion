@@ -20,8 +20,9 @@ public final class GameApp extends ApplicationAdapter {
     /**
      * @param scenario opens this instead of the title; may be null
      * @param stepped one tick per frame whatever the clock says, for captures
+     * @param interactive the person or tool at the controls plays a scenario instead of its script
      */
-    public record Options(SaveStore saves, Scenario scenario, long seed, boolean stepped) {}
+    public record Options(SaveStore saves, Scenario scenario, long seed, boolean stepped, boolean interactive) {}
 
     private final Options options;
     private final FixedStep clock = new FixedStep();
@@ -49,7 +50,7 @@ public final class GameApp extends ApplicationAdapter {
         Gdx.input.setCatchKey(com.badlogic.gdx.Input.Keys.TAB, true);
         Scenario s = options.scenario();
         if (s != null && s.screen() == null) {
-            services.screens().show(new PlayScreen(services, s.start(options.seed()), s.script()));
+            services.screens().show(new PlayScreen(services, s.start(options.seed()), options.interactive() ? null : s.script()));
         } else {
             services.screens().show(UiScenarios.open(s == null ? "title" : s.screen(), services, s, options.seed()));
         }
@@ -57,15 +58,34 @@ public final class GameApp extends ApplicationAdapter {
 
     @Override
     public void render() {
+        poll();
+        advance(options.stepped() ? 1 : clock.advance(Gdx.graphics.getDeltaTime()));
+        draw();
+    }
+
+    /** Reads the pointer. Part of {@link #render}, as are the next two; the control mode calls them one by one. */
+    public void poll() {
         input.poll(services.canvas());
-        int ticks = options.stepped() ? 1 : clock.advance(Gdx.graphics.getDeltaTime());
+    }
+
+    /** Runs this many ticks now, whatever the clock says. */
+    public void advance(int ticks) {
         for (int i = 0; i < ticks; i++) {
             services.screens().tick(input);
             services.audio().tick();
             input.endTick();
         }
+    }
+
+    /** Draws the current state without advancing it. */
+    public void draw() {
         services.screens().draw(services.canvas());
         services.canvas().present();
+    }
+
+    /** The open screens, for tools that look at the game from outside. */
+    public Navigator screens() {
+        return services.screens();
     }
 
     /** For captures: presses a key as if by hand. */

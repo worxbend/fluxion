@@ -8,10 +8,12 @@ import java.util.Locale;
  * The command line.
  *
  * @param screenshot PNG to write after {@code frames} frames; turns on capture mode
+ * @param control Unix socket path; the game then waits for orders on it, see {@link ControlApp}
+ * @param interactive ignore the scenario's script and let the player play it
  * @param every also write a numbered PNG each time this many frames have passed, 0 for never
  */
 record LaunchOptions(String scenario, long seed, int frames, String screenshot, int every, int scale, List<Press> presses,
-        boolean list) {
+        boolean list, String control, boolean interactive) {
     /** A key held for some ticks, for captures. */
     record Press(int frame, String key, int ticks) {}
 
@@ -20,6 +22,8 @@ record LaunchOptions(String scenario, long seed, int frames, String screenshot, 
               --list-scenarios        print scenario names
               --scenario NAME         open a prepared situation instead of the title
               --seed N                world seed for the scenario (default 1)
+              --interactive           play the scenario yourself instead of watching its script
+              --control SOCKET        take orders from scripts/play.py; time stands still between them
             Capture mode, no sound and no save files:
               --screenshot FILE.png   run, write the last frame, quit
               --frames N              frames to run, one tick each (default 120)
@@ -42,10 +46,16 @@ record LaunchOptions(String scenario, long seed, int frames, String screenshot, 
         int scale = 2;
         List<Press> presses = new ArrayList<>();
         boolean list = false;
+        String control = null;
+        boolean interactive = false;
         for (int i = 0; i < args.length; i++) {
             String name = args[i];
             if (name.equals("--list-scenarios")) {
                 list = true;
+                continue;
+            }
+            if (name.equals("--interactive")) {
+                interactive = true;
                 continue;
             }
             if (i + 1 == args.length) {
@@ -55,6 +65,7 @@ record LaunchOptions(String scenario, long seed, int frames, String screenshot, 
             switch (name) {
                 case "--scenario" -> scenario = value;
                 case "--seed" -> seed = number(name, value);
+                case "--control" -> control = value;
                 case "--frames" -> frames = positive(name, value);
                 case "--screenshot" -> screenshot = value;
                 case "--every" -> every = positive(name, value);
@@ -63,7 +74,8 @@ record LaunchOptions(String scenario, long seed, int frames, String screenshot, 
                 default -> throw new IllegalArgumentException("Unknown option: " + name);
             }
         }
-        return new LaunchOptions(scenario, seed, frames, screenshot, every, scale, List.copyOf(presses), list);
+        return new LaunchOptions(scenario, seed, frames, screenshot, every, scale, List.copyOf(presses), list, control,
+                interactive || control != null);
     }
 
     private static Press press(String value) {

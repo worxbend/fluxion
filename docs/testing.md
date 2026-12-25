@@ -1,0 +1,68 @@
+# Testing the game by playing it
+
+Unit tests say whether rules hold. This says whether the game is any good: play it, look, reason, improve, play again.
+
+## Which tool for what
+
+| Question | Tool |
+|---|---|
+| Does a rule hold? | JUnit, `scripts/check.sh` |
+| How does a prepared situation look? | `scripts/capture.sh --scenario NAME --screenshot FILE` |
+| What happens when I do this? Is it clear, fair, fun? | `scripts/play.py step` |
+| Do real keys, mouse, window and graphics card work? Is it fast? | `scripts/play.py live` |
+| Is it repeatable? Did my change alter an old session? | `scripts/play.py replay` |
+| Is the harness itself in order? | `scripts/play.py selftest` |
+
+`play.py` needs only Python and the X11 libraries. It opens a hidden desktop with `sway` and `Xwayland`, drawing on the
+real graphics card; without them it falls back to `Xvfb` and software drawing (`--screen soft`). `--screen desktop` shows
+the window to a person. Everything runs on 4 cores at low priority (`LODE_LIMIT`), and the game closes itself after 15
+minutes without orders. Always `stop` a session you started.
+
+## Playing
+
+    scripts/play.py -s NAME start --scenario tier1 --seed 3
+    scripts/play.py -s NAME step 180 --hold RMB,D --aim 40,20 --sheet 6
+    scripts/play.py -s NAME stop
+
+- Pick your own session name: several can run side by side.
+- Time stands still between orders. 60 ticks are one second. `--stop LevelUp,PlayerHurt` ends a step early.
+- `--aim` is in world px from the player's middle, y down. `--pointer` is in canvas px (480x270) for menus.
+- `--sheet 6` puts six moments of the step on one picture: the way to judge movement, effects and readability.
+- `map` prints the surroundings as text: `#` rock, `$` ore, `~` liquid, `!` hot, `:` gas, `,` powder, `E` enemy, `G` gate,
+  `o` object. Use it to find the way.
+- `state --full` prints everything. Lines starting with `PROBLEM` are always bugs.
+- Starting without `--scenario` opens the title. After choosing a contract, `wait PlayScreen` sits out the loading.
+- `command` skips the interface. Use it to reach a situation, never to judge whether a player can do something.
+- Saves go to the session folder, never to the player's own. `start --keep` keeps them, to test a second start.
+
+`live` runs on the clock with real key and mouse events. `workMs` is what a frame costs, graphics card included; at 60
+frames a second it must stay below 16.7. On 4 shared cores at low priority it reads high, so compare before and after under
+the same load, and repeat with `LODE_LIMIT=` on an idle machine before drawing conclusions. There is no sound.
+
+Files are in `captures/play/NAME`: `shots/`, `orders.jsonl` (what replay repeats), `game.log`, `desktop.log`.
+
+## The improvement loop
+
+1. **Ask one question**, for example: can a new player find the first ore vein within a minute?
+2. **Play it** through the normal keys, at least three seeds. Write down ticks, health, loot, and what you saw.
+3. **Judge** pictures and numbers against game-design.md and `docs/design/mock-scene.png`:
+   - Can I tell player, enemies, loot, danger and way out apart within a second?
+   - Did my action have a visible effect at once?
+   - When I got hurt, could I see why, and could I have avoided it?
+   - Is there always a next goal, and a real choice?
+   - Was there a stretch of more than 20 seconds with nothing to decide?
+4. **Name the cause** before changing anything, and change one thing.
+5. **Repeat the same session** (`replay` for refactorings, the same steps by hand for changes in play) and compare.
+6. Keep the change only if the numbers or pictures got better. Turn every bug into a unit test or scenario.
+
+State plainly what a picture cannot tell: how it feels in the hand, and how it sounds, needs a person.
+
+## Orders on the socket
+
+`--control SOCKET` makes the game read one JSON object per line and answer with one line: `state`, `map` (columns, rows,
+step), `step` (ticks, hold, aim, pointer, wheel, stop, every, prefix), `wait` (screen, seconds), `shot` (path), `command`
+(name, args), `live` (seconds), `quit`. The socket is a private file; nothing listens on the network, and a normal start
+has none of this. Code: `desktop` classes `ControlApp`, `ControlServer`, `Orders`, `Inspector`.
+
+A new screen that plays a run overrides `Screen.run`, `worldLeft` and `worldTop`, and passes drained events to
+`Navigator.report`.

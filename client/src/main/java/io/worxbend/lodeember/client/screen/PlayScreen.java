@@ -12,6 +12,7 @@ import io.worxbend.lodeember.client.render.GameRenderer;
 import io.worxbend.lodeember.core.api.Command;
 import io.worxbend.lodeember.core.api.PlayerInput;
 import io.worxbend.lodeember.core.api.Run;
+import io.worxbend.lodeember.core.api.RunView;
 import io.worxbend.lodeember.core.scenario.Scenario;
 
 /** Drives a run and shows it with the HUD on top. */
@@ -57,6 +58,7 @@ public final class PlayScreen implements Screen {
             renderer.event(e);
             audio.event(e, run);
             hud.event(e);
+            services.screens().report(e);
         });
         renderer.tick(run);
         audio.tick(run);
@@ -85,6 +87,21 @@ public final class PlayScreen implements Screen {
         c.fill(x + 4, y, 4, 1, Palette.BONE[4], 1);
         c.fill(x, y - 7, 1, 4, Palette.BONE[4], 1);
         c.fill(x, y + 4, 1, 4, Palette.BONE[4], 1);
+    }
+
+    @Override
+    public RunView run() {
+        return run;
+    }
+
+    @Override
+    public float worldLeft() {
+        return renderer.worldX(0);
+    }
+
+    @Override
+    public float worldTop() {
+        return renderer.worldY(0);
     }
 
     @Override

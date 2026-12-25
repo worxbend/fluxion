@@ -56,6 +56,17 @@ public final class InputState extends InputAdapter {
         injected.put(code, ticks);
     }
 
+    /** Puts the pointer somewhere without a mouse, in canvas px. Lasts until the next {@link #poll}. */
+    public void point(float x, float y) {
+        mouseX = x;
+        mouseY = y;
+    }
+
+    /** Turns the wheel without a mouse. */
+    public void turn(int notches) {
+        wheel += notches;
+    }
+
     public boolean held(Action action) {
         return any(held, action);
     }

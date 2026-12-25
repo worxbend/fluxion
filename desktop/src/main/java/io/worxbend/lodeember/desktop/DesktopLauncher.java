@@ -31,9 +31,11 @@ public final class DesktopLauncher {
         boolean throwaway = options.capture() || scenario != null;
         SaveStore saves = throwaway ? SaveStores.memory(io.worxbend.lodeember.core.meta.Profile.fresh(options.seed()))
                 : SaveStores.standard();
-        GameApp game = new GameApp(new GameApp.Options(saves, scenario, options.seed(), options.capture()));
-        ApplicationListener app = options.capture() ? new CaptureApp(game, options) : game;
-        if (options.capture()) {
+        GameApp game = new GameApp(new GameApp.Options(saves, scenario, options.seed(), options.capture(),
+                options.interactive()));
+        ApplicationListener app = options.control() != null ? new ControlApp(game, java.nio.file.Path.of(options.control()))
+                : options.capture() ? new CaptureApp(game, options) : game;
+        if (options.capture() || options.control() != null) {
             // Newer GLFW prefers Wayland, which would ignore the virtual screen and open on the real desktop.
             GLFW.glfwInitHint(GLFW.GLFW_PLATFORM, GLFW.GLFW_PLATFORM_X11);
         }
@@ -48,6 +50,10 @@ public final class DesktopLauncher {
         c.setWindowSizeLimits(Canvas.W, Canvas.H, -1, -1);
         if (options.capture()) {
             c.disableAudio(true);
+            c.useVsync(false);
+            c.setForegroundFPS(0);
+        } else if (options.control() != null) {
+            // The control mode paces itself, and vsync would slow down stepping.
             c.useVsync(false);
             c.setForegroundFPS(0);
         } else {

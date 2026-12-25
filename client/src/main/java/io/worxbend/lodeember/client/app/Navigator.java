@@ -2,12 +2,29 @@ package io.worxbend.lodeember.client.app;
 
 import io.worxbend.lodeember.client.gfx.Canvas;
 import io.worxbend.lodeember.client.input.InputState;
+import io.worxbend.lodeember.core.api.GameEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** The stack of open screens. */
 public final class Navigator {
     private final List<Screen> stack = new ArrayList<>();
+    private Consumer<GameEvent> listener = _ -> {};
+
+    /** Passes on every event of a run, for tools. Screens that drain a run call {@link #report}. */
+    public void listen(Consumer<GameEvent> newListener) {
+        listener = newListener;
+    }
+
+    public void report(GameEvent event) {
+        listener.accept(event);
+    }
+
+    /** From the bottom to the top. */
+    public List<Screen> open() {
+        return List.copyOf(stack);
+    }
 
     public void push(Screen screen) {
         stack.add(screen);
