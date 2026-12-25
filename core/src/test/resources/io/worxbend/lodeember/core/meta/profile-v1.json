@@ -1,0 +1,2 @@
+{ "format": "lode-ember-profile", "version": 1, "crc32": "c36fc6fd",
+  "data": {"bank": {"res.coal": 30, "res.iron": 120}, "buildings": {"bld.hearth": 2}, "extractions": 3, "hazardUnlocked": 1, "hintsDone": ["hint.move"], "loadout": {"slot.0": "wpn.rivet_gun", "slot.1": "wpn.scattergun"}, "nextSeed": 77, "runs": 4, "seals": 3, "unlocked": ["wpn.scattergun"]} }
