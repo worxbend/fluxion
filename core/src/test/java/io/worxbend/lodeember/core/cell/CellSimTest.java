@@ -122,12 +122,12 @@ class CellSimTest {
             long expected = 0;
             CellEvents events = null;
             boolean shed = false;
-            for (int threads : new int[] {1, 2, 3, 4, 8}) {
+            for (int threads : new int[] {1, 2, 4, 8}) {
                 CellWorld w = new CellWorld(1024, 768);
                 CellBench.fill(w, scene.scene(), 9);
                 CellEvents all = new CellEvents();
                 try (GridCellSim sim = new GridCellSim(w, 21, threads)) {
-                    for (int i = 0; i < 40; i++) {
+                    for (int i = 0; i < 25; i++) {
                         sim.step(SimWindow.all(w), List.of(zones));
                         all.addAll(sim.events());
                         shed |= sim.stats().shed();

@@ -79,7 +79,7 @@ final class Heat {
             }
             case Mat.EMBER -> {
                 events.add(CellEvents.Type.QUENCHED, x, y, m);
-                return to(Mat.EMBER_QUENCHED, c);
+                return Cell.withTimer(to(Mat.EMBER_QUENCHED, c), Cell.QUENCH_FULL);
             }
             case Mat.STEAM -> {
                 return to(Mat.WATER, c);

@@ -92,14 +92,14 @@ public final class Materials {
         solid(Mat.ICE, "mat.ice", 1.5f, SLIPPERY | COLD);
         powder(Mat.ASH, "mat.ash", 0.2f, 60, 200);
 
-        liquid(Mat.WATER, "mat.water", 100, 6, COLD | CONDUCTS);
-        liquid(Mat.OIL, "mat.oil", 80, 4, 0);
+        liquid(Mat.WATER, "mat.water", 100, 8, COLD | CONDUCTS);
+        liquid(Mat.OIL, "mat.oil", 80, 5, 0);
         burns(Mat.OIL, 90, 9);
-        liquid(Mat.ACID, "mat.acid", 110, 5, 0);
+        liquid(Mat.ACID, "mat.acid", 110, 6, 0);
         TOUCH_DAMAGE[Mat.ACID] = 10;
         liquid(Mat.LAVA, "mat.lava", 220, 1, HOT);
         TOUCH_DAMAGE[Mat.LAVA] = 40;
-        liquid(Mat.CRYO, "mat.cryo", 95, 5, COLD);
+        liquid(Mat.CRYO, "mat.cryo", 95, 6, COLD);
         liquid(Mat.MOLTEN_GOLD, "mat.molten_gold", 240, 3, HOT);
         TOUCH_DAMAGE[Mat.MOLTEN_GOLD] = 20;
         liquid(Mat.ICHOR, "mat.ichor", 105, 3, 0);

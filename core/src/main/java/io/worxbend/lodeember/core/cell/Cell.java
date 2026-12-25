@@ -12,7 +12,7 @@ package io.worxbend.lodeember.core.cell;
  * counter; GAS and FIRE life left. Methane does not fade and uses aux like a liquid.
  *
  * <p>Timer by material: molten gold until it sets, cryo and ichor until they are gone, blastspar 1 to 127 wet and 128 to
- * 255 lit. To light blastspar write {@link #FUSE_FULL}, to soak it {@link #WET_FULL}, and wake the cell.
+ * 255 lit, quenched ember while it still cools its neighbours. To light blastspar write {@link #FUSE_FULL}, to soak it {@link #WET_FULL}, and wake the cell.
  */
 public final class Cell {
     public static final int MAT_MASK = 0xFF;
@@ -31,6 +31,9 @@ public final class Cell {
     public static final int WET_FULL = 127;
     /** Timer of freshly lit blastspar: 0.6 s until it blows. */
     public static final int FUSE_FULL = 255;
+
+    /** Timer of freshly quenched ember: how much cold it has left for the ember behind it. */
+    public static final int QUENCH_FULL = 45;
 
     private Cell() {}
 

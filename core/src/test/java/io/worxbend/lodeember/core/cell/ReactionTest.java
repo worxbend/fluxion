@@ -183,6 +183,17 @@ class ReactionTest {
     }
 
     @Test
+    void aSplashQuenchesEmberSeveralCellsDeepButNotEndlessly() {
+        try (Box b = new Box(64, 64, 8)) {
+            b.fill(0, 0, 64, 64, Mat.STONE).fill(20, 10, 40, 16, Mat.WATER).fill(20, 16, 40, 50, Mat.EMBER);
+            assertTrue(b.settle(3000) < 3000);
+            int depth = b.count(Mat.EMBER_QUENCHED) / 20;
+            assertTrue(depth >= 5 && depth <= 9, "depth " + depth);
+            assertEquals(b.count(Mat.EMBER_QUENCHED), b.count(CellEvents.Type.QUENCHED));
+        }
+    }
+
+    @Test
     void acidEatsAboutTwiceItsVolume() {
         try (Box b = new Box(64, 64, 8)) {
             b.fill(0, 20, 64, 64, Mat.LOAM).fill(20, 10, 40, 20, Mat.ACID);

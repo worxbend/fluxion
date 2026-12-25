@@ -50,7 +50,7 @@ final class Reactions {
 
         rule(Mat.FIRE, Mat.WATER, 255, Mat.STEAM, KEEP, null);
         rule(Mat.FIRE, Mat.SAND, 60, Mat.AIR, KEEP, null);
-        hot(Mat.FIRE, 40, 6, 30, Mat.AIR);
+        hot(Mat.FIRE, 40, 20, 30, Mat.AIR);
 
         rule(Mat.MOLTEN_GOLD, Mat.WATER, 200, Mat.GOLD, Mat.STEAM, CellEvents.Type.ORE_SET);
         rule(Mat.MOLTEN_GOLD, Mat.CRYO, 200, Mat.GOLD, Mat.STEAM, CellEvents.Type.ORE_SET);

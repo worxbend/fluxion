@@ -26,6 +26,8 @@ final class ChunkStep {
     private static final int SLOPE_RUN = 3;
     /** Powder this high above a cell pushes it out sideways. */
     private static final int LOAD = 7;
+    /** Fall speed of liquid that is pressed out of an opening. */
+    private static final int SPURT = 10;
     private static final int BUSY = Cell.BURNING | Cell.TIMER_MASK;
     /** Pockets of gas reported per chunk and tick. The rest burns and is reported in the next one. */
     private static final int MAX_GAS_EVENTS = 8;
@@ -82,7 +84,9 @@ final class ChunkStep {
         }
         // Bottom to top, so that whatever falls finds the place below it empty already.
         for (int y = y1; y >= y0; y--) {
-            int dx = ((tick ^ y) & 1) == 0 ? 1 : -1;
+            // Half as often as the order of the chunks in a row changes. In step with it, one side would always be the
+            // slow one, and a flow would pile up at chunk borders.
+            int dx = ((tick >> 1 ^ y) & 1) == 0 ? 1 : -1;
             int x = dx > 0 ? x0 : x1;
             int i = world.idx(x, y);
             for (int n = x1 - x0; n >= 0; n--, x += dx, i += dx) {
@@ -188,6 +192,12 @@ final class ChunkStep {
         return CellWorld.fresh(mat, Cell.shade(old));
     }
 
+    /** What a reaction leaves. Freshly quenched ember has cold to pass on. */
+    private static int product(int mat, int old) {
+        int c = fresh(mat, old);
+        return mat == Mat.EMBER_QUENCHED ? Cell.withTimer(c, Cell.QUENCH_FULL) : c;
+    }
+
     private void event(int type, int x, int y, int mat) {
         if (type == CellEvents.Type.SIZZLE.ordinal()) {
             if (sizzled) {
@@ -239,7 +249,7 @@ final class ChunkStep {
             if (self == Reactions.IGNITE) {
                 return c | Cell.BURNING;
             }
-            write(i, x, y, self >= Reactions.KEEP ? 0 : fresh(self, c));
+            write(i, x, y, self >= Reactions.KEEP ? 0 : product(self, c));
             return 0;
         }
         return c;
@@ -281,7 +291,7 @@ final class ChunkStep {
                 case Reactions.WET -> Cell.withTimer(other, Cell.WET_FULL);
                 case Reactions.FUSE -> Cell.withTimer(other, Cell.FUSE_FULL);
                 case Mat.AIR -> 0;
-                default -> fresh(becomes, other);
+                default -> product(becomes, other);
             });
         }
         return true;
@@ -305,11 +315,11 @@ final class ChunkStep {
         }
         mark(x, y);
         // Lasts longer while there is more to light, so that a thin fuse does not die halfway.
-        if ((r & 1023) < Materials.BURNOUT[m] && ((r & 0x1C00) == 0 || !touches(i, m))) {
+        if ((r & 1023) < Materials.BURNOUT[m] && ((r & 0x7C00) == 0 || !touches(i, m))) {
             if (Materials.is(m, Materials.ORE)) {
                 event(CellEvents.Type.ORE_BURNT.ordinal(), x, y, m);
             }
-            int remains = floating || (r & 0x2000) != 0 ? Mat.SMOKE : m == Mat.MOSS ? Mat.AIR : Mat.ASH;
+            int remains = floating || (r & 0x1000000) != 0 ? Mat.SMOKE : m == Mat.MOSS ? Mat.AIR : Mat.ASH;
             write(i, x, y, fresh(remains, c));
             return 0;
         }
@@ -392,6 +402,8 @@ final class ChunkStep {
             }
         } else if (m == Mat.BLASTSPAR) {
             blastspar(i, x, y, c);
+        } else if (m == Mat.EMBER_QUENCHED) {
+            quenched(i, x, y, c);
         } else {
             cells[i] = c & ~Cell.TIMER_MASK;
         }
@@ -423,11 +435,32 @@ final class ChunkStep {
             }
             if ((other & 0x7F) == Mat.WATER) {
                 t = Cell.WET_FULL;
-            } else if (theirs >= 0 && theirs < t - 5) {
+            } else if (theirs >= 0 && theirs < t - 5 && luck(64)) {
                 write(j, x + dx, y + dy, Cell.withTimer(other, t - 5));
             }
         }
         cells[i] = Cell.withTimer(c, t);
+    }
+
+    /** The cold of a splash creeps on into the vein for a while, about 8 cells deep. */
+    private void quenched(int i, int x, int y, int c) {
+        int t = c >>> Cell.TIMER_SHIFT;
+        int r = roll();
+        int side = r >>> 30;
+        int dx = side < 2 ? 0 : side * 2 - 5;
+        int dy = side < 2 ? side * 2 - 1 : 0;
+        int j = i + dx + dy * stride;
+        int other = cells[j];
+        if (t > 5 && (r & 0x100) != 0) {
+            if ((other & 0x7F) == Mat.EMBER) {
+                event(CellEvents.Type.QUENCHED.ordinal(), x + dx, y + dy, Mat.EMBER);
+                write(j, x + dx, y + dy, Cell.withTimer(fresh(Mat.EMBER_QUENCHED, other), t - 5));
+            } else if ((other & 0x7F) == Mat.EMBER_QUENCHED && other >>> Cell.TIMER_SHIFT < t - 5) {
+                write(j, x + dx, y + dy, Cell.withTimer(other, t - 5));
+            }
+        }
+        mark(x, y);
+        cells[i] = Cell.withTimer(c, (r & 0xFF) < 54 ? t - 1 : t);
     }
 
     // Movement
@@ -529,32 +562,52 @@ final class ChunkStep {
             return;
         }
         int d = (c & Cell.DIR) != 0 ? 1 : -1;
-        for (int side = 0; side < 2; side++, d = -d) {
-            if (yields(cells[i + d], density) && yields(cells[i + down + d], density)) {
-                swap(i, i + down + d, x, y, x + d, y + dir, facing(Cell.withAux(c, 0), d));
-                return;
-            }
-        }
-        int rest = aux >> 4;
-        int spread = Materials.SPREAD[m];
-        for (int side = 0; side < 2; side++, d = -d) {
-            int n = 0;
-            int j = i;
-            boolean drop = false;
-            while (n < spread && !drop && yields(cells[j + d], density)) {
-                j += d;
-                n++;
-                drop = yields(cells[j + down], density);
-                if (cells[j] != 0) {
-                    break;
-                }
-            }
-            if (n > 0 && (drop || rest < 15)) {
-                swap(i, j, x, y, x + d * n, y, facing(Cell.withAux(c, (drop ? 0 : rest + 1) << 4), d));
+        boolean open = yields(cells[i + d], density);
+        boolean openBack = yields(cells[i - d], density);
+        if (open || openBack) {
+            // A step down on either side is better than a level run ahead.
+            boolean back = !open || openBack && !yields(cells[i + d + down], density) && yields(cells[i - d + down], density);
+            if (run(i, x, y, c, m, density, dir, back ? -d : d)) {
                 return;
             }
         }
         cells[i] = stamped(Cell.withAux(c, aux & 0xF0));
+    }
+
+    /**
+     * Runs sideways, one side known to be open, and down every step on the way. That way a slope of liquid moves as fast
+     * as a level one; stopping at the first step, a broken lake would creep out one cell at a time.
+     */
+    private boolean run(int i, int x, int y, int c, int m, int density, int dir, int d) {
+        int down = dir * stride;
+        // Under pressure it always gives way, and shoots out past an edge instead of dropping right behind it.
+        boolean pressed = PHASE[cells[i - down] & 0x7F] == PHASE_LIQUID;
+        int j = i;
+        int across = 0;
+        int drops = 0;
+        for (int left = Materials.SPREAD[m]; left > 0 && yields(cells[j + d], density); left--) {
+            j += d;
+            across++;
+            if (yields(cells[j + down], density)) {
+                j += down;
+                drops++;
+                if (!pressed && yields(cells[j + down], density)) {
+                    break; // From here it falls by itself.
+                }
+            }
+            if (cells[j] != 0) {
+                break;
+            }
+        }
+        int rest = Cell.aux(c) >> 4;
+        if (drops == 0 && !pressed && rest == 15) {
+            return false;
+        }
+        // What shoots out starts falling at speed, or it would hang in front of the opening like a curtain.
+        int speed = pressed && dir > 0 && yields(cells[j + down], density) ? SPURT : 0;
+        int next = Cell.withAux(c, drops > 0 || pressed ? speed : rest + 1 << 4);
+        swap(i, j, x, y, x + d * across, y + dir * drops, facing(next, d));
+        return true;
     }
 
     private static int facing(int c, int d) {
@@ -583,6 +636,11 @@ final class ChunkStep {
         int j = i + dy * stride + dx;
         if (j != i && cells[j] == 0) {
             swap(i, j, x, y, x + dx, y + dy, c);
+            return;
+        }
+        dx = q < 0 ? 1 : -1;
+        if (dy != 0 && cells[i + dx] == 0) {
+            swap(i, i + dx, x, y, x + dx, y, c); // Spreads out below whatever stopped it.
             return;
         }
         cells[i] = stamped(c);
