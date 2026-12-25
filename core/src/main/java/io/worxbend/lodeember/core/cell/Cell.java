@@ -9,7 +9,10 @@ package io.worxbend.lodeember.core.cell;
  * </pre>
  *
  * Aux by kind: SOLID dig damage taken in 1/16 E; POWDER fall speed; LIQUID low nibble fall speed, high nibble rest
- * counter; GAS and FIRE life left.
+ * counter; GAS and FIRE life left. Methane does not fade and uses aux like a liquid.
+ *
+ * <p>Timer by material: molten gold until it sets, cryo and ichor until they are gone, blastspar 1 to 127 wet and 128 to
+ * 255 lit. To light blastspar write {@link #FUSE_FULL}, to soak it {@link #WET_FULL}, and wake the cell.
  */
 public final class Cell {
     public static final int MAT_MASK = 0xFF;
@@ -23,6 +26,11 @@ public final class Cell {
     public static final int DIR = 1 << 23;
     public static final int TIMER_SHIFT = 24;
     public static final int TIMER_MASK = 0xFF << TIMER_SHIFT;
+
+    /** Timer of freshly soaked blastspar: inert for 10 s. */
+    public static final int WET_FULL = 127;
+    /** Timer of freshly lit blastspar: 0.6 s until it blows. */
+    public static final int FUSE_FULL = 255;
 
     private Cell() {}
 
@@ -44,6 +52,16 @@ public final class Cell {
 
     public static boolean burning(int cell) {
         return (cell & BURNING) != 0;
+    }
+
+    /** Soaked blastspar, which nothing sets off. */
+    public static boolean wet(int cell) {
+        return mat(cell) == Mat.BLASTSPAR && timer(cell) > 0 && timer(cell) <= WET_FULL;
+    }
+
+    /** Blastspar with a running fuse. */
+    public static boolean lit(int cell) {
+        return mat(cell) == Mat.BLASTSPAR && timer(cell) > WET_FULL;
     }
 
     /** A plain cell of this material with the given 4-bit shade. Air ignores the shade. */
