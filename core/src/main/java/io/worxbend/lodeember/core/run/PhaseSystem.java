@@ -126,9 +126,9 @@ final class PhaseSystem {
 
     /** Before the objective is done the Ascender takes a player home who holds E long enough to mean it. */
     private void leaveEarly() {
-        Prop focus = run.focus();
         boolean early = phase == RunPhase.DEPLOY || phase == RunPhase.OBJECTIVE;
-        if (!early || focus == null || !focus.type().equals("prop.ascender") || !run.input().is(PlayerInput.INTERACT)) {
+        Prop focus = early && run.input().is(PlayerInput.INTERACT) ? run.focus() : null;
+        if (focus == null || !focus.type().equals("prop.ascender")) {
             leaving = 0;
             return;
         }

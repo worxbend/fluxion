@@ -41,7 +41,7 @@ final class Base {
             new Site("bld.hearth", -23, 60, 60),
             new Site("bld.vault", VAULT, 44, 40),
             new Site("bld.forge", 79, 48, 44),
-            new Site("bld.drafting", 123, 36, 48),
+            new Site("bld.drafting", 122, 36, 48),
             new Site("bld.ascender", ASCENDER, 56, 96),
             new Site("bld.ramparts", 203, 14, 40));
 

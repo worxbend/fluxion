@@ -62,9 +62,9 @@ final class ProgressScenarios {
                 .withSpec(new RunSpec(1, "msn.crucible", 2, "res.gold", 900, 1, false))
                 .withSetup(run -> {
                     pickFirstCard(run);
-                    run.player().teleport(Yard.GATE_X - 60, Yard.FLOOR);
+                    run.player().teleport(Yard.POUR_X - 60, Yard.FLOOR);
                     run.loot().stow("res.gold", 60);
-                    for (int x = Yard.GATE_X - 14; x < Yard.GATE_X + 14; x++) {
+                    for (int x = Yard.POUR_X - 14; x < Yard.POUR_X + 14; x++) {
                         for (int y = Yard.FLOOR - 60; y < Yard.FLOOR - 40; y++) {
                             run.world().put(x, y, Mat.MOLTEN_GOLD);
                         }
@@ -207,6 +207,7 @@ final class ProgressScenarios {
         static final int FLOOR = 680;
         static final int SHAFT = 778;
         static final int GATE_X = 930;
+        static final int POUR_X = 1080;
         /** From the top down. */
         static final int[] LEDGES = {440, 560};
 
@@ -228,8 +229,8 @@ final class ProgressScenarios {
             fill(w, GATE_X - 32, FLOOR, 64, 6, Mat.BEDROCK);
             fill(w, baseX() - 210, GROUND, 420, 12, Mat.BEDROCK);
             if (spec.contractId().equals("msn.crucible")) {
-                fill(w, GATE_X - 24, FLOOR - 36, 48, 36, Mat.BUILT_METAL);
-                fill(w, GATE_X - 21, FLOOR - 36, 42, 33, Mat.AIR);
+                fill(w, POUR_X - 24, FLOOR - 36, 48, 36, Mat.BUILT_METAL);
+                fill(w, POUR_X - 21, FLOOR - 36, 42, 33, Mat.AIR);
             }
             w.sleepAll();
             return new Result(w, this, new Report(1, List.of(), 0));
@@ -267,13 +268,13 @@ final class ProgressScenarios {
         public List<Place> places() {
             return List.of(new Place(Place.Type.GATE, "gate.t1_a", 1, GATE_X, FLOOR, 64, 64),
                     new Place(Place.Type.VEIN, "mat.iron", 1, 680, FLOOR - 20, 100, 44),
-                    new Place(Place.Type.CRUCIBLE, null, 1, GATE_X, FLOOR, 160, 64),
+                    new Place(Place.Type.CRUCIBLE, null, 1, POUR_X, FLOOR, 160, 64),
                     new Place(Place.Type.BOILER, null, 1, GATE_X - 90, FLOOR, 40, 40),
                     new Place(Place.Type.BOILER, null, 1, GATE_X + 90, FLOOR, 40, 40),
                     new Place(Place.Type.BOILER, null, 1, GATE_X + 180, FLOOR, 40, 40),
-                    new Place(Place.Type.CACHE, null, 1, SHAFT + 40, FLOOR, 20, 14),
-                    new Place(Place.Type.SHRINE, null, 1, SHAFT + 70, FLOOR, 24, 32),
-                    new Place(Place.Type.GLOWCAP, null, 1, SHAFT + 20, FLOOR, 12, 10));
+                    new Place(Place.Type.CACHE, null, 1, SHAFT + 14, FLOOR, 20, 14),
+                    new Place(Place.Type.SHRINE, null, 1, 1160, FLOOR, 24, 32),
+                    new Place(Place.Type.GLOWCAP, null, 1, SHAFT + 26, FLOOR, 12, 10));
         }
     }
 }

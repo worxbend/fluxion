@@ -122,6 +122,10 @@ final class LevelSystem {
             return;
         }
         rerollsUsed++;
+        dealAgain();
+    }
+
+    void dealAgain() {
         offer = deal();
     }
 
