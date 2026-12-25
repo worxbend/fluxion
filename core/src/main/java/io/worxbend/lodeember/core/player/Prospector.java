@@ -1,172 +1,115 @@
 package io.worxbend.lodeember.core.player;
 
 import io.worxbend.lodeember.core.api.Damage;
-import io.worxbend.lodeember.core.api.GameEvent;
-import io.worxbend.lodeember.core.api.Loot;
 import io.worxbend.lodeember.core.api.Player;
 import io.worxbend.lodeember.core.api.PlayerInput;
-import io.worxbend.lodeember.core.api.Projectiles;
 import io.worxbend.lodeember.core.api.RunContext;
 import io.worxbend.lodeember.core.api.Stat;
 import io.worxbend.lodeember.core.api.Team;
 import io.worxbend.lodeember.core.cell.Mat;
-import io.worxbend.lodeember.core.combat.StatusSet;
+import io.worxbend.lodeember.core.combat.Lightning;
 import io.worxbend.lodeember.core.combat.Sweep;
 import io.worxbend.lodeember.core.phys.Blast;
 import io.worxbend.lodeember.core.phys.Body;
 import io.worxbend.lodeember.core.phys.Terrain;
-import io.worxbend.lodeember.core.phys.Yield;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Baseline player: walk, jump, jetpack, drill and a plain rivet shot.
- *
- * <p>Still to do (player workstream): coyote time and jump buffer, air, fire resistance, revives, magazines and the
- * other weapons and tools.
+ * The player. Joins the parts and owns the order they act in: movement, then what the surroundings do to the body, then
+ * the hands. Each part keeps its own rules.
  */
 public final class Prospector implements Player {
-    private static final float GRAVITY = 520;
-    private static final float MAX_FALL = 280;
-    private static final float JUMP = 165;
-    private static final float THRUST = 860;
-    private static final float MAX_RISE = 125;
-    private static final float GROUND_ACCEL = 900;
-    private static final float GROUND_DECEL = 1100;
-    private static final int DRILL_REACH = 28;
-    /** Where the bit starts to bite, the edge of the body. */
-    private static final int DRILL_START = 4;
-    private static final Projectiles.Spec RIVET = new Projectiles.Spec("shot.rivet", 0, 1, 30, 9, Damage.Kind.BULLET, 0,
-            0, false, 4, 0, 0, Mat.AIR, 0);
+    private static final int HURT_TICKS = 8;
+    private static final int LAND_TICKS = 8;
+    /** Softer landings than this go unnoticed. */
+    private static final float HARD_LANDING = 140;
 
     private final RunContext ctx;
     private final Body body = new Body(8, 16);
-    private final Yield dug = new Yield();
-    private final StatusSet effects = new StatusSet(false);
-    private final String[] weapons = {"wpn.rivet_gun", null};
+    private final Motion motion;
+    private final Vitals vitals;
+    private final Arsenal arsenal;
+    private final Drill drill;
+    private final Satchel satchel;
+    private final Siphon siphon;
+    private final Perks perks;
     private String utility;
-    private int slot;
-    private float health;
-    private float fuel;
-    private float sinceThrust;
-    private float shield;
-    private float cooldown;
     private float aimX;
     private float aimY;
-    private boolean jumpHeld;
-    private boolean thrusting;
+    private boolean utilityHeld;
     private boolean drilling;
+    /** Animation asked for by {@link #pose} for this tick. */
+    private String pose;
+    private int sinceLanding = LAND_TICKS;
     private String anim = "idle";
     private int animTick;
 
     public Prospector(RunContext ctx) {
         this.ctx = ctx;
-        health = ctx.stats().get(Stat.MAX_HEALTH);
-        fuel = ctx.stats().get(Stat.JET_FUEL);
+        Lightning lightning = new Lightning(ctx);
+        motion = new Motion(ctx, body);
+        vitals = new Vitals(ctx, body);
+        arsenal = new Arsenal(ctx, new Firing(ctx, body, lightning));
+        drill = new Drill(ctx, body, vitals.effects::apply);
+        satchel = new Satchel(ctx);
+        siphon = new Siphon(ctx);
+        perks = new Perks(ctx, body, lightning);
     }
 
     @Override
     public void tick(PlayerInput in) {
+        float dt = RunContext.DT;
+        drilling = false;
         if (dead()) {
+            animate();
             return;
         }
-        float dt = RunContext.DT;
-        shield = Math.max(0, shield - dt);
-        cooldown = Math.max(0, cooldown - dt);
         aimX = in.aimX();
         aimY = in.aimY();
-        walk(in, dt);
-        fly(in, dt);
-        body.dropThrough = in.is(PlayerInput.DOWN);
-        ctx.terrain().move(body, dt);
-        suffer(effects.tick(body, dt));
-        useHands(in, dt);
+        // A pose holds feet and tools. Shooting stays possible: cranking a gate draws a crowd.
+        PlayerInput moves = pose == null ? in : new PlayerInput(0, aimX, aimY);
+        motion.tick(moves, vitals.effects, dt);
+        sinceLanding = motion.landed > HARD_LANDING ? 0 : sinceLanding + 1;
+        vitals.tick(dt);
+        if (!dead()) {
+            useHands(in, moves, dt);
+            perks.tick(motion.thrusting, dt);
+        }
         animate();
+        pose = null;
     }
 
-    private void walk(PlayerInput in, float dt) {
-        int dir = (in.is(PlayerInput.RIGHT) ? 1 : 0) - (in.is(PlayerInput.LEFT) ? 1 : 0);
-        float top = ctx.stats().get(Stat.WALK_SPEED) * (body.submerged > 0.35f ? 0.6f : 1) * effects.speed();
-        float goal = dir * top;
-        float rate = !body.onGround ? ctx.stats().get(Stat.AIR_ACCEL) : dir == 0 ? GROUND_DECEL : GROUND_ACCEL;
-        float change = rate * dt;
-        body.vx += Math.clamp(goal - body.vx, -change, change);
-    }
-
-    private void fly(PlayerInput in, float dt) {
-        boolean jump = in.is(PlayerInput.JUMP);
-        boolean pressed = jump && !jumpHeld;
-        float gravity = body.submerged > 0.35f ? GRAVITY * 0.35f : GRAVITY;
-        thrusting = false;
-        if (pressed && body.onGround) {
-            body.vy = -JUMP;
-            body.onGround = false;
-            ctx.events().cue("sfx.jump", body.centerX(), body.footY());
-        } else if (jump && !body.onGround && fuel > 0 && (pressed || body.vy >= 0 || sinceThrust < 0.1f)) {
-            thrusting = true;
-            sinceThrust = 0;
-            fuel = Math.max(0, fuel - dt);
-            body.vy = Math.max(body.vy - THRUST * dt, Math.min(body.vy, -MAX_RISE));
-        } else if (!jump && jumpHeld && body.vy < 0 && sinceThrust > 0.1f) {
-            body.vy *= 0.5f;
-        }
-        if (!thrusting) {
-            sinceThrust += dt;
-            if (sinceThrust > 0.25f) {
-                float refill = body.onGround ? 1.6f : 0.35f;
-                fuel = Math.min(ctx.stats().get(Stat.JET_FUEL), fuel + refill * dt);
-            }
-        }
-        if (!body.onGround) {
-            body.vy = Math.min(body.vy + gravity * dt, MAX_FALL);
-        }
-        jumpHeld = jump;
-    }
-
-    private void useHands(PlayerInput in, float dt) {
-        float cx = body.centerX();
-        float cy = body.centerY();
-        float dx = aimX - cx;
-        float dy = aimY - cy;
-        float d = Math.max(0.01f, (float) Math.sqrt(dx * dx + dy * dy));
-        drilling = in.is(PlayerInput.DRILL);
+    private void useHands(PlayerInput in, PlayerInput moves, float dt) {
+        Aim aim = Aim.of(body, aimX, aimY);
+        drilling = moves.is(PlayerInput.DRILL);
         if (drilling) {
-            dug.clear();
-            int radius = Math.round(ctx.stats().get(Stat.DRILL_RADIUS));
-            // Aimed level, the hole ends at the feet, so the way ahead stays level and high enough to walk through.
-            float fromY = body.footY() - radius;
-            float end = Math.min(d, DRILL_REACH);
-            float energy = ctx.stats().get(Stat.DRILL_POWER) * dt;
-            int x = 0;
-            int y = 0;
-            // Sweeps outwards, so a near wall is opened before anything behind it.
-            for (float at = Math.min(DRILL_START, end); energy > 0; at += 2) {
-                x = (int) Math.floor(cx + dx / d * Math.min(at, end));
-                y = (int) Math.floor(fromY + dy / d * Math.min(at, end));
-                energy = ctx.terrain().dig(x, y, radius, energy, dug);
-                if (at >= end) {
-                    break;
-                }
-            }
-            for (int m = 0; m < dug.cells.length; m++) {
-                if (dug.cells[m] > 0) {
-                    ctx.events().emit(new GameEvent.Dug(m, dug.cells[m], x, y));
-                }
-            }
-            ctx.loot().mined(dug, Loot.Method.DRILLED, x, y);
+            vitals.dug(drill.work(aim, dt));
+        } else {
+            drill.rest(dt);
         }
-        if (in.is(PlayerInput.FIRE) && !drilling && cooldown == 0) {
-            cooldown = 1 / (6 * ctx.stats().get(Stat.FIRE_RATE));
-            ctx.projectiles().fire(RIVET, Team.FRIENDLY, PLAYER, cx + dx / d * 8, cy + dy / d * 8, dx / d * 520, dy / d * 520);
-            ctx.events().cue("sfx.rivet_shot", cx, cy);
+        arsenal.tick(in, aim, !drilling, vitals.fury(), dt);
+        satchel.tick(dt);
+        boolean utilityKey = moves.is(PlayerInput.UTILITY);
+        if (utilityKey && !utilityHeld && "tool.satchel".equals(utility)) {
+            satchel.press(aim);
         }
+        if (utilityKey && "tool.siphon".equals(utility)) {
+            siphon.hold(aim, dt);
+        } else {
+            siphon.release();
+        }
+        utilityHeld = utilityKey;
     }
 
     private void animate() {
-        String next = drilling ? "drill"
-                : thrusting ? "fly"
+        String next = dead() ? "die"
+                : pose != null ? pose
+                : vitals.sinceHit < HURT_TICKS ? "hurt"
+                : drilling ? "drill"
+                : motion.thrusting ? "fly"
                 : !body.onGround ? body.vy < 0 ? "jump" : "fall"
-                : Math.abs(body.vx) > 8 ? "run" : "idle";
+                : Math.abs(body.vx) > 8 ? "run"
+                : sinceLanding < LAND_TICKS ? "land" : "idle";
         if (next.equals(anim)) {
             animTick++;
         } else {
@@ -177,9 +120,7 @@ public final class Prospector implements Player {
 
     @Override
     public void heal(float amount) {
-        if (!dead()) {
-            health = Math.min(maxHealth(), health + amount);
-        }
+        vitals.heal(amount);
     }
 
     @Override
@@ -190,16 +131,17 @@ public final class Prospector implements Player {
             body.x = Terrain.unpackX(place);
             body.y = Terrain.unpackY(place);
         }
+        motion.settle();
     }
 
     @Override
     public void shield(float seconds) {
-        shield = Math.max(shield, seconds);
+        vitals.shield = Math.max(vitals.shield, seconds);
     }
 
     @Override
     public void pose(String held) {
-        // Baseline: not shown yet.
+        pose = held;
     }
 
     @Override
@@ -207,15 +149,13 @@ public final class Prospector implements Player {
         if (place == 2) {
             utility = itemId == null ? null : Tools.ALL.get(itemId).id();
         } else {
-            weapons[place] = itemId == null ? null : Weapons.ALL.get(itemId).id();
+            arsenal.equip(place, itemId);
         }
     }
 
     @Override
     public void selectWeapon(int place) {
-        if (weapons[place] != null) {
-            slot = place;
-        }
+        arsenal.select(place);
     }
 
     @Override
@@ -226,33 +166,14 @@ public final class Prospector implements Player {
 
     @Override
     public void damage(int target, Damage d) {
-        if (target != PLAYER || dead() || shield > 0) {
-            return;
-        }
-        effects.apply(d.status(), d.statusSeconds());
-        body.vx += d.pushX();
-        body.vy += d.pushY();
-        shield = 0.5f;
-        ctx.events().emit(new GameEvent.PlayerHurt(d.amount(), d.kind()));
-        suffer(d.amount());
-    }
-
-    private void suffer(float amount) {
-        if (amount > 0 && !dead()) {
-            health = Math.max(0, health - amount);
-            if (dead()) {
-                ctx.events().emit(new GameEvent.PlayerDied());
-            }
+        if (target == PLAYER) {
+            vitals.hit(d);
         }
     }
 
     @Override
     public void blast(Blast b) {
-        float share = Sweep.blastShare(body, b);
-        if (share > 0) {
-            float own = b.source() == PLAYER ? ctx.stats().get(Stat.SELF_BLAST) : 1;
-            damage(PLAYER, Damage.of(b.damage() * share * own, Damage.Kind.BLAST, b.source()));
-        }
+        vitals.blast(b);
     }
 
     @Override
@@ -262,7 +183,7 @@ public final class Prospector implements Player {
 
     @Override
     public float health() {
-        return health;
+        return vitals.health;
     }
 
     @Override
@@ -272,12 +193,12 @@ public final class Prospector implements Player {
 
     @Override
     public float air() {
-        return 1;
+        return vitals.air01();
     }
 
     @Override
     public float fuel() {
-        return fuel / ctx.stats().get(Stat.JET_FUEL);
+        return motion.fuel / ctx.stats().get(Stat.JET_FUEL);
     }
 
     @Override
@@ -292,7 +213,7 @@ public final class Prospector implements Player {
 
     @Override
     public int status() {
-        return effects.bits();
+        return vitals.effects.bits();
     }
 
     @Override
@@ -312,16 +233,12 @@ public final class Prospector implements Player {
 
     @Override
     public List<WeaponView> weapons() {
-        List<WeaponView> views = new ArrayList<>();
-        for (String id : weapons) {
-            views.add(id == null ? null : new WeaponView(id, Weapons.ALL.get(id).magazine(), Weapons.ALL.get(id).magazine(), 0));
-        }
-        return views;
+        return arsenal.views();
     }
 
     @Override
     public int weaponSlot() {
-        return slot;
+        return arsenal.hand();
     }
 
     @Override
@@ -331,7 +248,17 @@ public final class Prospector implements Player {
 
     @Override
     public int utilityAmount() {
-        return 0;
+        return "tool.satchel".equals(utility) ? satchel.charges() : "tool.siphon".equals(utility) ? siphon.held() : 0;
+    }
+
+    @Override
+    public int utilityMat() {
+        return "tool.siphon".equals(utility) ? siphon.mat() : Mat.AIR;
+    }
+
+    @Override
+    public float barrier() {
+        return vitals.barrier;
     }
 
     @Override
@@ -340,7 +267,12 @@ public final class Prospector implements Player {
     }
 
     @Override
+    public float drillHeat() {
+        return drill.heat01();
+    }
+
+    @Override
     public boolean dead() {
-        return health <= 0;
+        return vitals.dead();
     }
 }
