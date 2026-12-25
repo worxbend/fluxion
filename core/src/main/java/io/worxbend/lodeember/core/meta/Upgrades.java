@@ -1,0 +1,60 @@
+package io.worxbend.lodeember.core.meta;
+
+import static io.worxbend.lodeember.core.api.Bonus.add;
+import static io.worxbend.lodeember.core.api.Bonus.percent;
+import static io.worxbend.lodeember.core.meta.UpgradeDef.Rarity.COMMON;
+import static io.worxbend.lodeember.core.meta.UpgradeDef.Rarity.EPIC;
+import static io.worxbend.lodeember.core.meta.UpgradeDef.Rarity.RARE;
+
+import io.worxbend.lodeember.core.api.Bonus;
+import io.worxbend.lodeember.core.api.Stat;
+import io.worxbend.lodeember.core.util.Registry;
+import java.util.List;
+
+/** The table of game-design.md section 13. */
+public final class Upgrades {
+    /** Offered only when fewer than three real cards are left. */
+    public static final String FILLER = "up.field_ration";
+
+    public static final Registry<UpgradeDef> ALL = new Registry<>("upgrade", UpgradeDef::id);
+
+    static {
+        card("up.hot_loads", "Hot Loads", "+15% weapon damage", COMMON, 3, percent(Stat.WEAPON_DAMAGE, 0.15f));
+        card("up.quick_hands", "Quick Hands", "+12% fire rate, -15% reload time", COMMON, 3,
+                percent(Stat.FIRE_RATE, 0.12f), percent(Stat.RELOAD_TIME, -0.15f));
+        card("up.deep_mags", "Deep Magazines", "+30% magazine", COMMON, 2, percent(Stat.MAGAZINE, 0.30f));
+        card("up.diamond_bit", "Diamond Bit", "+20% drill power", COMMON, 3, percent(Stat.DRILL_POWER, 0.20f));
+        card("up.wide_bore", "Wide Bore", "+2 drill radius, +15% drill power", RARE, 2, add(Stat.DRILL_RADIUS, 2),
+                percent(Stat.DRILL_POWER, 0.15f));
+        card("up.iron_lungs", "Iron Lungs", "+8 s air. Smoke and steam do nothing", COMMON, 1, add(Stat.AIR_SECONDS, 8));
+        card("up.thick_hide", "Thick Hide", "+20 max health, heals 20", COMMON, 3, add(Stat.MAX_HEALTH, 20));
+        card("up.light_boots", "Light Boots", "+10% walk speed and air control", COMMON, 2,
+                percent(Stat.WALK_SPEED, 0.10f), percent(Stat.AIR_ACCEL, 0.10f));
+        card("up.big_tank", "Big Tank", "+0.5 s jetpack fuel", COMMON, 3, add(Stat.JET_FUEL, 0.5f));
+        card("up.deep_pockets", "Deep Pockets", "+30 bag", COMMON, 2, add(Stat.BAG, 30));
+        card("up.magnet", "Lodestone", "+20 pickup radius", COMMON, 2, add(Stat.PICKUP_RADIUS, 20));
+        card("up.fireproof", "Asbestos Weave", "-40% damage from fire and lava", RARE, 2, percent(Stat.FIRE_TAKEN, -0.40f));
+        card("up.combustor", "Combustor", "Hits ignite, 15% chance", RARE, 2, add(Stat.IGNITE_CHANCE, 0.15f));
+        card("up.cold_snap", "Cold Snap", "Hits chill for 1 s, 15% chance", RARE, 2, add(Stat.CHILL_CHANCE, 0.15f));
+        card("up.conductor", "Conductor", "Kills arc 15 damage to 2 enemies nearby", RARE, 1);
+        card("up.demolitionist", "Demolitionist", "+25% blast radius, half self-damage", RARE, 2,
+                percent(Stat.BLAST_RADIUS, 0.25f), percent(Stat.SELF_BLAST, -0.50f));
+        card("up.clean_break", "Clean Break", "Explosions recover 85% of ore, 60% of blastspar", RARE, 1,
+                Bonus.set(Stat.BLASTED_ORE, 0.85f), Bonus.set(Stat.BLASTED_SPAR, 0.60f));
+        card("up.prospector", "Prospector's Eye", "Ore within 220 px glows through rock", RARE, 1);
+        card("up.rich_seam", "Rich Seam", "+12% ore yield", RARE, 2, percent(Stat.ORE_YIELD, 0.12f));
+        card("up.foreman", "Foreman", "Structures: +40% health, work 30% faster", RARE, 2,
+                percent(Stat.STRUCTURE_HEALTH, 0.40f), percent(Stat.STRUCTURE_SPEED, 0.30f));
+        card("up.blood_iron", "Blood Iron", "Mining 10 units heals 2", EPIC, 1);
+        card("up.ember_heart", "Ember Heart", "While burning: +40% damage, and burning cannot kill", EPIC, 1);
+        card("up.exhaust_burn", "Exhaust Burn", "The jetpack burns what is below it", EPIC, 1);
+        card("up.rock_shield", "Rock Shield", "Digging builds a shield, up to 25", EPIC, 1);
+        card(FILLER, "Field Ration", "Heals 30 and gives 10 iron", COMMON, 99);
+    }
+
+    private Upgrades() {}
+
+    private static void card(String id, String name, String about, UpgradeDef.Rarity rarity, int ranks, Bonus... bonuses) {
+        ALL.add(new UpgradeDef(id, name, about, rarity, ranks, List.of(bonuses)));
+    }
+}

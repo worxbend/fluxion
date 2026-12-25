@@ -1,0 +1,3 @@
+# `sdk env` picks these up. Any Java 25 JDK works.
+java=25.0.5.1+2-tem
+gradle=9.9.4

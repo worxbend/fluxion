@@ -1,0 +1,22 @@
+package io.worxbend.lodeember.core.cell;
+
+/** Fills rows of the world without simulating a pour. Used by the ember tide. */
+public final class Flood {
+    private Flood() {}
+
+    /**
+     * Turns every open, gas, powder and liquid cell of rows {@code y0} (inclusive) to {@code y1} (exclusive) into a
+     * liquid. Solids stay. Only the first row is woken: what is below it is full and at rest.
+     */
+    public static void rows(CellWorld world, int y0, int y1, int liquid) {
+        for (int y = Math.max(0, y0); y < Math.min(world.h, y1); y++) {
+            int row = world.idx(0, y);
+            for (int i = row; i < row + world.w; i++) {
+                if (Materials.KIND[world.cells[i] & Cell.MAT_MASK] != Kind.SOLID) {
+                    world.cells[i] = Cell.of(liquid, i * 31 >> 3);
+                }
+            }
+        }
+        world.wake(0, y0 - 1, world.w - 1, y0);
+    }
+}

@@ -1,0 +1,13 @@
+[versions]
+gdx = "1.14.2"
+# libGDX 1.14.2 pins 3.3.3, which warns of a possible crash on Java 25. See docs/design/engine.md section 14.
+lwjgl = "3.3.6"
+junit = "6.1.3"
+
+[libraries]
+gdx = { module = "com.badlogicgames.gdx:gdx", version.ref = "gdx" }
+gdx-lwjgl3 = { module = "com.badlogicgames.gdx:gdx-backend-lwjgl3", version.ref = "gdx" }
+gdx-platform = { module = "com.badlogicgames.gdx:gdx-platform", version.ref = "gdx" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }

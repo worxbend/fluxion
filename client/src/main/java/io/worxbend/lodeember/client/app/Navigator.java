@@ -1,0 +1,54 @@
+package io.worxbend.lodeember.client.app;
+
+import io.worxbend.lodeember.client.gfx.Canvas;
+import io.worxbend.lodeember.client.input.InputState;
+import java.util.ArrayList;
+import java.util.List;
+
+/** The stack of open screens. */
+public final class Navigator {
+    private final List<Screen> stack = new ArrayList<>();
+
+    public void push(Screen screen) {
+        stack.add(screen);
+    }
+
+    /** Closes the top screen. */
+    public void pop() {
+        stack.removeLast().dispose();
+    }
+
+    /** Closes everything and opens this. */
+    public void show(Screen screen) {
+        while (!stack.isEmpty()) {
+            pop();
+        }
+        push(screen);
+    }
+
+    public Screen top() {
+        return stack.getLast();
+    }
+
+    public void tick(InputState in) {
+        top().tick(in);
+    }
+
+    public void draw(Canvas canvas) {
+        int first = stack.size() - 1;
+        while (first > 0 && stack.get(first).overlay()) {
+            first--;
+        }
+        List<Screen> visible = List.copyOf(stack.subList(first, stack.size()));
+        visible.forEach(Screen::prepare);
+        canvas.begin();
+        visible.forEach(s -> s.draw(canvas));
+        canvas.end();
+    }
+
+    public void closeAll() {
+        while (!stack.isEmpty()) {
+            pop();
+        }
+    }
+}

@@ -1,0 +1,76 @@
+package io.worxbend.lodeember.core.api;
+
+import io.worxbend.lodeember.core.cell.CellWorld;
+import io.worxbend.lodeember.core.gen.Layout;
+import io.worxbend.lodeember.core.meta.Profile;
+import io.worxbend.lodeember.core.phys.Debris;
+import java.util.List;
+
+/** Read access to a running expedition, for drawing, sound and the interface. Read between ticks, on the same thread. */
+public interface RunView {
+    RunSpec spec();
+
+    /** Ticks since the start. Use this for animation, never the clock. */
+    long tick();
+
+    RunPhase phase();
+
+    /** True in menus, level-up choice and base panels. */
+    boolean paused();
+
+    CellWorld world();
+
+    Layout layout();
+
+    PlayerView player();
+
+    List<? extends EnemyView> enemies();
+
+    Projectiles projectiles();
+
+    Debris debris();
+
+    List<StructureView> structures();
+
+    List<Nugget> nuggets();
+
+    List<GateView> gates();
+
+    List<Prop> props();
+
+    /** The prop E acts on right now, or null. The client opens a panel for {@code bld.*} and the map for a gate. */
+    Prop focus();
+
+    MissionView mission();
+
+    DirectorView director();
+
+    BagView bag();
+
+    Stats stats();
+
+    /** In-run level, from 1. */
+    int level();
+
+    /** Progress to the next level, 0 to 1. */
+    float xp01();
+
+    /** Cards to choose from; empty when no choice is open. */
+    List<Card> offer();
+
+    int rerollsLeft();
+
+    /** What is banked, built and unlocked right now, purchases of this run included. */
+    Profile profile();
+
+    /** y of the lava front, or {@link Integer#MAX_VALUE} before the tide. */
+    int tideY();
+
+    /** Seconds left on the Ascender during the siege, else 0. */
+    float siegeLeft();
+
+    RunSummary summary();
+
+    /** Hash of everything that decides the future of the run. */
+    long hash();
+}

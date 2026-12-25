@@ -1,0 +1,483 @@
+# Lode & Ember: Game Design
+
+Status: design baseline for the first build. All numbers are starting values to be tuned by play; ids are stable and must not be renamed once used in a save file.
+
+**Pitch.** You are a lone prospector with a jetpack, a drill and a base on the surface of a mountain that wants to burn. Every pixel is material. Dig down, exploit how each ore reacts, wire up teleporters, carry the loot home, build the base up, and get out before the Deep floods.
+
+## 0. Conventions
+
+- 1 cell = 1 px. Distances in px, time in seconds, speeds in px/s. Tick is 60 Hz. World is 2048 x 6144; **y grows downward** in this document, y = 0 is the top of the sky.
+- **Dig energy (E)**: every solid cell has a cost in E. Tools and hits spend E, nearest cells first. There are no tool-tier locks: a weak drill is slow, never blocked.
+- **Units**: 16 ore cells = 1 unit of resource. Remainders accumulate per resource, so no ore is lost to rounding.
+- Percent bonuses of the same stat add together, then multiply the base value.
+- "Biome tier" T1 to T4 is the depth layer, top to bottom.
+- Resource abbreviations: Fe iron, Co coal, Au gold, Bs blastspar, Rg rimeglass, Em ember, Hs heartstone.
+
+## 1. Loops
+
+| Loop | What the player does | What drives it |
+|---|---|---|
+| **30 seconds** | Spot a glint, dig or fly to it, decide *how* to take it (drill, soak, melt, blast), fight what the noise brought, sweep up nuggets and glimmer | Material reactions; the bag filling; the swarm horn |
+| **10 minutes** (one expedition is 12 to 18) | Pick a contract, descend, power a gate, fill the bag, hop home, bank and upgrade, go deeper, finish the objective, outrun the ember tide, hold the pad | "One more vein" against a rising threat clock and an unbanked bag |
+| **10 hours** (about 40 expeditions) | Raise the Hearth from 1 to 5, open deeper contracts, unlock 6 weapons, 4 tools and 6 structures, kill the Mother Furnace, then climb Hazard levels | Each base level needs ore from a deeper biome, and each deeper biome is more reactive |
+
+### What makes it distinct
+
+1. **Every ore is a small physics puzzle with a greedy answer.** The safe method always works; the clever method is faster or pays more; the careless one costs you the ore or your skin (section 4).
+2. **The builder pays off inside the run.** Structures are placed into a live simulation: a bulwark dams lava, a smelter pours gold into a pit you dug, a bore rig works while you fight.
+3. **The base is a place, not a menu.** It stands on the surface of every new world, visibly grows, and is where the final siege happens.
+4. **The end is a disaster you trigger yourself.** Finishing the objective wakes the Deep. You choose when, with how much in the bag, and how close to a gate.
+
+## 2. Player
+
+### 2.1 Movement
+
+| Stat | Value | Note |
+|---|---|---|
+| Hitbox | 8 x 16 | sprite about 12 x 18 |
+| Walk speed | 92 | |
+| Ground accel / decel | 900 / 1100 px/s2 | about 0.1 s to full speed |
+| Air accel | 600 px/s2 | full steering in air |
+| Gravity / max fall | 520 px/s2 / 280 | no fall damage, ever |
+| Jump velocity | 165 | about 26 px high, 0.32 s to apex; releasing early halves upward speed |
+| Coyote time / jump buffer | 0.10 / 0.10 | |
+| Auto step | up 4, down 4 | rubble must never snag the player |
+| Jetpack thrust | 860 px/s2 (net 340 upward) | starts when Space is held in air, after jump apex or on a second press |
+| Jetpack max rise | 125 | |
+| Jetpack fuel | 1.6 s | a full tank climbs about 190 px |
+| Fuel regen | starts 0.25 s after release; 1.6 s of fuel per s on ground, 0.35 in air | never zero, so no pit is a trap |
+| In liquid | gravity x0.35, max speed x0.6, jetpack works | |
+| Recoil | none on movement, except `wpn.scattergun` and `wpn.mortar` | |
+
+Feel rules: input acts on the next tick; loose powder up to 6 px deep is walked through and pushed aside; if the hitbox ends up inside solids the player is moved to the nearest free spot within 12 px, otherwise the overlapping cells are removed (no damage, no yield; bedrock and built metal excepted, where the player is moved to the last free position).
+
+### 2.2 Vitals and senses
+
+| Stat | Value |
+|---|---|
+| Health | 100; no passive regeneration |
+| Hurt invulnerability | 0.5 s against hits; damage from materials ignores it |
+| Air | 8 s with the head cell in liquid, powder, smoke or methane, then 8 damage/s; refills in 1.5 s |
+| Pickup radius | 28 for nuggets and glimmer |
+| Headlamp | radius 96 full light, fades out by 150; explored cells stay dimly visible |
+| Bag | 100 units (all resources weigh 1, except Em 2 and Hs 0) |
+| Healing | base (section 9), glow-cap plants (+12 each, 14 placed per biome), upgrades |
+
+### 2.3 Status effects
+
+| Id | Cause | Effect | Ends |
+|---|---|---|---|
+| `fx.burning` | fire, lava, ember | 6 damage/s, ignites flammable cells touched | 3 s, or at once in water |
+| `fx.oiled` | touching oil | burning lasts and hurts x2 | 8 s, or water |
+| `fx.wet` | water | fire immunity for 1 s; arc damage taken and dealt x1.5 | 5 s |
+| `fx.chilled` | cryo, rimeglass burst, cold water in T3 | speed -35%, fuel regen -50% | 3 s, or near fire |
+| `fx.corroded` | acid | 10 damage/s while touching | 0.5 s after contact |
+| `fx.frozen` | enemies only, chilled for 2 s in total | cannot act, takes x1.5 damage | 2 s |
+
+Effects apply to player and enemies alike unless stated.
+
+### 2.4 Controls
+
+A/D walk, Space jump and jetpack, S drop through platforms, mouse aim, LMB fire, RMB drill, wheel, Q or 1/2 swap weapon, R reload, F use utility (`tool.satchel` or `tool.siphon`), G swap utility, B build mode (T rotates), E interact, Tab map, H (hold) emergency recall, Esc pause. All are rebindable. The simulation pauses in every menu, in level-up choice and while a base building panel is open.
+
+## 3. Materials
+
+Each entry is behaviour the simulation must provide. The technical design owns representation and tick rates.
+
+| Id | Phase | Dig E | Behaviour that matters |
+|---|---|---|---|
+| `mat.air` | empty | 0 | |
+| `mat.loam` | solid | 1 | soft; skitterlings chew it |
+| `mat.clay` | solid | 1.5 | water-tight |
+| `mat.sand` | powder | 0.5 | falls, buries, smothers fire; lava turns touching sand into `mat.quartz` slowly |
+| `mat.gravel` | powder | 0.8 | rubble from broken stone (30% of broken stone, basalt cells) |
+| `mat.stone` | solid | 3 | |
+| `mat.sandstone` | solid | 2 | crumbles to sand when blasted |
+| `mat.basalt` | solid | 5 | what lava becomes when cooled |
+| `mat.quartz` | solid | 6 | hosts gold; immune to heat |
+| `mat.obsidian` | solid | 9 | lava quenched by cryo; immune to acid |
+| `mat.root` | solid | 2 | flammable, burns 3 s per cell |
+| `mat.moss` | solid | 0.5 | flammable, burns 0.5 s: a fuse |
+| `mat.snow` | powder | 0.3 | melts to water |
+| `mat.ice` | solid | 1.5 | melts to water near heat; low friction (decel x0.25) |
+| `mat.ash` | powder | 0.2 | burnt remains; light |
+| `mat.water` | liquid | - | douses fire; meets lava: basalt + steam; conducts arc |
+| `mat.oil` | liquid | - | floats on water; burns 2 s per cell and spreads fast |
+| `mat.acid` | liquid | - | eats solids except obsidian, quartz, bedrock and built metal; 1 acid cell removes about 2 cells |
+| `mat.lava` | liquid | - | slow; ignites, melts ice and gold; 40 damage/s on contact |
+| `mat.cryo` | liquid | - | freezes water to ice and lava to obsidian; boils off in 6 s |
+| `mat.molten_gold` | liquid | - | flows at half water speed; 20 damage/s; sets to `mat.gold` after 12 s away from heat |
+| `mat.ichor` | liquid | - | enemy blood; harmless, stains, dries in 20 s |
+| `mat.steam` | gas | - | rises; condenses to water at ceilings; 4 damage/s |
+| `mat.smoke` | gas | - | rises, chokes, fades in 6 s |
+| `mat.methane` | gas | - | rises, pools under ceilings, explodes on any flame or arc |
+| `mat.fire` | energy | - | needs fuel or lives 0.5 s |
+| `mat.iron` | ore | 6 | conducts arc along the whole vein |
+| `mat.coal` | ore | 4 | see section 4 |
+| `mat.gold` | ore | 8 | see section 4 |
+| `mat.blastspar` | ore | 4 | see section 4 |
+| `mat.rimeglass` | ore | 5 | see section 4 |
+| `mat.ember` | ore | 12 | see section 4 |
+| `mat.ember_quenched` | ore | 6 | ember touched by water or cryo; stays quenched |
+| `mat.built_metal` | solid | 12 | player structures, crucible, boilers; enemies can damage it |
+| `mat.platform` | solid | 1 | cells of `str.platform`; one-way floor |
+| `mat.bedrock` | solid | never | world border (16 px sides, y of 6000 and more), gate plinths, base foundations |
+
+**Explosions** have a radius and power in E per cell at the centre, falling linearly to 20% at the edge; damage falls the same way. They ignite flammables in the outer third.
+
+## 4. Ores: the core puzzle
+
+Yield is the share of the vein's units recovered as nuggets. Nuggets are entities: they fall, float on liquids, are immune to fire, and never despawn.
+
+| Ore | Safe method | Greedy method | Careless result |
+|---|---|---|---|
+| `mat.iron` | drill, 100% | fire `wpn.arc_coil` into a vein: everything touching that vein is shocked | none; the teaching ore |
+| `mat.coal` | drill, 100% | light it on purpose: a vein burns for 20 to 40 s, spreading, and is a free furnace that melts nearby gold and ice | burnt cells yield 0% and fill the tunnel with smoke |
+| `mat.gold` in `mat.quartz` | drill through quartz, 100%, slow | melt it (smelter, burning coal, lava, flamer), let it run into a pit, siphon it: **150%** and about 3x faster | molten gold leaks down cracks, burns you, sets elsewhere (recoverable) |
+| `mat.blastspar` | soak with water first: inert for 10 s, then drill, 100% | light one edge from afar: the vein chain-detonates, opens a cavern and kills the swarm, 35% | dry drilling heats it: 1.2 s of continuous drilling starts a 0.6 s fizz, then it blows. Pulsing the drill is the skilled dry method |
+| `mat.rimeglass` | drill, 100%; each 16 cells broken release a cold burst (radius 10) that chills you and freezes liquids | blast it: it shatters cleanly, **100%** instantly, and the cold bridges a whole lava lake | any fire or lava turns it to water: 0% |
+| `mat.ember` | quench with water or cryo, then drill, 100% | break the wall of a lake above it and let physics do the quenching for the whole vein | dry drilling yields 40%, and every 8 cells spill 4 lava cells |
+
+Blastspar explosion: radius = min(40, 4 + 1.2 x sqrt(connected cells)), 90 damage at the centre, 30 E per cell. Any other ore hit by an explosion yields 50%. Ore destroyed by enemies or by the ember tide yields 0%.
+
+These also interlock across depths: T2 blastspar opens T3 quartz, T3 rimeglass and water quench T4 ember. Liquids can be carried down by siphon.
+
+## 5. World and biomes
+
+| Tier | Id | y range | Host rock | Look |
+|---|---|---|---|---|
+| - | `biome.surface` | 0 to 448 | loam, stone | dusk sky, pines, the base at x = 1024 on ground level y = 384, the shaft mouth beside it at x = 1290 |
+| T1 | `biome.rootloam` | 448 to 1600 | loam, clay, stone | warm brown, hanging roots, glow caps |
+| T2 | `biome.tar_hollows` | 1600 to 3000 | sandstone, stone, sand | ochre and black, dripping oil, dead machinery |
+| T3 | `biome.rimevault` | 3000 to 4400 | ice, stone, quartz | blue-white, huge halls, still lakes |
+| T4 | `biome.emberdeep` | 4400 to 6000 | basalt, obsidian | black and orange, lava falls, embers in the air |
+
+| Tier | Open cave share | Hazards | Veins (count x mean cells) |
+|---|---|---|---|
+| T1 | 30% | shallow water, small methane pockets under ceilings, sand falls, burning roots | iron 26 x 420, coal 20 x 520 |
+| T2 | 34% | oil pools, large methane domes, acid seeps, collapsing sand | iron 18 x 420, coal 10 x 520, blastspar 18 x 360, gold 16 x 300 |
+| T3 | 42% | chilling water, slick ice, icicles that fall when shot or shaken (15 damage), deep drops | iron 16 x 420, gold 14 x 300, blastspar 8 x 360, rimeglass 20 x 400 |
+| T4 | 36% | lava lakes and falls, ambient fire, ember veins that ignite the player on touch | iron 14 x 420, gold 14 x 300, ember 20 x 320 |
+
+Generation guarantees (checked by tests over many seeds):
+
+- One open main route from the shaft mouth (x = 1290, 26 px wide, just outside the base) to the bottom of T4, at least 20 px wide, never blocked by liquid deeper than 60 px in T1 to T3. In T4 it may cross lava but always with a dry line reachable by a full jetpack tank.
+- Within 250 px of the shaft mouth: one iron and one coal vein.
+- Each biome boundary is a 40 px band of mixed rock, not a wall. Nothing needs unlocking to go deeper.
+- Each of T1 to T3 holds at least two lakes of 1500 or more cells; T4 holds two sealed water pockets of 1200 cells near its top.
+- Points of interest: 3 per biome of `poi.cache` (a chest with 15 to 30 units of a local ore), 1 per biome of `poi.shrine` (one free level-up choice, guarded by an elite).
+
+## 6. Resources and economy
+
+| Id | Name | Found in | Main use |
+|---|---|---|---|
+| `res.iron` | Iron | all | everything; in-run structures |
+| `res.coal` | Coal | T1, T2 | early base; gate fuel; smelters |
+| `res.gold` | Gold | T2, T3, T4 | all level 3+ upgrades |
+| `res.blastspar` | Blastspar | T2, T3 | level 3 to 4, explosives |
+| `res.rimeglass` | Rimeglass | T3 | level 4 to 5 |
+| `res.ember` | Ember | T4 | level 5 |
+| `res.heartstone` | Heartstone | boss | Hearth level 5 |
+| `res.seal` | Guild Seal | completed contracts | **threshold, never spent**: gates Hearth levels |
+| `res.glimmer` | Glimmer | kills, mining | in-run XP only |
+
+**Carried or banked.** Mined loot goes to the bag. Stepping on the Vault pad banks the whole bag instantly and writes the save. Banked loot is safe whatever happens next. Base costs are paid from the bank; in-run structures and gate fuel are paid from the bag, then from the bank only while at the base. A full bag leaves nuggets on the ground.
+
+**Expected net income of a typical completed expedition**, contract reward included, structures already deducted:
+
+| Contract tier | Fe | Co | Au | Bs | Rg | Em |
+|---|---|---|---|---|---|---|
+| T1 | 190 | 100 | 0 | 0 | 0 | 0 |
+| T2 | 170 | 60 | 60 | 45 | 0 | 0 |
+| T3 | 180 | 30 | 90 | 35 | 75 | 0 |
+| T4 | 190 | 20 | 100 | 20 | 50 | 65 |
+
+A failed run is assumed to bank half of this. At a 75% success rate, the pacing target is: Hearth 2 after 2 to 4 runs, Hearth 3 after 7 to 11, Hearth 4 after 17 to 20, Hearth 5 after 28 to 32, everything bought by about 40. (Checked with a simple purchase simulation against the cost tables below; the income table itself is an estimate until playtests replace it.)
+
+## 7. Contracts (missions)
+
+The board at the Hearth shows 3 contracts, rerolled after every expedition. Highest tier offered = Hearth level (maximum 4). One of the three is always at the highest tier and at least one is `msn.haul`. Every contract gives its resource reward and **Seals: T1 1, T2 1, T3 2, T4 2, boss 3**, plus 1 per Hazard level above 1.
+
+| Id | Name | Objective | Tiers | Typical time |
+|---|---|---|---|---|
+| `msn.haul` | Ore Quota | hold (bag + banked this run) the quota of one named ore | T1 to T4 | 10 to 14 min |
+| `msn.crucible` | The Pour | fill a sealed ancient crucible with molten gold | T2 to T4 | 12 to 16 min |
+| `msn.boilers` | Cold Boilers | restart 3 dead boilers with coal and water, defend each | T1 to T4 | 12 to 16 min |
+| `msn.queen` | Quench the Mother | kill `boss.mother_furnace` | T4 | 14 to 18 min |
+
+| Parameter | T1 | T2 | T3 | T4 |
+|---|---|---|---|---|
+| Haul: ore and quota (pick one) | 90 Fe or 60 Co | 50 Bs or 45 Au | 60 Rg or 50 Au | 50 Em |
+| Haul: guaranteed supply in the biome | 4x quota | 4x | 4x | 4x |
+| Crucible: molten gold cells needed | - | 900 | 1200 | 1400 |
+| Crucible: guaranteed gold cells in the biome | - | 2.5x | 2.5x | 2.5x |
+| Boilers: coal each / water cells each / hold time | 8 / 200 / 30 s | 12 / 300 / 35 s | 12 / 300 / 40 s | 14 / 350 / 45 s |
+| Reward | 40 Fe, 20 Co | 40 Fe, 25 Au, 15 Bs | 50 Fe, 30 Au, 25 Rg | 60 Fe, 30 Au, 25 Em |
+
+- **Haul.** On reaching the quota, that amount is sealed into a mission crate in the bag: weightless, cannot be spent, lost only by death. Anything already banked counts, and is not taken from the bank.
+- **Crucible.** A 48 x 36 vessel with an open top, placed in the lower half of the biome in a hall at least 160 wide, with 2 gold veins within 300 px. It keeps gold molten within 40 px. A loaner siphon is issued if the player has none. Carried solid gold may be thrown in at 8 cells per unit (half value), so it is always finishable.
+- **Boilers.** Three sites, 350 to 900 px apart, each with a water pocket of at least 900 cells within 120 px. Water may be siphoned or simply dug a channel for: any water reaching the tank counts. A loaner siphon is issued as in The Pour. Coal may be replaced by twice as much of any other ore. If the water is lost, the boiler condenses 10 cells/s while the player is within 60 px. During the hold the director runs a surge (section 10) and the player must stay within 100 px; leaving pauses progress, never resets it. The boiler has 300 health and loses the melee damage of every enemy that touches it; at 0 it stalls and needs 3 s of drill contact to repair.
+- **Queen.** See section 8.2. Drops 1 Hs and 40 Em.
+
+**First expedition** is fixed: `msn.haul`, 60 Fe, T1, gentle director (budget x0.6), seed with the first gate within 300 px of the shaft.
+
+**Hazard levels** (chosen on the board): Hazard 1 always; 2 opens at Hearth 3; 3 opens on the first boss kill. Enemy health x1 / 1.3 / 1.6, director budget x1 / 1.25 / 1.5, resource rewards x1 / 1.4 / 1.8. Beating the boss at Hazard 3 shows the ending card; play continues.
+
+## 8. Enemies
+
+Final health = base x (1 + 0.05 x threat minute) x tier factor (1 / 1.25 / 1.5 / 1.8) x Hazard factor. Damage = base x (1 / 1.15 / 1.3 / 1.5) by tier. Cost is the director price, and also the glimmer dropped.
+
+### 8.1 Roster
+
+| Id | Name | Tiers | Health | Speed | Damage | Cost | Size |
+|---|---|---|---|---|---|---|---|
+| `enm.skitterling` | Skitterling | T1 to T4 | 14 | 80 | 6 bite, every 0.8 s | 1 | 8 x 6 |
+| `enm.borer` | Borer | T1 to T4 | 45 | 55 (30 in rock) | 14 lunge | 3 | 12 x 10 |
+| `enm.cindertick` | Cindertick | T1, T2, T4 | 20 | 95 | 22 blast, radius 14 | 2 | 8 x 7 |
+| `enm.gasbag` | Gasbag | T1, T2 | 30 | 28, flies | 0 | 2 | 14 x 14 |
+| `enm.spitter` | Sludge Spitter | T2, T3 | 40 | 45 | 10 + acid | 4 | 12 x 12 |
+| `enm.rimeback` | Rimeback | T3 | 110 | 40 | 18 slam | 6 | 20 x 14 |
+| `enm.magmaw` | Magmaw | T4 | 90 | 70, 130 in lava | 16 + burning | 6 | 24 x 10 |
+| `enm.lodeback` | Lodeback (elite) | T1 to T4 | 260 | 35 | 24 charge | 15 | 28 x 22 |
+
+| Id | Behaviour | Terrain interaction | Counterplay |
+|---|---|---|---|
+| `enm.skitterling` | runs on walls and ceilings, hops the last 24 px | chews soft cells (E 1.5 or less) at 40 E/s when no path exists | choke tunnels, fire, water |
+| `enm.borer` | travels through rock to the player, telegraphs 0.7 s with shaking cells, lunges | digs a 10 px tunnel, leaves gravel; its tunnels become swarm routes. Cannot pass built metal, quartz or obsidian | stand on quartz or platforms; bait it through a vein you want exposed |
+| `enm.cindertick` | sprints, 0.5 s flash, bursts into 60 fire cells; also bursts when killed | lights coal, oil, gas and moss; sets off blastspar | shoot it near its friends; water makes it a dud |
+| `enm.gasbag` | drifts to a point 50 px above the player, leaks 20 methane cells/s | turns any room into a bomb; when lit, explodes: 35 damage, radius 24 | drill a chimney; ignite it early |
+| `enm.spitter` | keeps 90 to 160 px away, lobs a blob every 2.2 s | each blob is 30 acid cells that eat floors, bridges and structures (15 damage/s) | break line of sight; quartz cover; freeze it |
+| `enm.rimeback` | front armour takes 30% damage, slams at 20 px | freezes water within 16 px and walks over lakes; heat removes its armour for 6 s | fire; attack from behind; drop the ceiling on it |
+| `enm.magmaw` | swims in lava, leaps out in arcs, burrows only through basalt | drips 12 lava cells/s; when touched by water or cryo it hardens: speed x0.3, takes x2 damage for 4 s | flood the room |
+| `enm.lodeback` | wanders to the nearest ore vein and eats it at 60 cells/s; ignores the player until shot or within 60 px | carries what it eats and drops all of it plus 10 units of local ore. +1 health per 4 cells eaten, up to +200 | hunt it early, or let it do the mining |
+
+Movement fallback: any enemy that makes less than 16 px of progress towards the player in 6 s burrows (0.8 s) and re-emerges at a valid spawn point; more than 700 px away it is removed and its cost refunded to the director. A falling solid or powder mass of 30 or more cells deals 20 damage and buries any walker. Enemies also damage each other through materials.
+
+### 8.2 Boss: `boss.mother_furnace`, the Mother Furnace
+
+A brood engine of slag, 64 x 48, 6000 health (tier factor included; +0% per minute; Hazard factor applies). Arena: a 380 x 200 dome centred near y = 5700, lava floor pools, 6 ice reservoirs of 500 cells above the ceiling, 4 basalt pillars. The door seals with slag that can still be drilled, so the player can always leave; she heals 1%/s once the player is more than 400 px away.
+
+**Core rule.** Hot plates take 35% damage. 200 cells of water or 3 s of cryo in total **quenches** her for 8 s: plates crack, she takes 150%. A 12 s immunity to quenching follows. Without liquids she still vents every 25 s and is exposed for 5 s, so any loadout can win.
+
+| Phase | Health | Moves |
+|---|---|---|
+| 1 Stoke | 100 to 65% | slag lob (3 blobs, 18 damage, 40 lava cells each) every 4 s; stomp shakes loose ceiling material |
+| 2 Brood | 65 to 30% | adds 6 cinderticks every 15 s; bellows: 2 s inhale that pulls gas and loose powder, then a flame cone, 30 damage |
+| 3 Meltdown | 30 to 0% | arena lava rises 1 px/s up to 60 px; charges through pillars; quench lasts 10 s |
+
+Expected fight: about 2 minutes with regular quenching and 3 without, assuming 100 damage/s and 60% uptime. On death she turns to basalt, drops the heartstone, and the surge starts.
+
+## 9. The base
+
+Built on bedrock foundations, 420 px wide (x 814 to 1234), centred on x = 1024. The buildings fill that width, so the shaft opens beside the base, not in it: stepping out to the shaft starts the threat clock. Safe zone: enemies do not spawn or path into it until the siege. The threat clock keeps running outside of menus. The Hearth heals 5 health/s from the start. Buildings cannot be damaged for good.
+
+Every building's level is capped by the Hearth level. Upgrades apply immediately, also in the middle of an expedition. Each level adds visible pixels to the building.
+
+| Id | Building | Starts at | Effect by level (1 / 2 / 3 / 4 / 5) |
+|---|---|---|---|
+| `bld.hearth` | Hearth | 1 | base level; contract tier T1 / T2 / T3 / T4 / T4; level-up rerolls per run 1 / 1 / 2 / 2 / 3 |
+| `bld.vault` | Vault | 1 | bag 100 / 140 / 180 / 220 / 260; pickup radius 28 / 32 / 36 / 40 / 48 |
+| `bld.forge` | Forge | 1 | weapon damage +0 / 10 / 20 / 35 / 50%; unlocks weapon recipes |
+| `bld.workshop` | Workshop | 1 | drill 1100 / 1450 / 1850 / 2350 / 3000 E/s; unlocks tool recipes |
+| `bld.medbay` | Medbay | 0 | max health 110 / 120 / 135 / 150 / 170; base healing 10 / 15 / 20 / 30 / 40 per s. Level 3: one revive per run at 40% health |
+| `bld.gatehouse` | Gatehouse | 1 | gate fuel 20 / 16 / 12 / 8 / 4 units; crank time 20 / 18 / 15 / 12 / 9 s. Level 2: gates show on the map within 600 px. Level 4: recall loses 25% instead of 50% |
+| `bld.drafting` | Drafting Hall | 0 | unlocks structures; structure cost -0 / 0 / 10 / 20 / 30% |
+| `bld.ramparts` | Ramparts | 0 | siege defences: 1 / 2 / 3 / 4 / 4 auto turrets on the pad, with x1 / 1 / 1.3 / 1.6 / 2.2 turret damage; walls 200 / 300 / 450 / 650 / 900 health |
+| `bld.ascender` | Ascender | fixed | extraction pad; not upgradable |
+
+### 9.1 Building costs
+
+| Building | Level 1 | Level 2 | Level 3 | Level 4 | Level 5 |
+|---|---|---|---|---|---|
+| `bld.hearth` | start | 120 Fe, 60 Co | 240 Fe, 100 Co, 80 Au, 60 Bs | 360 Fe, 120 Co, 160 Au, 100 Bs, 120 Rg | 480 Fe, 140 Co, 240 Au, 120 Bs, 180 Rg, 160 Em, 1 Hs |
+| `bld.vault` | start | 80 Fe, 30 Co | 130 Fe, 50 Au | 180 Fe, 80 Au, 50 Rg | 240 Fe, 120 Au, 60 Em |
+| `bld.forge` | start | 90 Fe, 50 Co | 150 Fe, 50 Co, 50 Au, 40 Bs | 200 Fe, 80 Au, 50 Bs, 60 Rg | 260 Fe, 120 Au, 80 Rg, 80 Em |
+| `bld.workshop` | start | 90 Fe, 40 Co | 150 Fe, 50 Au, 40 Bs | 200 Fe, 80 Au, 60 Rg | 260 Fe, 110 Au, 70 Rg, 70 Em |
+| `bld.medbay` | 40 Fe, 20 Co | 70 Fe, 40 Co | 120 Fe, 40 Au, 30 Bs | 160 Fe, 60 Au, 50 Rg | 210 Fe, 90 Au, 50 Em |
+| `bld.gatehouse` | start | 70 Fe, 50 Co | 120 Fe, 50 Au, 30 Bs | 170 Fe, 80 Au, 50 Rg | 220 Fe, 110 Au, 60 Em |
+| `bld.drafting` | 30 Fe, 10 Co | 70 Fe, 40 Co | 120 Fe, 40 Au, 30 Bs | 160 Fe, 60 Au, 50 Rg | 210 Fe, 90 Au, 60 Em |
+| `bld.ramparts` | 50 Fe, 20 Co | 80 Fe, 40 Co | 130 Fe, 40 Au, 40 Bs | 180 Fe, 70 Au, 50 Rg | 240 Fe, 100 Au, 60 Em |
+
+Hearth also needs total Seals earned: **level 2: 2, level 3: 6, level 4: 12, level 5: 22**.
+
+## 10. Threat clock and swarm director
+
+The threat clock starts when the player first leaves the safe zone and runs until the end, paused only by menus.
+
+- **Budget** per minute m (from 0): `30 + 10 x m` points up to minute 15, then x1.15 compounding per further minute. Multiplied by the Hazard factor.
+- **Cycle of 90 s**: Lull 35 s (25% of the budget), Build 30 s (30%), **Surge** 25 s (45%, with a horn, screen-edge pulse and drums). The first 45 s of a run are free of spawns.
+- **Spawn mix** by the player's current biome, as weights:
+
+| Tier | skitterling | borer | cindertick | gasbag | spitter | rimeback | magmaw |
+|---|---|---|---|---|---|---|---|
+| T1 | 70 | 12 | 12 | 6 | 0 | 0 | 0 |
+| T2 | 52 | 12 | 14 | 10 | 12 | 0 | 0 |
+| T3 | 54 | 14 | 0 | 0 | 14 | 18 | 0 |
+| T4 | 50 | 14 | 18 | 0 | 0 | 0 | 18 |
+
+- On the surface outside the safe zone the T1 mix applies.
+- Borers from minute 2, gasbags and spitters from minute 3, rimebacks and magmaws from minute 5 (their weight goes to skitterlings before that).
+- A `enm.lodeback` arrives outside the budget at minutes 4, 8 and 12, and guards each shrine.
+- **Placement**: 40 to 120 px outside the view, in open cells connected to the player, or as a burrow emergence if none exist. Never within 140 px of the player.
+- **Limits**: 60 living enemies; unspent budget carries over, at most 40 points.
+- **Mercy**: below 25% health, spawning is halved for 10 s, at most once every 90 s. Not during the siege.
+- **Noise**: explosions of radius 18 or more, and gate cranking, move 8 points from the next Lull to now.
+
+| Minute | 0 | 3 | 6 | 9 | 12 | 15 | 18 |
+|---|---|---|---|---|---|---|---|
+| Points per minute | 30 | 60 | 90 | 120 | 150 | 180 | 274 |
+| Intended feeling | explore | alert | busy | pressed | hunted | leave now | losing |
+
+## 11. Weapons
+
+Two weapon slots, chosen at the Forge (also mid-run). Ammunition is unlimited; magazines reload by themselves when empty. Weapons differ by *what they do to material*, not only by damage.
+
+| Id | Name | Damage | Rate /s | Magazine / reload | Reach | Dig E per hit | Material effect |
+|---|---|---|---|---|---|---|---|
+| `wpn.rivet_gun` | Rivet Gun | 9 | 6 | 24 / 1.1 s | 260, speed 520 | 4 | rivets stick in rock; sparks light gas |
+| `wpn.scattergun` | Scattergun | 8 pellets x 7 | 1.5 | 6 / 1.4 s | 90 | 5 per pellet | blows loose powder and liquid away; pushes the player 60 px/s back |
+| `wpn.mortar` | Blast Mortar | 60, radius 18 | 1.0 | 4 / 1.8 s | arc, speed 260 | 20 per cell | digs craters, sets off blastspar |
+| `wpn.flamer` | Cinder Sprayer | 5 per tick of 0.1 s | 10 | 60 / 1.6 s | 80 | 0 | sprays burning oil cells that flow and pool; melts gold and ice |
+| `wpn.cryo_lance` | Cryo Lance | 4 per tick of 0.1 s | 10 | 60 / 1.6 s | 110 | 0 | freezes water and lava into bridges, quenches ember, chills |
+| `wpn.arc_coil` | Arc Coil | 20, chains to 3 (x0.7 each) | 3 | 15 / 1.5 s | 120 | 0 | runs through water, built metal and iron veins (radius 100); lights methane |
+
+| Weapon recipe | Forge level | Cost |
+|---|---|---|
+| `wpn.rivet_gun` | start | - |
+| `wpn.scattergun` | 1 | 60 Fe, 30 Co |
+| `wpn.mortar` | 2 | 100 Fe, 40 Au, 40 Bs |
+| `wpn.flamer` | 2 | 100 Fe, 60 Co, 30 Au |
+| `wpn.cryo_lance` | 3 | 120 Fe, 60 Au, 60 Rg |
+| `wpn.arc_coil` | 4 | 160 Fe, 120 Au, 40 Rg |
+
+Self-damage from the player's own explosions is 40%; from materials it is 100%.
+
+## 12. Tools and structures
+
+### 12.1 Tools
+
+| Id | Name | Stats | Unlock |
+|---|---|---|---|
+| `tool.drill` | Drill | reach 28, disc radius 9 at the aim point, 1100 E/s, 25 damage/s; no fuel. A 16 px tunnel advances about 69 px/s in loam, 23 in stone, 14 in basalt | start |
+| `tool.fabricator` | Fabricator | places structures within 64 px; shows a pixel ghost; dismantling refunds 50% | start |
+| `tool.satchel` | Satchel Charge | sticks; press again to detonate; 100 damage, radius 26, 40 E per cell; 3 charges, one returns every 20 s | Workshop 1: 50 Fe, 30 Co |
+| `tool.siphon` | Siphon | sucks any liquid at 500 cells/s from 48 px, tank 400 cells of one liquid, sprays at 600 cells/s; molten gold can be stored straight into the bag at 3 units per 32 cells (the 150% yield) | Workshop 2: 80 Fe, 40 Co, 20 Au |
+
+### 12.2 Structures
+
+Paid from the bag. They persist until the expedition ends.
+
+| Id | Name | Cost | Size | Effect | Health | Limit | Drafting level |
+|---|---|---|---|---|---|---|---|
+| `str.platform` | Platform | 1 Fe | 24 x 2 | one-way floor; snaps to neighbours; free if the player has no Fe (one per 10 s) | 40 | 80 | start |
+| `str.bulwark` | Bulwark | 4 Fe | 8 x 24, rotates | blocks enemies, lava and water; acid eats it slowly | 200 | 30 | 1 |
+| `str.turret` | Rivet Turret | 12 Fe, 4 Co | 12 x 12 | 7 damage, 4/s, reach 130, needs line of sight | 100 | 4 | 1 |
+| `str.smelter` | Smelter | 10 Fe, 6 Co | 16 x 12 | heats radius 40 for 45 s: melts gold and ice, lights coal | 100 | 3 | 2 |
+| `str.bore_rig` | Bore Rig | 20 Fe, 8 Co | 16 x 16 | mines ore within 30 px at 40 cells/s, 100% yield, holds 40 units; soaks blastspar itself; draws the swarm | 150 | 2 | 3 |
+| `str.relay_gate` | Relay Gate | 30 Fe, 10 Au, 10 Rg | 24 x 24 | a player-placed teleporter, powered at once | 200 | 1 | 4 |
+
+## 13. In-run level-ups
+
+Glimmer needed for level n to n+1: `14 + 8 x (n - 1)`. Kills give their cost; every 4 units mined give 1. A 15 minute run gives about 15 level-ups.
+
+The game pauses and offers 3 different upgrades. Rarity weights: common 60, rare 30, epic 10. Cards marked with an item appear only if that item is owned and equipped. Picks last until the expedition ends. If fewer than 3 are left, the gap is filled with `up.field_ration`.
+
+| Id | Name | Rarity | Ranks | Effect per rank |
+|---|---|---|---|---|
+| `up.hot_loads` | Hot Loads | common | 3 | +15% weapon damage |
+| `up.quick_hands` | Quick Hands | common | 3 | +12% fire rate, -15% reload time |
+| `up.deep_mags` | Deep Magazines | common | 2 | +30% magazine |
+| `up.diamond_bit` | Diamond Bit | common | 3 | +20% drill E/s |
+| `up.wide_bore` | Wide Bore | rare | 2 | +2 drill radius, +15% E/s |
+| `up.iron_lungs` | Iron Lungs | common | 1 | +8 s air, smoke and steam do nothing |
+| `up.thick_hide` | Thick Hide | common | 3 | +20 max health, heals 20 |
+| `up.light_boots` | Light Boots | common | 2 | +10% walk speed, +10% air accel |
+| `up.big_tank` | Big Tank | common | 3 | +0.5 s jetpack fuel |
+| `up.deep_pockets` | Deep Pockets | common | 2 | +30 bag |
+| `up.magnet` | Lodestone | common | 2 | +20 pickup radius |
+| `up.fireproof` | Asbestos Weave | rare | 2 | -40% damage from fire, lava and burning |
+| `up.combustor` | Combustor | rare | 2 | hits have a 15% chance to ignite |
+| `up.cold_snap` | Cold Snap | rare | 2 | hits have a 15% chance to chill for 1 s |
+| `up.conductor` | Conductor | rare | 1 | kills arc 15 damage to 2 enemies within 60 |
+| `up.demolitionist` | Demolitionist | rare | 2 | +25% explosion radius, -50% self-damage from explosions |
+| `up.clean_break` | Clean Break | rare | 1 | explosions recover 85% of ore; blastspar 60% |
+| `up.prospector` | Prospector's Eye | rare | 1 | ore veins within 220 px glow through rock |
+| `up.rich_seam` | Rich Seam | rare | 2 | +12% ore yield |
+| `up.foreman` | Foreman | rare | 2 | structures +40% health; turrets, rigs and smelters work 30% faster |
+| `up.blood_iron` | Blood Iron | epic | 1 | mining 10 units heals 2 |
+| `up.ember_heart` | Ember Heart | epic | 1 | while burning: +40% damage, and burning cannot take you below 15 health |
+| `up.exhaust_burn` | Exhaust Burn | epic | 1 | the jetpack fires flames downward: 40 damage/s, lights and melts |
+| `up.rock_shield` | Rock Shield | epic | 1 | every 200 cells dug grant 1 shield point, up to 25 |
+
+`up.field_ration` (filler, not counted in the 24): heals 30 and gives 10 Fe.
+
+## 14. Teleporters
+
+- **Placement**: 2 gates per biome, 8 in all. `gate.t1_a` to `gate.t4_a` stand on the main route in the upper third of each biome; `gate.t1_b` to `gate.t4_b` lie off the route in the lower third, at least 500 px away horizontally. `gate.base` at the Gatehouse is always powered. Each has a bedrock plinth and a cleared 64 x 64 room (the ring is 58 px) that liquids are kept out of.
+- **Finding**: gates hum and cast a teal light 160 px beyond their room; a compass arrow points to the nearest undiscovered gate once the player is in its biome.
+- **Powering**, either way: feed fuel (20 units, any ore, coal counts double) for instant power, or **crank** it by staying within 40 px for 20 s, which makes noise.
+- **Use**: stand on it, press E, choose any powered gate on the map; 1.5 s channel, broken by damage; 8 s cooldown. Enemies cannot use gates. Arrival pushes enemies within 40 px away and gives 1 s of invulnerability.
+- **Emergency recall** (`sys.recall`): hold H for 5 s anywhere, not while taking damage. Takes the player to the base and drops half of the carried loot for good (never the mission crate). Cooldown 180 s. Disabled during the surge.
+
+## 15. Finale: surge, tide, siege
+
+Run states: `BRIEF -> DEPLOY -> OBJECTIVE -> SURGE -> SIEGE -> EXTRACTED`, with `FAILED` and `ABANDONED` as the other ends. If the player is already in the safe zone when the objective completes, SURGE is skipped and the siege needs 100 s instead of 75.
+
+1. **Warning.** At 80% of the objective the ground rumbles and the HUD says "Finishing this will wake the Deep". The player decides when to finish.
+2. **Surge** (`evt.surge`). All gates lose power. They can be restarted only by cranking, with the Gatehouse crank time. The director switches to permanent Build at x1.3.
+3. **Ember tide** (`evt.ember_tide`). A lava front starts at y = min(6000, player y + 700). It waits max(10, 40 - gap / 22) seconds, where gap is its distance to the player, so the player always has at least 40 s where they stand. Then it rises 22 px/s and stops at y = 640. Submerged gates are dead. The front is drawn as a glow with falling ash well before it arrives. Contact counts as lava. Climbing by jetpack beats it on an open route; stopping to drill basalt does not.
+4. **Siege** (`evt.siege`). At the base, start the Ascender with E. It charges for 75 s while the safe zone is down. Director budget: 1.25x the current rate, at least 100 points in total, using the spawn mix and tier factors of the contract's tier, from both sides of the surface and from below. The player has to survive and stay, not clear the field. Ramparts and the player's own structures matter here; the bank may pay for structures. Leaving the 420 px base pauses the charge.
+5. **Extraction.** Board (E). The bag is banked, the reward and Seals are paid, and the summary shows ore by method (drilled, melted, blasted, lost to fire), kills and the seed.
+
+## 16. End states and soft-lock prevention
+
+| End | Trigger | Kept | Lost |
+|---|---|---|---|
+| `EXTRACTED` | boarded the Ascender | everything, reward, Seals | - |
+| `FAILED` | health 0 with no revive | bank, buildings, recipes | bag, mission crate, contract |
+| `ABANDONED` | "Leave early" at the Ascender, or quitting mid-run (with a warning) | bank, buildings, recipes; bag too if at the base | contract; the bag if not at the base |
+
+Expeditions are not resumable in the first build. The save is written on every banking, purchase and run end, so a crash counts as `ABANDONED`.
+
+| Risk | Rule that prevents it |
+|---|---|
+| Stuck in a pit or sealed in | drill needs no fuel, jetpack always recharges, free platform every 10 s, recall |
+| No fuel for a gate | cranking is always free |
+| Mission ore burnt, eaten or flooded | `sys.vein_guard`: if ore of the target type left in the biome falls below 1.5x what is still needed, a new vein of 400 cells is placed in solid rock 200 to 500 px from the player, off screen, with a rumble and a map mark |
+| Gold or water lost in other contracts | half-value solid gold in the crucible; boilers condense water; vein guard also covers gold |
+| Broken objective object | crucible cannot be destroyed; boilers stall and can be repaired |
+| Boss cannot be hurt without cold | the venting window every 25 s |
+| Ember needs water the player lacks | dry drilling still yields 40% |
+| Tide catches a stuck player | the tide pauses for 15 s, once, if the player is within 100 px of it and has not moved 40 px in 5 s |
+| Bank empty and gear weak | T1 contracts are always playable with the starting gear, which never costs anything |
+| Hearth blocked by Seals | the board always offers a `msn.haul`; Seals are never spent |
+| Need a low-tier ore late | the tier of one board slot can be set by the player to any unlocked tier |
+| Heartstone spent or missed | the queen contract is always on the board while Hearth is 4 or higher |
+| Save damage | previous save is kept as a backup and loaded if the main one fails to parse |
+
+## 17. Onboarding hints
+
+One line at a time, bottom centre, never pausing. Each is shown until done, then never again. They can be turned off.
+
+| Id | When | Text | Done when |
+|---|---|---|---|
+| `hint.move` | first spawn | A/D to walk, Space to jump, hold Space to fly | flew 40 px |
+| `hint.drill` | near the shaft | Hold right mouse to drill | 100 cells dug |
+| `hint.ore` | iron within 80 px | Ore glints. Drill it, then walk over the nuggets | 5 units carried |
+| `hint.shoot` | first enemy on screen | Left mouse to fire | first kill |
+| `hint.gate` | first gate found | Feed it ore, or stand by and crank it. Cranking is loud | gate powered |
+| `hint.bag` | bag at 70% | Bag filling up. Loot is only safe at the Vault: take the gate home | loot banked |
+| `hint.upgrade` | first banking with an affordable upgrade | Spend it now. Upgrades work right away | first purchase |
+| `hint.coal` | first coal within 80 px | Coal burns. Keep fire away, or don't | 5 Co carried or 40 coal cells burnt |
+| `hint.build` | first structure recipe | B to build. Structures cost ore from your bag | first placement |
+| `hint.gold` | first gold within 80 px | Gold melts. Molten gold pays half again if you siphon it | 5 Au carried |
+| `hint.blastspar` | first blastspar within 80 px | Heat sets it off. Wet it, or tap the drill | 5 Bs carried or first detonation |
+| `hint.rimeglass` | first rimeglass within 80 px | Fire ruins it. Explosives do not | 5 Rg carried |
+| `hint.ember` | first ember within 80 px | Too hot to drill. Quench it first | 5 Em carried |
+| `hint.wake` | objective at 80%, first time | Finishing this will wake the Deep. Know your nearest gate | surge starts |
+| `hint.siege` | first arrival at base in surge | Start the Ascender and hold the base | extraction |
+| `hint.recall` | 20 s without 40 px of movement, outside the base | Stuck? Hold H to recall. It costs half your bag | recalled or moved |
+
+## 18. First-build cut line
+
+If time runs short, drop in this order; nothing else depends on these: `poi.shrine`, Hazard levels 2 and 3, `str.relay_gate`, `wpn.arc_coil` chaining through iron veins, `enm.rimeback` lake freezing, `msn.crucible`. Never drop: the ore reactions of section 4, gates, the tide, the siege, or any soft-lock rule.
