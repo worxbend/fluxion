@@ -62,8 +62,8 @@ For a start script without Gradle:
 
 The save and the settings are in `~/.local/share/lode-and-ember` (or `$XDG_DATA_HOME/lode-and-ember`).
 
-The game has been run on amd64 only. arm64 is built from the same code and libraries, but nobody has tried it on real
-hardware yet.
+The game has been run on amd64 only. The libraries it uses exist for arm64 too, but it has not been built or tried there
+yet.
 
 ## For developers
 
