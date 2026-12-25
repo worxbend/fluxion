@@ -48,4 +48,15 @@ class IcicleTest {
             assertTrue(s.count(Mat.ICE, 390, 211, 410, 240) > 80);
         }
     }
+
+    @Test
+    void anIcicleCutOffAtTheRootFallsToo() {
+        try (Stage s = cave()) {
+            s.run.player().teleport(300, Stage.FLOOR);
+            s.fill(140, 200, 162, 214, Mat.AIR);
+            s.run.blast(new Blast(165, 250, 14, 0, 0, TargetGroup.NONE, false));
+            s.run.tick(PlayerInput.NONE);
+            assertEquals(0, s.count(Mat.ICE, 140, 211, 160, 240));
+        }
+    }
 }

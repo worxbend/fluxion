@@ -45,9 +45,8 @@ final class Icicles {
             up = inRow(up, top - 1);
             top--;
         }
-        // It has to hang from something and end in the open.
-        if (bottom - top + 1 < MIN_LENGTH || width(at, bottom) > MAX_WIDTH || !open(at, bottom + 1)
-                || !Materials.blocks(world.mat(up, top - 1))) {
+        // It has to end in the open. What it hung from may be gone: a blast can cut it off at the root.
+        if (bottom - top + 1 < MIN_LENGTH || width(at, bottom) > MAX_WIDTH || !open(at, bottom + 1)) {
             return false;
         }
         int cells = 0;

@@ -122,11 +122,11 @@ final class PlayerScenarios {
             run.player().equip(1, "wpn.mortar");
             crowd(run, "enm.rimeback", 250, 37, 3);
         }, (t, run) -> {
-            // Rivets first, then one shell from the mortar shakes down the rest.
+            // Rivets first, then one shell from the mortar shakes down the ones nearer by.
             if (t == 100) {
                 ((Run) run).command(new Command.SelectWeapon(1));
             }
-            return at(run, t < 100 || t == 110 ? PlayerInput.FIRE : 0, t < 100 ? 60 + t : 175, -76);
+            return t < 100 ? at(run, PlayerInput.FIRE, 120 + t * 0.6f, -76) : at(run, t == 110 ? PlayerInput.FIRE : 0, 45, -82);
         }));
     }
 
