@@ -1,8 +1,10 @@
 package io.worxbend.lodeember.core.scenario;
 
+import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.gen.Place;
 import io.worxbend.lodeember.core.util.Registry;
+import java.util.function.Predicate;
 
 /** Views of the generated world. Owned by the world workstream. */
 final class WorldScenarios {
@@ -10,15 +12,35 @@ final class WorldScenarios {
 
     static void register(Registry<Scenario> all) {
         all.add(Scenario.named("surface", "The base on a fresh world"));
+        all.add(Scenario.named("mountain", "The slope west of the base").withSetup(run -> run.player().teleport(520, 200)));
         for (int tier = 1; tier <= 4; tier++) {
-            String gate = "gate.t" + tier + "_a";
-            all.add(Scenario.named("tier" + tier, "At the first gate of layer " + tier).withSetup(run -> {
-                Place p = run.layout().places(Place.Type.GATE).stream().filter(g -> g.ref().equals(gate)).findFirst().orElseThrow();
-                run.player().teleport(p.x(), p.y());
-                if (run.world().mat(p.x(), p.y()) != Mat.BEDROCK) {
-                    throw new IllegalStateException("No plinth under " + gate);
-                }
-            }));
+            all.add(at("tier" + tier, "At the first gate of layer " + tier, gate("gate.t" + tier + "_a"), 0, 0));
+            all.add(at("tier" + tier + "_deep", "At the second gate of layer " + tier, gate("gate.t" + tier + "_b"), 0, 0));
+            int t = tier;
+            all.add(at("shrine" + tier, "At the shrine of layer " + tier, p -> p.type() == Place.Type.SHRINE && p.tier() == t, 0, 5));
         }
+        all.add(at("ember_lake", "Between a closed lake and the ember below it",
+                p -> p.type() == Place.Type.WATER_POCKET && p.ref().equals("mat.water"), 0, 0));
+        all.add(at("crucible", "The hall of The Pour", p -> p.type() == Place.Type.CRUCIBLE, 60, 0)
+                .withSpec(new RunSpec(1, "msn.crucible", 3, "res.gold", 1200, 1, false)));
+        all.add(at("boiler", "A cold boiler and its water pocket", p -> p.type() == Place.Type.BOILER, 30, 0)
+                .withSpec(new RunSpec(1, "msn.boilers", 1, "res.coal", 3, 1, false)));
+        all.add(at("arena", "Under the dome of the Mother Furnace", p -> p.type() == Place.Type.BOSS_ARENA, -50, 0)
+                .withSpec(new RunSpec(1, "msn.queen", 4, "res.heartstone", 1, 1, false)));
+    }
+
+    private static Predicate<Place> gate(String id) {
+        return p -> p.ref().equals(id);
+    }
+
+    /** Stands the player at a place, moved {@code dx} px aside and {@code up} px above the floor. */
+    private static Scenario at(String name, String about, Predicate<Place> which, int dx, int up) {
+        return Scenario.named(name, about).withSetup(run -> {
+            Place p = run.layout().places().stream().filter(which).findFirst().orElseThrow();
+            run.player().teleport(p.x() + dx, p.y() - up);
+            if (p.type() == Place.Type.GATE && run.world().mat(p.x(), p.y()) != Mat.BEDROCK) {
+                throw new IllegalStateException("No plinth under " + p.ref());
+            }
+        });
     }
 }
