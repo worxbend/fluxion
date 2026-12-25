@@ -56,6 +56,11 @@ public interface PlayerView {
 
     boolean drilling();
 
+    /** How close dry blastspar under the drill is to going off, 0 to 1. Pulsing the drill lets it cool. */
+    default float drillHeat() {
+        return 0;
+    }
+
     boolean dead();
 
     /** @param reload01 0 when ready, else how far the reload has come */
