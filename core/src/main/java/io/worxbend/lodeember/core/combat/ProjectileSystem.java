@@ -1,19 +1,32 @@
 package io.worxbend.lodeember.core.combat;
 
 import io.worxbend.lodeember.core.api.Damage;
+import io.worxbend.lodeember.core.api.GameEvent;
+import io.worxbend.lodeember.core.api.Loot;
 import io.worxbend.lodeember.core.api.Projectiles;
 import io.worxbend.lodeember.core.api.RunContext;
 import io.worxbend.lodeember.core.api.TargetGroup;
 import io.worxbend.lodeember.core.api.Team;
+import io.worxbend.lodeember.core.cell.Kind;
+import io.worxbend.lodeember.core.cell.Mat;
+import io.worxbend.lodeember.core.cell.Materials;
 import io.worxbend.lodeember.core.phys.Blast;
 import io.worxbend.lodeember.core.phys.Terrain;
 import io.worxbend.lodeember.core.phys.Yield;
+import io.worxbend.lodeember.core.util.Rng;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Baseline shots: fly, hit the first target or wall, dig or explode there. */
+/**
+ * Every shot in flight. A shot flies until it meets a target or rock, and then digs, explodes, spills or sticks as its
+ * {@link Projectiles.Spec} says.
+ */
 public final class ProjectileSystem implements Projectiles {
     private static final int CAP = 512;
+    private static final float GRAVITY = 520;
+    /** How long a spent rivet stays in the rock. */
+    private static final int STUCK_TICKS = 240;
+    private static final int DIG_RADIUS = 3;
 
     private static final class Shot {
         Spec spec;
@@ -25,9 +38,15 @@ public final class ProjectileSystem implements Projectiles {
         float vy;
         int life;
         boolean stuck;
+        /** The cell a stuck shot holds on to. */
+        int holdX;
+        int holdY;
+        boolean spent;
     }
 
     private final RunContext ctx;
+    private final Rng rng;
+    private final Icicles icicles;
     private final List<Shot> shots = new ArrayList<>();
     private final Terrain.Hit targetHit = new Terrain.Hit();
     private final Terrain.Hit wallHit = new Terrain.Hit();
@@ -35,11 +54,14 @@ public final class ProjectileSystem implements Projectiles {
 
     public ProjectileSystem(RunContext ctx) {
         this.ctx = ctx;
+        rng = ctx.rng("projectiles");
+        icicles = new Icicles(ctx);
+        ctx.events().on(GameEvent.Exploded.class, e -> icicles.shake(e.x(), e.y(), e.radius()));
     }
 
     @Override
     public void fire(Spec spec, Team team, int source, float x, float y, float vx, float vy) {
-        if (shots.size() == CAP) {
+        if (shots.size() >= CAP && !dropOldRivet()) {
             return;
         }
         Shot s = new Shot();
@@ -54,62 +76,141 @@ public final class ProjectileSystem implements Projectiles {
         shots.add(s);
     }
 
+    /** A rivet in a wall is only decoration, so it makes room for a live shot. Marked, not removed: a tick may be running. */
+    private boolean dropOldRivet() {
+        for (Shot s : shots) {
+            if (s.stuck && !s.spent && s.spec.blastRadius() == 0) {
+                s.spent = true;
+                return shots.size() < CAP + 64;
+            }
+        }
+        return false;
+    }
+
     public void tick() {
-        shots.removeIf(this::advance);
+        // By index and only up to here: a hit may loose an icicle, which joins the list and flies next tick.
+        int n = shots.size();
+        for (int i = 0; i < n; i++) {
+            Shot s = shots.get(i);
+            s.spent |= s.stuck ? hold(s) : advance(s);
+        }
+        shots.removeIf(s -> s.spent);
+    }
+
+    /** A stuck shot waits. When the rock it holds is gone a charge falls on, and a rivet is lost. */
+    private boolean hold(Shot s) {
+        if (!Materials.blocks(ctx.world().mat(s.holdX, s.holdY))) {
+            s.stuck = false;
+            return s.spec.blastRadius() == 0;
+        }
+        return --s.life <= 0;
     }
 
     /** True when the shot is spent. */
     private boolean advance(Shot s) {
-        if (s.stuck) {
-            return --s.life <= 0;
-        }
-        s.vy += 520 * s.spec.gravity() * RunContext.DT;
+        s.vy += GRAVITY * s.spec.gravity() * RunContext.DT;
         float nx = s.x + s.vx * RunContext.DT;
         float ny = s.y + s.vy * RunContext.DT;
         int target = ctx.targets().sweep(s.team, s.x, s.y, nx, ny, s.spec.radius(), targetHit);
         boolean wall = ctx.terrain().raycast(s.x, s.y, nx, ny, wallHit);
-        if (target != TargetGroup.NONE && (!wall || targetHit.dist <= wallHit.dist)) {
-            ctx.targets().damage(target, new Damage(s.spec.damage(), s.spec.kind(), s.source, 0, 0, s.spec.status(), s.spec.statusSeconds()));
-            land(s, targetHit);
+        // A structure is rock and target at once; the target counts.
+        float slack = wall && wallHit.mat == Mat.BUILT_METAL ? 2 : 0;
+        if (target != TargetGroup.NONE && (!wall || targetHit.dist <= wallHit.dist + slack)) {
+            strike(s, target);
             return true;
         }
         if (wall) {
-            dug.clear();
-            ctx.terrain().dig(wallHit.x, wallHit.y, 3, s.spec.digEnergy(), dug);
-            ctx.loot().mined(dug, io.worxbend.lodeember.core.api.Loot.Method.SHOT, wallHit.x, wallHit.y);
-            if (s.spec.sticks()) {
-                s.stuck = true;
-                s.vx = 0;
-                s.vy = 0;
-                s.x = wallHit.x + wallHit.nx;
-                s.y = wallHit.y + wallHit.ny;
-                return false;
-            }
-            land(s, wallHit);
-            return true;
+            return meetRock(s);
         }
         s.x = nx;
         s.y = ny;
-        return --s.life <= 0;
+        if (--s.life <= 0) {
+            if (s.spec.blastRadius() > 0 && !s.spec.sticks()) {
+                explode(s, (int) Math.floor(s.x), (int) Math.floor(s.y));
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private void strike(Shot s, int target) {
+        Spec spec = s.spec;
+        ctx.events().cue("vfx.spark", targetHit.x, targetHit.y);
+        // An explosive hurts through its blast, which reaches this target in full.
+        if (spec.blastRadius() == 0) {
+            float speed = Math.max(1, (float) Math.sqrt(s.vx * s.vx + s.vy * s.vy));
+            float push = Math.min(80, spec.damage() * 4) / speed;
+            ctx.targets().damage(target, new Damage(spec.damage(), spec.kind(), s.source, s.vx * push, s.vy * push,
+                    spec.status(), spec.statusSeconds()));
+        }
+        land(s, targetHit.x + 0.5f, targetHit.y + 0.5f, targetHit.x, targetHit.y);
+    }
+
+    private boolean meetRock(Shot s) {
+        int x = wallHit.x;
+        int y = wallHit.y;
+        int mat = wallHit.mat;
+        ctx.events().cue("vfx.spark", x, y);
+        boolean ownMetal = mat == Mat.BUILT_METAL && s.team == Team.FRIENDLY;
+        // Before digging, which could remove the very cell that was hit.
+        boolean fell = mat == Mat.ICE && icicles.hit(x, y);
+        if (s.spec.digEnergy() > 0 && !ownMetal && !fell) {
+            dug.clear();
+            ctx.terrain().dig(x, y, DIG_RADIUS, s.spec.digEnergy(), dug);
+            ctx.loot().mined(dug, Loot.Method.SHOT, x + wallHit.nx, y + wallHit.ny);
+        }
+        if (s.spec.kind() == Damage.Kind.BULLET) {
+            ctx.events().cue("sfx.hit_rock", x, y);
+            Kindle.gas(ctx.world(), x + wallHit.nx, y + wallHit.ny, 3);
+        }
+        if (s.spec.sticks()) {
+            s.stuck = true;
+            s.vx = 0;
+            s.vy = 0;
+            s.x = x + wallHit.nx + 0.5f;
+            s.y = y + wallHit.ny + 0.5f;
+            // The shot may have dug out the very cell it hit; then it sits in that hole.
+            s.holdX = x;
+            s.holdY = y;
+            for (int deeper = 0; deeper < DIG_RADIUS && !Materials.blocks(ctx.world().mat(s.holdX, s.holdY)); deeper++) {
+                s.holdX -= wallHit.nx;
+                s.holdY -= wallHit.ny;
+            }
+            if (s.spec.blastRadius() > 0) {
+                ctx.events().cue("sfx.satchel_stick", x, y);
+            } else {
+                s.life = STUCK_TICKS;
+            }
+            return false;
+        }
+        land(s, x + wallHit.nx + 0.5f, y + wallHit.ny + 0.5f, x, y);
+        return true;
     }
 
     @Override
     public int detonate(int source) {
-        int before = shots.size();
-        shots.removeIf(s -> {
-            boolean due = s.stuck && s.source == source && s.spec.blastRadius() > 0;
-            if (due) {
+        int n = 0;
+        for (Shot s : shots) {
+            if (s.stuck && !s.spent && s.source == source && s.spec.blastRadius() > 0) {
                 explode(s, (int) Math.floor(s.x), (int) Math.floor(s.y));
+                s.spent = true;
+                n++;
             }
-            return due;
-        });
-        return before - shots.size();
+        }
+        shots.removeIf(s -> s.spent);
+        return n;
     }
 
-    private void land(Shot s, Terrain.Hit at) {
-        ctx.events().cue("vfx.spark", at.x, at.y);
+    /** @param openX a point in the open beside the impact, where a spill can start */
+    private void land(Shot s, float openX, float openY, int x, int y) {
+        for (int i = 0; i < s.spec.spillCells(); i++) {
+            ctx.debris().spray(s.spec.spillMat(), openX, openY, rng.range(-90, 90), rng.range(-130, 10));
+        }
+        if (s.spec.spillCells() > 0 && Materials.KIND[s.spec.spillMat()] == Kind.POWDER) {
+            ctx.events().cue("sfx.shatter", x, y);
+        }
         if (s.spec.blastRadius() > 0) {
-            explode(s, at.x, at.y);
+            explode(s, x, y);
         }
     }
 

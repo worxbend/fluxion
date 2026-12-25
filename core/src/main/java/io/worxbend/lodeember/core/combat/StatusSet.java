@@ -1,5 +1,6 @@
 package io.worxbend.lodeember.core.combat;
 
+import io.worxbend.lodeember.core.api.Damage;
 import io.worxbend.lodeember.core.api.Status;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.cell.Materials;
@@ -18,6 +19,10 @@ public final class StatusSet {
     private final float[] left = new float[LASTS.length];
     private float fireproof;
     private float chilledFor;
+    private float burn;
+    private float corrosion;
+    private float contact;
+    private int contactMat = Mat.AIR;
 
     /** @param canFreeze true for enemies */
     public StatusSet(boolean canFreeze) {
@@ -70,16 +75,43 @@ public final class StatusSet {
             chilledFor = 0;
             apply(Status.FROZEN);
         }
-        float perSecond = 0;
+        contact = 0;
+        contactMat = Mat.AIR;
         for (int m = 0; m < Materials.count(); m++) {
             // Acid hurts through CORRODED, so that it is not counted twice.
-            if (m != Mat.ACID && Materials.TOUCH_DAMAGE[m] > 0 && body.touches(m)) {
-                perSecond = Math.max(perSecond, Materials.TOUCH_DAMAGE[m]);
+            if (m != Mat.ACID && Materials.TOUCH_DAMAGE[m] * dt > contact && body.touches(m)) {
+                contact = Materials.TOUCH_DAMAGE[m] * dt;
+                contactMat = m;
             }
         }
-        perSecond += has(Status.BURNING) ? has(Status.OILED) ? 2 * BURN : BURN : 0;
-        perSecond += has(Status.CORRODED) ? CORRODE : 0;
-        return perSecond * dt;
+        burn = has(Status.BURNING) ? (has(Status.OILED) ? 2 * BURN : BURN) * dt : 0;
+        corrosion = has(Status.CORRODED) ? CORRODE * dt : 0;
+        return contact + burn + corrosion;
+    }
+
+    /** Part of the last tick's damage that came from {@link Status#BURNING}. */
+    public float burnDamage() {
+        return burn;
+    }
+
+    /** Part of the last tick's damage that came from {@link Status#CORRODED}. */
+    public float acidDamage() {
+        return corrosion;
+    }
+
+    /** Part of the last tick's damage that came from touching {@link #contactMat}. */
+    public float contactDamage() {
+        return contact;
+    }
+
+    /** The most harmful material touched in the last tick, or air. */
+    public int contactMat() {
+        return contactMat;
+    }
+
+    /** Factor on a hit of this kind: wet bodies conduct, frozen ones shatter. */
+    public float taken(Damage.Kind kind) {
+        return (kind == Damage.Kind.ARC && has(Status.WET) ? 1.5f : 1) * (has(Status.FROZEN) ? 1.5f : 1);
     }
 
     private static int contact(Body b) {
