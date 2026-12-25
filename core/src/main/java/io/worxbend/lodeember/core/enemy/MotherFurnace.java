@@ -244,6 +244,10 @@ final class MotherFurnace extends Enemy {
         int to = Math.abs(dx) < 4 ? 0 : dx < 0 ? -1 : 1;
         show("walk");
         move(to * speed);
+        if (to < 0 ? body.hitLeft : to > 0 && body.hitRight) {
+            // A pillar in her way holds for a moment only.
+            dig(to, 0, 6, 20, 90);
+        }
         if (to == 0 || speed == 0) {
             rest();
         } else if ((ctx.tick() + id) % 48 == 0) {

@@ -2,7 +2,7 @@ package io.worxbend.lodeember.core.scenario;
 
 import io.worxbend.lodeember.core.util.Registry;
 
-/** All headless scenarios. Each workstream adds to its own file; this one does not change. */
+/** All headless scenarios. Each area of the game has its own file. */
 public final class Scenarios {
     private Scenarios() {}
 
@@ -13,6 +13,7 @@ public final class Scenarios {
         PlayerScenarios.register(all);
         EnemyScenarios.register(all);
         ProgressScenarios.register(all);
+        PlayScenarios.register(all);
         return all;
     }
 }

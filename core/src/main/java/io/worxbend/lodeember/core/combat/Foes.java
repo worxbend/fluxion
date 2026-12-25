@@ -2,6 +2,7 @@ package io.worxbend.lodeember.core.combat;
 
 import io.worxbend.lodeember.core.api.EnemyView;
 import io.worxbend.lodeember.core.api.RunContext;
+import io.worxbend.lodeember.core.api.Team;
 import io.worxbend.lodeember.core.phys.Body;
 import io.worxbend.lodeember.core.phys.Terrain;
 import java.util.ArrayList;
@@ -48,6 +49,14 @@ public final class Foes {
     /** No rock between a point and the middle of a body. */
     public static boolean sees(RunContext ctx, float x, float y, Body b) {
         return !ctx.terrain().raycast(x, y, b.centerX(), b.centerY(), new Terrain.Hit());
+    }
+
+    /**
+     * How far from the middle of the shooter a shot starts: at the muzzle, unless a target stands so close that the
+     * muzzle is already inside or behind it.
+     */
+    public static float muzzle(RunContext ctx, float x, float y, float dx, float dy, float length) {
+        return ctx.targets().sweep(Team.FRIENDLY, x, y, x + dx * length, y + dy * length, 1, new Terrain.Hit()) > 0 ? 0 : length;
     }
 
     /** From a point to the nearest edge of a box, 0 inside. */

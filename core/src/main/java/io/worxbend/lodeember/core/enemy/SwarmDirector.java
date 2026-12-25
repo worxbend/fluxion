@@ -104,7 +104,7 @@ public final class SwarmDirector implements Director {
 
     /** Points per minute at a point of the threat clock, before hazard. */
     static float budget(float minute) {
-        return minute <= 15 ? 30 + 10 * minute : 180 * (float) StrictMath.pow(1.15, minute - 15);
+        return minute <= 15 ? 20 + 7 * minute : 125 * (float) StrictMath.pow(1.15, minute - 15);
     }
 
     private float perMinute() {

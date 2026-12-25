@@ -24,6 +24,9 @@ import java.util.function.DoubleConsumer;
 
 /** Base, contracts, gates, level-ups and the finale. Owned by the progression workstream. */
 final class ProgressScenarios {
+    /** Little enough for one bag, so that a scene gets to its point. */
+    private static final RunSpec SHORT = new RunSpec(1, "msn.haul", 1, "res.iron", 60, 1, true);
+
     private ProgressScenarios() {}
 
     static void register(Registry<Scenario> all) {
@@ -31,18 +34,18 @@ final class ProgressScenarios {
                 .withProfile(Profile.fresh(1).withBuildings(Map.of("bld.hearth", 5, "bld.vault", 5, "bld.forge", 5,
                         "bld.workshop", 5, "bld.medbay", 5, "bld.gatehouse", 5, "bld.drafting", 5, "bld.ramparts", 5))));
         all.add(Scenario.named("haul", "A whole haul contract: mine, wake the Deep, climb out, hold the base, leave")
-                .withWorld(new Yard()).withSetup(ProgressScenarios::pickFirstCard).withScript(ProgressScenarios::haul));
+                .withWorld(new Yard()).withSpec(SHORT).withSetup(ProgressScenarios::pickFirstCard).withScript(ProgressScenarios::haul));
         all.add(Scenario.named("crank", "Cranking the first gate").withSetup(run -> {
             Place gate = run.layout().places(Place.Type.GATE).getFirst();
             run.player().teleport(gate.x(), gate.y());
         }));
-        all.add(Scenario.named("tide", "The ember tide climbs the gallery of the yard").withWorld(new Yard())
+        all.add(Scenario.named("tide", "The ember tide climbs the gallery of the yard").withWorld(new Yard()).withSpec(SHORT)
                 .withSetup(run -> {
                     pickFirstCard(run);
                     run.player().teleport(Yard.GATE_X, Yard.FLOOR);
                     run.loot().stow("res.iron", 60);
                 }));
-        all.add(Scenario.named("finale", "The Ascender charges and the base is under attack").withSetup(run -> {
+        all.add(Scenario.named("finale", "The Ascender charges and the base is under attack").withSpec(SHORT).withSetup(run -> {
             pickFirstCard(run);
             run.loot().stow("res.iron", 60);
         }).withScript((_, run) -> stand(run)));

@@ -76,7 +76,7 @@ class PlayTextsTest {
 
     @Test
     void cluesOnCardsNameTheGoal() {
-        assertEquals("Bring together 60 iron", ContractCard.objective(RunSpec.first(1)));
+        assertEquals("Bring together 120 iron", ContractCard.objective(RunSpec.first(1)));
         ContractTypes.ALL.all().forEach(d -> assertFalse(
                 ContractCard.objective(new RunSpec(1, d.id(), 4, "res.gold", 3, 1, false)).isBlank()));
     }

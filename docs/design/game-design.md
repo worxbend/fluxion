@@ -56,7 +56,7 @@ Feel rules: input acts on the next tick; loose powder up to 6 px deep is walked 
 | Stat | Value |
 |---|---|
 | Health | 100; no passive regeneration |
-| Hurt invulnerability | 0.5 s against hits; damage from materials ignores it |
+| Hurt invulnerability | 0.6 s against hits; damage from materials ignores it |
 | Air | 8 s with the head cell in liquid, powder, smoke or methane, then 8 damage/s; refills in 1.5 s |
 | Pickup radius | 28 for nuggets and glimmer |
 | Headlamp | radius 96 full light, fades out by 150; explored cells stay dimly visible |
@@ -207,19 +207,19 @@ The board at the Hearth shows 3 contracts, rerolled after every expedition. High
 
 | Parameter | T1 | T2 | T3 | T4 |
 |---|---|---|---|---|
-| Haul: ore and quota (pick one) | 90 Fe or 60 Co | 50 Bs or 45 Au | 60 Rg or 50 Au | 50 Em |
-| Haul: guaranteed supply in the biome | 4x quota | 4x | 4x | 4x |
+| Haul: ore and quota (pick one) | 240 Fe or 180 Co | 160 Bs or 150 Au | 200 Rg or 160 Au | 110 Em |
+| Haul: guaranteed supply in the biome | 3x quota | 3x | 3x | 3x |
 | Crucible: molten gold cells needed | - | 900 | 1200 | 1400 |
 | Crucible: guaranteed gold cells in the biome | - | 2.5x | 2.5x | 2.5x |
 | Boilers: coal each / water cells each / hold time | 8 / 200 / 30 s | 12 / 300 / 35 s | 12 / 300 / 40 s | 14 / 350 / 45 s |
 | Reward | 40 Fe, 20 Co | 40 Fe, 25 Au, 15 Bs | 50 Fe, 30 Au, 25 Rg | 60 Fe, 30 Au, 25 Em |
 
-- **Haul.** On reaching the quota, that amount is sealed into a mission crate in the bag: weightless, cannot be spent, lost only by death. Anything already banked counts, and is not taken from the bank.
+- **Haul.** The quota is more than a bag holds, so it takes a trip home or two (measured: the first quotas of 45 to 90 units were met within a minute). On reaching the quota, that amount is sealed into a mission crate in the bag: weightless, cannot be spent, lost only by death. Anything already banked counts, and is not taken from the bank.
 - **Crucible.** A 48 x 36 vessel with an open top, placed in the lower half of the biome in a hall at least 160 wide, with 2 gold veins within 300 px. It keeps gold molten within 40 px. A loaner siphon is issued if the player has none. Carried solid gold may be thrown in at 8 cells per unit (half value), so it is always finishable.
 - **Boilers.** Three sites, 350 to 900 px apart, each with a water pocket of at least 900 cells within 120 px. Water may be siphoned or simply dug a channel for: any water reaching the tank counts. A loaner siphon is issued as in The Pour. Coal may be replaced by twice as much of any other ore. If the water is lost, the boiler condenses 10 cells/s while the player is within 60 px. During the hold the director runs a surge (section 10) and the player must stay within 100 px; leaving pauses progress, never resets it. The boiler has 300 health and loses the melee damage of every enemy that touches it; at 0 it stalls and needs 3 s of drill contact to repair.
 - **Queen.** See section 8.2. Drops 1 Hs and 40 Em.
 
-**First expedition** is fixed: `msn.haul`, 60 Fe, T1, gentle director (budget x0.6), seed with the first gate within 300 px of the shaft.
+**First expedition** is fixed: `msn.haul`, 120 Fe, T1, gentle director (budget x0.6), seed with the first gate within 300 px of the shaft.
 
 **Hazard levels** (chosen on the board): Hazard 1 always; 2 opens at Hearth 3; 3 opens on the first boss kill. Enemy health x1 / 1.3 / 1.6, director budget x1 / 1.25 / 1.5, resource rewards x1 / 1.4 / 1.8. Beating the boss at Hazard 3 shows the ending card; play continues.
 
@@ -231,7 +231,7 @@ Final health = base x (1 + 0.05 x threat minute) x tier factor (1 / 1.25 / 1.5 /
 
 | Id | Name | Tiers | Health | Speed | Damage | Cost | Size |
 |---|---|---|---|---|---|---|---|
-| `enm.skitterling` | Skitterling | T1 to T4 | 14 | 80 | 6 bite, every 0.8 s | 1 | 8 x 6 |
+| `enm.skitterling` | Skitterling | T1 to T4 | 14 | 80 | 5 bite, every 0.8 s | 1 | 8 x 6 |
 | `enm.borer` | Borer | T1 to T4 | 45 | 55 (30 in rock) | 14 lunge | 3 | 12 x 10 |
 | `enm.cindertick` | Cindertick | T1, T2, T4 | 20 | 95 | 22 blast, radius 14 | 2 | 8 x 7 |
 | `enm.gasbag` | Gasbag | T1, T2 | 30 | 28, flies | 0 | 2 | 14 x 14 |
@@ -304,7 +304,7 @@ Hearth also needs total Seals earned: **level 2: 2, level 3: 6, level 4: 12, lev
 
 The threat clock starts when the player first leaves the safe zone and runs until the end, paused only by menus.
 
-- **Budget** per minute m (from 0): `30 + 10 x m` points up to minute 15, then x1.15 compounding per further minute. Multiplied by the Hazard factor.
+- **Budget** per minute m (from 0): `20 + 7 x m` points up to minute 15, then x1.15 compounding per further minute. Multiplied by the Hazard factor.
 - **Cycle of 90 s**: Lull 35 s (25% of the budget), Build 30 s (30%), **Surge** 25 s (45%, with a horn, screen-edge pulse and drums). The first 45 s of a run are free of spawns.
 - **Spawn mix** by the player's current biome, as weights:
 
@@ -325,7 +325,7 @@ The threat clock starts when the player first leaves the safe zone and runs unti
 
 | Minute | 0 | 3 | 6 | 9 | 12 | 15 | 18 |
 |---|---|---|---|---|---|---|---|
-| Points per minute | 30 | 60 | 90 | 120 | 150 | 180 | 274 |
+| Points per minute | 20 | 41 | 62 | 83 | 104 | 125 | 190 |
 | Intended feeling | explore | alert | busy | pressed | hunted | leave now | losing |
 
 ## 11. Weapons

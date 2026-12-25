@@ -26,11 +26,12 @@ public final class ContractTypes {
     /** What restarting one boiler takes. */
     public record BoilerNeeds(int coal, int waterCells, int holdSeconds) {}
 
+    /** More than a bag holds, so that a haul takes a trip home or two. */
     private static final List<List<Quota>> HAUL = List.of(
-            List.of(new Quota("res.iron", 90), new Quota("res.coal", 60)),
-            List.of(new Quota("res.blastspar", 50), new Quota("res.gold", 45)),
-            List.of(new Quota("res.rimeglass", 60), new Quota("res.gold", 50)),
-            List.of(new Quota("res.ember", 50)));
+            List.of(new Quota("res.iron", 240), new Quota("res.coal", 180)),
+            List.of(new Quota("res.blastspar", 160), new Quota("res.gold", 150)),
+            List.of(new Quota("res.rimeglass", 200), new Quota("res.gold", 160)),
+            List.of(new Quota("res.ember", 110)));
 
     /** Molten gold cells the crucible needs, by tier; none at tier 1. */
     private static final int[] CRUCIBLE_CELLS = {0, 900, 1200, 1400};

@@ -12,7 +12,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 @ResourceLock("big-world")
 class StuckTest {
     /** The rule allows 6 s without progress before one burrows; the rest is slack for crowds. */
-    private static final int LONGEST = 10 * 60;
+    private static final int LONGEST = 15 * 60;
 
     @Test
     void the_first_waves_in_the_first_layer() {

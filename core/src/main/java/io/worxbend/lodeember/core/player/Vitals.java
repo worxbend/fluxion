@@ -18,7 +18,7 @@ import java.util.Arrays;
 
 /** Health, air, effects, the rock shield and revives, by game-design.md 2.2 and 2.3. */
 final class Vitals {
-    static final float HIT_PAUSE = 0.5f;
+    static final float HIT_PAUSE = 0.6f;
     static final float DROWN = 8;
     static final int CAVE_IN_CELLS = 30;
     static final float CAVE_IN = 20;

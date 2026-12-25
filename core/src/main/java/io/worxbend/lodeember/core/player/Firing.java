@@ -89,11 +89,12 @@ final class Firing {
     }
 
     private void launch(String sprite, WeaponDef gun, Aim aim, float angle, boolean sticks) {
+        float start = Foes.muzzle(ctx, aim.x(), aim.y(), aim.dx(), aim.dy(), MUZZLE);
         int life = Math.max(1, Math.round(gun.reach() / gun.speed() / RunContext.DT));
         int status = rollStatus();
         ctx.projectiles().fire(new Projectiles.Spec(sprite, 0, 1, life, damage, Damage.Kind.BULLET, status,
                 seconds(status), sticks, gun.digEnergy(), 0, 0, Mat.AIR, 0), Team.FRIENDLY, TargetGroup.PLAYER,
-                aim.atX(MUZZLE), aim.atY(MUZZLE), aim.turnedX(angle) * gun.speed(), aim.turnedY(angle) * gun.speed());
+                aim.atX(start), aim.atY(start), aim.turnedX(angle) * gun.speed(), aim.turnedY(angle) * gun.speed());
     }
 
     /** The blast of air in front of the scattergun: loose powder and liquid fly away, nearest first. */
@@ -155,10 +156,11 @@ final class Firing {
 
     private void shell(WeaponDef gun, Aim aim) {
         float[] v = lob(aim.targetX() - aim.atX(MUZZLE), aim.targetY() - aim.atY(MUZZLE), gun.speed(), aim);
+        float start = Foes.muzzle(ctx, aim.x(), aim.y(), aim.dx(), aim.dy(), MUZZLE);
         int radius = Math.round(gun.blastRadius() * ctx.stats().get(Stat.BLAST_RADIUS));
         ctx.projectiles().fire(new Projectiles.Spec("shot.shell", SHELL_WEIGHT, 2, 240, damage, Damage.Kind.BLAST, 0, 0,
-                false, 0, radius, gun.digEnergy(), Mat.AIR, 0), Team.FRIENDLY, TargetGroup.PLAYER, aim.atX(MUZZLE),
-                aim.atY(MUZZLE), v[0], v[1]);
+                false, 0, radius, gun.digEnergy(), Mat.AIR, 0), Team.FRIENDLY, TargetGroup.PLAYER, aim.atX(start),
+                aim.atY(start), v[0], v[1]);
         kick(aim, MORTAR_KICK);
         ctx.events().cue("sfx.mortar_shot", aim.x(), aim.y());
     }

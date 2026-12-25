@@ -7,7 +7,7 @@ public final class EnemyTypes {
     public static final Registry<EnemyDef> ALL = new Registry<>("enemy", EnemyDef::id);
 
     static {
-        add("enm.skitterling", "Skitterling", 14, 80, 6, 1, 8, 6, 0, 70, 52, 54, 50);
+        add("enm.skitterling", "Skitterling", 14, 80, 5, 1, 8, 6, 0, 70, 52, 54, 50);
         add("enm.borer", "Borer", 45, 55, 14, 3, 12, 10, 2, 12, 12, 14, 14);
         add("enm.cindertick", "Cindertick", 20, 95, 22, 2, 8, 7, 0, 12, 14, 0, 18);
         add("enm.gasbag", "Gasbag", 30, 28, 0, 2, 14, 14, 3, 6, 10, 0, 0);

@@ -28,14 +28,14 @@ class VitalsTest {
     }
 
     @Test
-    void hitsLeaveHalfASecondOfPeace() {
+    void hitsLeaveAMomentOfPeace() {
         try (Stage s = new Stage()) {
             hit(s, 10, Damage.Kind.MELEE, 0);
             hit(s, 10, Damage.Kind.MELEE, 0);
             assertEquals(90, s.run.player().health());
             s.ticks(1);
             assertEquals("hurt", s.run.player().anim());
-            s.ticks(30);
+            s.ticks(36);
             hit(s, 10, Damage.Kind.MELEE, 0);
             assertEquals(80, s.run.player().health());
         }

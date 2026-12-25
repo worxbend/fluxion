@@ -93,8 +93,9 @@ final class Machines {
         float ax = (float) StrictMath.cos(goal);
         float ay = (float) StrictMath.sin(goal);
         int life = Math.round(TURRET_REACH / TURRET_SPEED / dt);
+        float start = Foes.muzzle(ctx, b.box.centerX(), b.box.centerY(), ax, ay, TURRET_MUZZLE);
         ctx.projectiles().fire(new Projectiles.Spec("shot.turret", 0, 1, life, TURRET_DAMAGE * power, Damage.Kind.BULLET, 0,
-                0, true, 0, 0, 0, Mat.AIR, 0), Team.FRIENDLY, b.id, muzzleX(b, ax), muzzleY(b, ay), ax * TURRET_SPEED,
+                0, true, 0, 0, 0, Mat.AIR, 0), Team.FRIENDLY, b.id, b.box.centerX() + ax * start, b.box.centerY() + ay * start, ax * TURRET_SPEED,
                 ay * TURRET_SPEED);
         ctx.events().cue("sfx.turret_shot", b.box.centerX(), b.box.centerY());
     }

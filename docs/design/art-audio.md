@@ -7,7 +7,6 @@ Status: baseline for the first build. Names, ids and sizes follow `game-design.m
 | `mock-scene.png` | target look, 480x270 shown at 3x |
 | `mock-sprites.png` | player, enemies, boss, weapons, base, core palette at 4x |
 | `mock-materials.png` | 34 textured materials (all but `mat.platform`), as flat unlit swatches, at 3x |
-| `art-proof/*.java` | the code that drew them: `java Scene.java`, `java Sheet.java`, `java Mats.java`, `java Synth.java` from that folder. Output lands in the current folder |
 
 The proof code is dense and not production style. **Port its grids, palettes and formulas; do not copy its structure.** Delete the folder once ported. The mock scene mixes biomes on purpose, to test cold and warm light together. It is not a legal game location.
 

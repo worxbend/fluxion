@@ -12,7 +12,7 @@ package io.worxbend.lodeember.core.api;
 public record RunSpec(long seed, String contractId, int tier, String resourceId, int target, int hazard, boolean firstRun) {
     /** The fixed first expedition. */
     public static RunSpec first(long seed) {
-        return new RunSpec(seed, "msn.haul", 1, "res.iron", 60, 1, true);
+        return new RunSpec(seed, "msn.haul", 1, "res.iron", 120, 1, true);
     }
 
     public RunSpec withHazard(int newHazard) {

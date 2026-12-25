@@ -131,7 +131,7 @@ final class WorldChecks {
         }
         if (spec.contractId().equals("msn.haul")) {
             int mat = Materials.byId(spec.resourceId().replace("res.", "mat."));
-            assertTrue(Inspector.count(w, mat, spec.tier()) >= 4 * 16 * spec.target(), "four quotas of " + spec.resourceId());
+            assertTrue(Inspector.count(w, mat, spec.tier()) >= 3 * 16 * spec.target(), "three quotas of " + spec.resourceId());
         }
         for (int tier = 1; tier <= 3; tier++) {
             List<Integer> lakes = Inspector.lakes(w, Mat.WATER, tier);

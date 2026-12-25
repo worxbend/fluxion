@@ -239,7 +239,7 @@ Validation runs on the finished grid. A "walkable" test uses an 8 px grid: a nod
 | Base reaches the bottom of T4 | flood fill from the shaft mouth | carve a tube along the planned route again |
 | Every gate, crucible, boiler and the arena is reachable **without digging** | same fill touches each room | carve its connecting tunnel again |
 | Route not blocked by liquid deeper than 60 px in T1 to T3; dry line in T4 | walk the route | drain or bridge that stretch |
-| Mission ore present: 4x quota (2.5x for gold in The Pour) | count cells per material and tier | add veins of 400 near the route |
+| Mission ore present: 3x quota (2.5x for gold in The Pour) | count cells per material and tier | add veins of 400 near the route |
 | Iron and coal within 250 px of the shaft; first-run gate within 300 px | distance check | place them |
 | Lakes, water pockets, points of interest at the promised counts | counts | place more |
 

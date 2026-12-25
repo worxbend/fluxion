@@ -95,7 +95,7 @@ final class WorldPicture {
 
     static RunSpec spec(long seed, String contract, int tier) {
         String[] ore = {"res.iron", "res.blastspar", "res.rimeglass", "res.ember"};
-        int[] quota = {90, 50, 60, 50};
+        int[] quota = {240, 160, 200, 110};
         int[] gold = {0, 900, 1200, 1400};
         return switch (contract) {
             case "msn.crucible" -> new RunSpec(seed, contract, tier, "res.gold", gold[tier - 1], 1, false);

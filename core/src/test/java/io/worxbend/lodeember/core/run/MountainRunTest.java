@@ -8,6 +8,7 @@ import io.worxbend.lodeember.core.api.Command;
 import io.worxbend.lodeember.core.api.GateView;
 import io.worxbend.lodeember.core.api.PlayerInput;
 import io.worxbend.lodeember.core.api.RunPhase;
+import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.gen.Place;
 import io.worxbend.lodeember.core.scenario.Scenario;
@@ -36,7 +37,7 @@ class MountainRunTest {
 
     @Test
     void realVeinsRealGateAndTheTideOverTheWholeWidth() {
-        try (Expedition run = Scenario.named("mountain", "").start(4)) {
+        try (Expedition run = Scenario.named("mountain", "").withSpec(new RunSpec(4, "msn.haul", 1, "res.iron", 60, 1, false)).start(4)) {
             List<Place> veins = run.layout().places(Place.Type.VEIN).stream()
                     .filter(v -> v.tier() == 1 && v.ref().equals("mat.iron")).toList();
             for (Place v : veins) {

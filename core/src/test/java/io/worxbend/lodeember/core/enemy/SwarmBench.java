@@ -91,7 +91,8 @@ final class SwarmBench {
                     s.under = e.goingUnder();
                     boolean moved = Math.abs(e.body.centerX() - s.x) + Math.abs(e.body.centerY() - s.y) > 12;
                     boolean frozen = Math.abs(p.centerX() - e.body.centerX()) > 380 || Math.abs(p.centerY() - e.body.centerY()) > 300;
-                    if (moved || e.busy || e.underway() || frozen) {
+                    // With its teeth in the player it has arrived.
+                    if (moved || e.gap() < 6 || e.busy || e.underway() || frozen) {
                         s.x = e.body.centerX();
                         s.y = e.body.centerY();
                         s.still = 0;
@@ -123,9 +124,9 @@ final class SwarmBench {
     }
 
     private static void place(Expedition run, int depth) {
-        for (int i = 0; i < 12000; i++) {
+        for (int i = 0; i < 43 * 700; i++) {
             int x = 200 + (i * 37) % 1600;
-            int y = depth + i / 43 * 8;
+            int y = depth + i / 43;
             if (run.terrain().isFree(x - 30, y - 40, 60, 40) && !run.terrain().isFree(x, y, 1, 2)) {
                 run.player().teleport(x, y);
                 return;

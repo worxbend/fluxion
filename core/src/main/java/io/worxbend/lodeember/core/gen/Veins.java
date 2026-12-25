@@ -165,7 +165,7 @@ final class Veins {
     /** What the contract needs in cells of ore, more than its quota on purpose. */
     static int needed(RunSpec spec) {
         return switch (spec.contractId()) {
-            case "msn.haul" -> 4 * Resources.CELLS_PER_UNIT * spec.target();
+            case "msn.haul" -> 3 * Resources.CELLS_PER_UNIT * spec.target();
             case "msn.crucible" -> (int) Math.ceil(2.5 * spec.target());
             default -> 0;
         };

@@ -60,6 +60,21 @@ class ArsenalTest {
     }
 
     @Test
+    void aSkitterlingOnTheMinersBackCanBeShot() {
+        for (String gun : new String[] {"wpn.rivet_gun", "wpn.scattergun"}) {
+            try (Stage s = with(gun)) {
+                int id = s.run.swarm().spawn("enm.skitterling", Stage.HOME, Stage.FLOOR);
+                for (int i = 0; i < 60; i++) {
+                    s.run.enemies().stream().filter(e -> e.id() == id).findFirst()
+                            .ifPresent(e -> s.aim(e.body().centerX() - s.body().centerX(), e.body().centerY() - s.body().centerY()));
+                    s.hold(FIRE).ticks(1);
+                }
+                assertTrue(s.run.enemies().isEmpty(), gun);
+            }
+        }
+    }
+
+    @Test
     void reloadKeyAndUpgrades() {
         try (Stage s = with("wpn.rivet_gun")) {
             s.rank("up.deep_mags").rank("up.quick_hands").hold(FIRE).aim(0, -100).ticks(30);
