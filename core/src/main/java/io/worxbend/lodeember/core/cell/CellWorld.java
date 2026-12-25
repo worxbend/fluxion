@@ -94,14 +94,9 @@ public final class CellWorld {
         set(x, y, fresh(mat, (int) (Rng.mix((long) y << 16 | x) >>> 60)));
     }
 
-    /** A new cell of a material with its starting life. */
+    /** A new cell of a material with its starting life or timer. */
     public static int fresh(int mat, int shade) {
-        int cell = Cell.of(mat, shade);
-        return switch (Materials.KIND[mat]) {
-            case GAS -> Cell.withAux(cell, 200);
-            case FIRE -> Cell.withAux(cell, 30);
-            default -> cell;
-        };
+        return Cell.of(mat, shade) | Materials.FRESH[mat];
     }
 
     /** Has the next step look at this rectangle (inclusive, clipped). */
@@ -118,12 +113,18 @@ public final class CellWorld {
                 int c = cy * chunksX + cx;
                 int left = cx << CHUNK_SHIFT;
                 int top = cy << CHUNK_SHIFT;
-                dirtyMinX[c] = (byte) Math.min(dirtyMinX[c], Math.max(x0 - left, 0));
-                dirtyMinY[c] = (byte) Math.min(dirtyMinY[c], Math.max(y0 - top, 0));
-                dirtyMaxX[c] = (byte) Math.max(dirtyMaxX[c], Math.min(x1 - left, CHUNK - 1));
-                dirtyMaxY[c] = (byte) Math.max(dirtyMaxY[c], Math.min(y1 - top, CHUNK - 1));
+                wakeChunk(c, Math.max(x0 - left, 0), Math.max(y0 - top, 0),
+                        Math.min(x1 - left, CHUNK - 1), Math.min(y1 - top, CHUNK - 1));
             }
         }
+    }
+
+    /** Adds a chunk-local rectangle to what the next step looks at in one chunk. */
+    void wakeChunk(int c, int x0, int y0, int x1, int y1) {
+        dirtyMinX[c] = (byte) Math.min(dirtyMinX[c], x0);
+        dirtyMinY[c] = (byte) Math.min(dirtyMinY[c], y0);
+        dirtyMaxX[c] = (byte) Math.max(dirtyMaxX[c], x1);
+        dirtyMaxY[c] = (byte) Math.max(dirtyMaxY[c], y1);
     }
 
     public boolean awake(int chunkX, int chunkY) {

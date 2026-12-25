@@ -14,6 +14,8 @@ public final class Body {
     public int stepUp = 4;
     /** Drops up to this deep are followed instead of falling. */
     public int stepDown = 4;
+    /** Settled powder up to this high, counted from the feet, is pushed aside instead of being in the way. */
+    public int looseStep;
     /** Set by the owner: fall through one-way floors this tick. */
     public boolean dropThrough;
 
@@ -36,6 +38,7 @@ public final class Body {
     public Body(int w, int h) {
         this.w = w;
         this.h = h;
+        looseStep = Math.min(6, h * 3 / 8);
     }
 
     public float centerX() {

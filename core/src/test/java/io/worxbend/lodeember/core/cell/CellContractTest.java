@@ -64,9 +64,9 @@ class CellContractTest {
     @Test
     void windowStaysInsideTheWorld() {
         CellWorld w = new CellWorld(2048, 1024);
-        assertEquals(new SimWindow(0, 0, 16, 12), SimWindow.around(w, 0, 0));
-        assertEquals(new SimWindow(16, 4, 32, 16), SimWindow.around(w, 2047, 1023));
-        assertEquals(new SimWindow(0, 0, 1, 2), SimWindow.around(new CellWorld(64, 128), 10, 10));
+        assertEquals(new SimWindow(0, 0, 16, 12, 0, 0), SimWindow.around(w, 0, 0));
+        assertEquals(new SimWindow(16, 4, 32, 16, 31, 15), SimWindow.around(w, 2047, 1023));
+        assertEquals(new SimWindow(0, 0, 1, 2, 0, 0), SimWindow.around(new CellWorld(64, 128), 10, 10));
     }
 
     @Test

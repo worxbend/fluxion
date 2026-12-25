@@ -45,6 +45,26 @@ public final class Materials {
     /** Damage per second to a body in contact, before resistances. */
     public static final float[] TOUCH_DAMAGE = new float[Mat.MAX];
 
+    /** What a broken cell leaves when it flies off as rubble: gravel, sand or snow, or air for what just crumbles. */
+    public static final int[] RUBBLE = new int[Mat.MAX];
+
+    // For the simulation: the same facts in the shape its loops want.
+    static final byte PHASE_SOLID = 1;
+    static final byte PHASE_POWDER = 2;
+    static final byte PHASE_LIQUID = 3;
+    static final byte PHASE_GAS = 4;
+    static final byte PHASE_FIRE = 5;
+    /** Ordinal of {@link #KIND}, but methane counts as a liquid that falls upwards. */
+    static final byte[] PHASE = new byte[Mat.MAX];
+    /** A mover takes the place of anything lighter than its density: air below gases below liquids; the rest never yields. */
+    static final int[] WEIGHT = new int[Mat.MAX];
+    /** Aux and timer bits of a new cell. */
+    static final int[] FRESH = new int[Mat.MAX];
+    /** Full timer of liquids that do not last, 0 for all others. */
+    static final int[] LASTS = new int[Mat.MAX];
+    /** The timer goes down once in this many ticks on average. A power of two. */
+    static final int[] LASTS_EVERY = new int[Mat.MAX];
+
     private static final String[] ID = new String[Mat.MAX];
     private static final Map<String, Integer> BY_ID = new HashMap<>();
     private static int count;
@@ -72,14 +92,14 @@ public final class Materials {
         solid(Mat.ICE, "mat.ice", 1.5f, SLIPPERY | COLD);
         powder(Mat.ASH, "mat.ash", 0.2f, 60, 200);
 
-        liquid(Mat.WATER, "mat.water", 100, 6, COLD | CONDUCTS);
-        liquid(Mat.OIL, "mat.oil", 80, 4, 0);
+        liquid(Mat.WATER, "mat.water", 100, 8, COLD | CONDUCTS);
+        liquid(Mat.OIL, "mat.oil", 80, 5, 0);
         burns(Mat.OIL, 90, 9);
-        liquid(Mat.ACID, "mat.acid", 110, 5, 0);
+        liquid(Mat.ACID, "mat.acid", 110, 6, 0);
         TOUCH_DAMAGE[Mat.ACID] = 10;
         liquid(Mat.LAVA, "mat.lava", 220, 1, HOT);
         TOUCH_DAMAGE[Mat.LAVA] = 40;
-        liquid(Mat.CRYO, "mat.cryo", 95, 5, COLD);
+        liquid(Mat.CRYO, "mat.cryo", 95, 6, COLD);
         liquid(Mat.MOLTEN_GOLD, "mat.molten_gold", 240, 3, HOT);
         TOUCH_DAMAGE[Mat.MOLTEN_GOLD] = 20;
         liquid(Mat.ICHOR, "mat.ichor", 105, 3, 0);
@@ -94,7 +114,7 @@ public final class Materials {
 
         solid(Mat.IRON, "mat.iron", 6f, ORE | CONDUCTS);
         solid(Mat.COAL, "mat.coal", 4f, ORE);
-        burns(Mat.COAL, 12, 1);
+        burns(Mat.COAL, 24, 2);
         solid(Mat.GOLD, "mat.gold", 8f, ORE);
         solid(Mat.BLASTSPAR, "mat.blastspar", 4f, ORE);
         solid(Mat.RIMEGLASS, "mat.rimeglass", 5f, ORE | COLD);
@@ -103,6 +123,37 @@ public final class Materials {
         solid(Mat.BUILT_METAL, "mat.built_metal", 12f, ACID_PROOF | HEAT_PROOF | CONDUCTS);
         solid(Mat.BEDROCK, "mat.bedrock", 0f, ACID_PROOF | HEAT_PROOF | INDESTRUCTIBLE);
         solid(Mat.PLATFORM, "mat.platform", 1f, ONE_WAY);
+
+        for (int m : new int[] {Mat.STONE, Mat.BASALT, Mat.CLAY, Mat.QUARTZ, Mat.OBSIDIAN}) {
+            RUBBLE[m] = Mat.GRAVEL;
+        }
+        RUBBLE[Mat.SANDSTONE] = Mat.SAND;
+        RUBBLE[Mat.ICE] = Mat.SNOW;
+
+        for (int m = 0; m < Mat.MAX; m++) {
+            PHASE[m] = (byte) KIND[m].ordinal();
+            WEIGHT[m] = switch (KIND[m]) {
+                case EMPTY -> -1;
+                case GAS, FIRE -> 0;
+                case LIQUID -> DENSITY[m];
+                case SOLID, POWDER -> Integer.MAX_VALUE;
+            };
+        }
+        PHASE[Mat.METHANE] = PHASE_LIQUID;
+        SPREAD[Mat.METHANE] = 2;
+        FRESH[Mat.STEAM] = 200 << Cell.AUX_SHIFT;
+        FRESH[Mat.SMOKE] = 180 << Cell.AUX_SHIFT;
+        FRESH[Mat.FIRE] = 30 << Cell.AUX_SHIFT;
+        lasts(Mat.MOLTEN_GOLD, 90, 8);
+        lasts(Mat.CRYO, 45, 8);
+        lasts(Mat.ICHOR, 75, 16);
+    }
+
+    /** On average {@code timer * every} ticks. */
+    private static void lasts(int mat, int timer, int every) {
+        LASTS[mat] = timer;
+        LASTS_EVERY[mat] = every;
+        FRESH[mat] = timer << Cell.TIMER_SHIFT;
     }
 
     private Materials() {}

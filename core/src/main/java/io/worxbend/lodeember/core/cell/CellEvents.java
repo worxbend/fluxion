@@ -7,17 +7,20 @@ public final class CellEvents {
         GAS_IGNITED,
         /** A blastspar fuse ran out. */
         FUSE_BLOWN,
+        /** Ore lost: coal burnt up, rimeglass melted. */
         ORE_BURNT,
         ORE_MELTED,
         /** Molten gold became solid. */
         ORE_SET,
         /** Ember ore became safe to drill. */
         QUENCHED,
-        /** Lava met water. */
-        SIZZLE
+        /** Lava met water. At most one per chunk and tick, however much of it there is. */
+        SIZZLE,
+        /** Heat lit dry blastspar, which will blow in 0.6 s. */
+        FUSE_LIT
     }
 
-    private static final Type[] TYPES = Type.values();
+    static final Type[] TYPES = Type.values();
 
     private long[] data = new long[256];
     private int size;
@@ -52,11 +55,15 @@ public final class CellEvents {
 
     /** Appends another list, so workers can collect privately and merge in a fixed order. */
     public void addAll(CellEvents other) {
-        while (size + other.size > data.length) {
+        addRange(other, 0, other.size);
+    }
+
+    void addRange(CellEvents other, int from, int to) {
+        while (size + to - from > data.length) {
             data = java.util.Arrays.copyOf(data, data.length * 2);
         }
-        System.arraycopy(other.data, 0, data, size, other.size);
-        size += other.size;
+        System.arraycopy(other.data, from, data, size, to - from);
+        size += to - from;
     }
 
     public void clear() {

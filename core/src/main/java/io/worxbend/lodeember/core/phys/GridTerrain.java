@@ -8,19 +8,21 @@ import io.worxbend.lodeember.core.cell.Materials;
 import io.worxbend.lodeember.core.util.Rng;
 import java.util.Arrays;
 
-/**
- * Baseline contact rules: walking, steps, one-way floors, digging and plain round blasts.
- *
- * <p>Still to do (simulation workstream): pushing loose powder aside, blast rays with shadows, debris and ignition.
- */
+/** Contact rules: walking, steps, one-way floors, wading through loose powder, digging and siphoning. */
 public final class GridTerrain implements Terrain {
-    private static final int MAX_RADIUS = 64;
+    private static final int MAX_RADIUS = Crater.MAX_RADIUS;
     /** Powder falling at least this fast does not hold anything up. */
     private static final int FALLING = 4;
+    /** Loose cells a body moves aside per tick. More than that holds it. */
+    private static final int MAX_PUSHED = 24;
+    /** Share of broken rock that stays as gravel, and of that the share that jumps out of the hole. */
+    private static final float GRAVEL = 0.3f;
+    private static final float JUMPS = 0.35f;
 
     private final CellWorld world;
     private final Debris debris;
     private final Rng rng;
+    private final Crater crater;
     /** Offsets of a disc, nearest first, packed as distance squared, dy + 64, dx + 64. */
     private final int[] disc;
 
@@ -28,6 +30,7 @@ public final class GridTerrain implements Terrain {
         this.world = world;
         this.debris = debris;
         this.rng = rng;
+        crater = new Crater(world, debris, rng);
         int n = 0;
         int[] all = new int[(2 * MAX_RADIUS + 1) * (2 * MAX_RADIUS + 1)];
         for (int dy = -MAX_RADIUS; dy <= MAX_RADIUS; dy++) {
@@ -67,7 +70,8 @@ public final class GridTerrain implements Terrain {
     public void move(Body b, float dt) {
         b.hitLeft = b.hitRight = b.hitCeiling = false;
         boolean wasGrounded = b.onGround;
-        moveSideways(b, b.vx * dt, wasGrounded);
+        int left = MAX_PUSHED - shakeOff(b);
+        moveSideways(b, b.vx * dt, wasGrounded, left);
         moveVertically(b, b.vy * dt);
         b.onGround = b.vy >= 0 && standing(b, floor(b.x), floor(b.y));
         if (!b.onGround && wasGrounded && b.vy >= 0) {
@@ -80,7 +84,69 @@ public final class GridTerrain implements Terrain {
         sense(b);
     }
 
-    private void moveSideways(Body b, float dx, boolean grounded) {
+    /** Powder that came to rest inside the box, near the feet, goes to the nearest free cell beside or above it. */
+    private int shakeOff(Body b) {
+        int left = floor(b.x);
+        int top = floor(b.y);
+        int moved = 0;
+        for (int y = top + b.h - 1; y >= top + b.h - b.looseStep; y--) {
+            for (int x = left; x < left + b.w && moved < MAX_PUSHED; x++) {
+                if (loose(world.get(x, y))) {
+                    int side = x < left + b.w / 2 ? -1 : 1;
+                    if (!shove(x, y, side < 0 ? left - 1 : left + b.w, side) && !shove(x, y, side < 0 ? left + b.w : left - 1, -side)) {
+                        return moved;
+                    }
+                    moved++;
+                }
+            }
+        }
+        return moved;
+    }
+
+    /** Moves a cell to the first open place at or above its height, in the few columns from {@code column} on. */
+    private boolean shove(int x, int y, int column, int side) {
+        for (int up = 0; up <= 8; up++) {
+            for (int n = 0; n < 4; n++) {
+                int tx = column + n * side;
+                if (world.mat(tx, y - up) == Mat.AIR && world.inside(tx, y - up)) {
+                    world.set(tx, y - up, world.get(x, y));
+                    world.set(x, y, 0);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean loose(int cell) {
+        return Materials.KIND[cell & Cell.MAT_MASK] == Kind.POWDER && blocks(cell);
+    }
+
+    /**
+     * Clears the column in front of the feet if only loose powder is in the way there. It goes behind the body, into the
+     * column the next step leaves free, so there is always room for it.
+     *
+     * @return cells moved, or -1 if something else blocks or it is too much
+     */
+    private int push(Body b, int side, int tail, int step, int top, int budget) {
+        int n = 0;
+        for (int y = top; y < top + b.h; y++) {
+            int c = world.get(side, y);
+            if (blocks(c)) {
+                if (!loose(c) || y < top + b.h - b.looseStep || ++n > budget) {
+                    return -1;
+                }
+            }
+        }
+        for (int y = top + b.h - 1; y >= top + b.h - b.looseStep; y--) {
+            if (loose(world.get(side, y)) && !shove(side, y, tail, -step)) {
+                return -1;
+            }
+        }
+        return n;
+    }
+
+    private void moveSideways(Body b, float dx, boolean grounded, int budget) {
         int step = dx < 0 ? -1 : 1;
         int at = floor(b.x);
         float goal = b.x + dx;
@@ -90,7 +156,9 @@ public final class GridTerrain implements Terrain {
             int top = floor(b.y);
             if (!isFree(side, top, 1, b.h)) {
                 int climb = grounded ? climb(b, at + step, top) : 0;
-                if (climb == 0) {
+                int pushed = climb > 0 ? 0 : push(b, side, step < 0 ? at + b.w - 1 : at, step, top, budget);
+                budget -= Math.max(0, pushed);
+                if (climb == 0 && pushed < 0) {
                     b.hitLeft = step < 0;
                     b.hitRight = step > 0;
                     b.vx = 0;
@@ -278,23 +346,17 @@ public final class GridTerrain implements Terrain {
             return e16;
         }
         out.cells[m]++;
-        boolean rubble = (m == Mat.STONE || m == Mat.BASALT || m == Mat.CLAY) && rng.chance(0.3f);
+        boolean rubble = (m == Mat.STONE || m == Mat.BASALT || m == Mat.CLAY) && rng.chance(GRAVEL);
         world.set(x, y, rubble ? CellWorld.fresh(Mat.GRAVEL, Cell.shade(c)) : 0);
+        if (rubble && rng.chance(JUMPS)) {
+            debris.eject(x, y, rng.range(-70, 70), rng.range(-130, -30));
+        }
         return need;
     }
 
     @Override
     public void explode(Blast blast, Yield out) {
-        debris.spark(0xffe28aff, blast.x(), blast.y(), 0, -60, 12);
-        int r = Math.min(blast.radius(), MAX_RADIUS);
-        for (int o : disc) {
-            int d2 = o >>> 16;
-            if (d2 > r * r) {
-                return;
-            }
-            float share = 1 - 0.8f * (float) Math.sqrt(d2) / r;
-            spend(blast.x() + dx(o), blast.y() + dy(o), Math.round(blast.power() * share * 16), out);
-        }
+        crater.open(blast, out);
     }
 
     @Override

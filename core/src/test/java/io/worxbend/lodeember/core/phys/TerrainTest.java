@@ -149,4 +149,162 @@ class TerrainTest {
         assertEquals(Mat.AIR, world.mat(60, 90));
         assertEquals(Mat.AIR, world.mat(30, 100));
     }
+
+    private int count(int mat) {
+        int n = 0;
+        for (int c : world.cells) {
+            n += Cell.mat(c) == mat ? 1 : 0;
+        }
+        return n;
+    }
+
+    @Test
+    void wadesThroughLooseGravelInATunnelAndLosesNone() {
+        fill(0, 0, 256, 128, Mat.STONE);
+        fill(10, 82, 240, 100, Mat.AIR);
+        fill(80, 95, 200, 100, Mat.GRAVEL);
+        int gravel = count(Mat.GRAVEL);
+        Body b = walker(30, 100);
+        b.onGround = true;
+        run(b, 92, 60);
+        assertTrue(b.x > 100, "18 px high, so there is no way over it, at " + b.x);
+        assertEquals(100, b.footY());
+        assertEquals(gravel, count(Mat.GRAVEL));
+    }
+
+    @Test
+    void deepPowderStopsABody() {
+        fill(0, 0, 256, 128, Mat.STONE);
+        fill(10, 82, 240, 100, Mat.AIR);
+        fill(80, 90, 200, 100, Mat.SAND);
+        Body b = walker(30, 100);
+        b.onGround = true;
+        run(b, 92, 60);
+        assertEquals(80, b.x + b.w);
+    }
+
+    @Test
+    void sandThatSettlesOnTheFeetIsShakenOff() {
+        fill(0, 100, 256, 128, Mat.STONE);
+        Body b = walker(60, 100);
+        fill(56, 95, 64, 100, Mat.SAND);
+        run(b, 0, 2);
+        assertTrue(terrain.isFree(56, 84, 8, 16));
+        assertEquals(40, count(Mat.SAND));
+    }
+
+    @Test
+    void neverEndsInsideRockHoweverRoughTheGround() {
+        Rng rng = new Rng(77);
+        for (int round = 0; round < 40; round++) {
+            for (int y = 0; y < 128; y++) {
+                for (int x = 0; x < 256; x++) {
+                    boolean rock = y > 100 || x < 4 || x > 251;
+                    world.put(x, y, rock ? Mat.STONE : Mat.AIR);
+                }
+            }
+            for (int i = 0; i < 60; i++) {
+                int x = rng.below(240);
+                int y = 30 + rng.below(80);
+                fill(x, y, x + rng.between(1, 14), y + rng.between(1, 10), rng.chance(0.3f) ? Mat.GRAVEL : Mat.STONE);
+            }
+            fill(120, 4, 136, 24, Mat.AIR);
+            Body b = walker(128, 22);
+            for (int t = 0; t < 200; t++) {
+                if (t % 20 == 0) {
+                    b.vx = rng.range(-280, 280);
+                    b.vy = rng.range(-280, 280);
+                }
+                b.vy = Math.min(b.vy + 520 * DT, 280);
+                terrain.move(b, DT);
+                assertTrue(terrain.isFree((int) Math.floor(b.x), (int) Math.floor(b.y), b.w, b.h), "round " + round + " tick " + t);
+            }
+        }
+    }
+
+    private Yield blast(int x, int y, int radius, float power, boolean ignites) {
+        Yield out = new Yield();
+        terrain.explode(new Blast(x, y, radius, power, 0, 0, ignites), out);
+        return out;
+    }
+
+    @Test
+    void aSatchelOpensItsWholeRadiusInStone() {
+        fill(0, 0, 256, 128, Mat.STONE);
+        Yield out = blast(128, 64, 26, 40, false);
+        assertTrue(out.cells[Mat.STONE] > 0.95 * Math.PI * 26 * 26, "broke " + out.cells[Mat.STONE]);
+        assertEquals(Mat.STONE, world.mat(128, 64 + 28));
+        assertTrue(world.mat(128 + 24, 64) != Mat.STONE);
+    }
+
+    @Test
+    void hardRockCastsAShadow() {
+        fill(0, 0, 256, 128, Mat.LOAM);
+        fill(100, 60, 160, 64, Mat.BUILT_METAL);
+        blast(128, 74, 30, 9, false);
+        assertEquals(Mat.LOAM, world.mat(128, 55), "behind the wall");
+        assertEquals(Mat.AIR, world.mat(128, 93), "in front of it");
+        assertEquals(Mat.BUILT_METAL, world.mat(128, 62));
+        assertTrue(Cell.aux(world.get(128, 63)) > 0, "damaged, though");
+        for (int i = 0; i < 3; i++) {
+            blast(128, 74, 30, 9, false);
+        }
+        assertEquals(Mat.AIR, world.mat(128, 63), "and gives in after a few");
+    }
+
+    @Test
+    void nothingBreaksBedrock() {
+        fill(100, 60, 160, 64, Mat.BEDROCK);
+        fill(0, 0, 256, 60, Mat.LOAM);
+        blast(128, 70, 40, 1000, true);
+        assertEquals(Mat.LOAM, world.mat(128, 58));
+        assertEquals(Mat.BEDROCK, world.mat(128, 63));
+    }
+
+    @Test
+    void blastsLightTheRimAndSetOffDryBlastspar() {
+        fill(0, 0, 256, 128, Mat.LOAM);
+        fill(152, 40, 160, 90, Mat.COAL);
+        fill(100, 60, 106, 70, Mat.BLASTSPAR);
+        for (int y = 40; y < 50; y++) {
+            for (int x = 120; x < 136; x++) {
+                world.set(x, y, Cell.withTimer(Mat.BLASTSPAR, Cell.WET_FULL));
+            }
+        }
+        Yield out = blast(128, 64, 32, 40, true);
+        int burning = 0;
+        for (int c : world.cells) {
+            burning += Cell.mat(c) == Mat.COAL && Cell.burning(c) ? 1 : 0;
+        }
+        assertTrue(burning > 5, "coal burning: " + burning);
+        assertTrue(Cell.lit(world.get(105, 64)), "dry blastspar is lit, not broken");
+        assertTrue(out.cells[Mat.BLASTSPAR] > 100, "wet blastspar just breaks");
+    }
+
+    @Test
+    void waterIsThrownButNeverLost() {
+        fill(0, 100, 256, 128, Mat.STONE);
+        fill(100, 80, 156, 100, Mat.WATER);
+        FlyingDebris debris = new FlyingDebris(world);
+        GridTerrain here = new GridTerrain(world, debris, new Rng(5));
+        here.explode(new Blast(128, 90, 18, 2, 0, 0, false), new Yield());
+        assertTrue(debris.count() > 100);
+        for (int i = 0; i < 300; i++) {
+            debris.tick(DT);
+        }
+        assertEquals(0, debris.count());
+        assertTrue(count(Mat.WATER) >= 56 * 20 * 0.97, "left: " + count(Mat.WATER));
+    }
+
+    @Test
+    void siphonTakesOneLiquidAtATime() {
+        fill(40, 40, 50, 50, Mat.WATER);
+        fill(40, 50, 50, 60, Mat.OIL);
+        Terrain.Hit hit = new Terrain.Hit();
+        assertEquals(8, terrain.siphon(45, 45, 6, -1, 8, hit));
+        assertEquals(Mat.WATER, hit.mat);
+        assertEquals(0, terrain.siphon(45, 45, 6, Mat.LAVA, 8, hit));
+        assertEquals(100, terrain.siphon(45, 55, 20, Mat.OIL, 500, hit));
+        assertEquals(92, count(Mat.WATER));
+    }
 }
