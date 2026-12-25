@@ -1,5 +1,9 @@
 package io.worxbend.lodeember.core.cell;
 
+import io.worxbend.lodeember.core.api.PlayerInput;
+import io.worxbend.lodeember.core.run.Expedition;
+import io.worxbend.lodeember.core.scenario.Scenario;
+import io.worxbend.lodeember.core.scenario.Scenarios;
 import io.worxbend.lodeember.core.util.Rng;
 import java.util.Arrays;
 import java.util.List;
@@ -47,6 +51,7 @@ final class CellBench {
 
     public static void main(String[] args) {
         int[] threads = args.length == 0 ? new int[] {1, 2, 3, 4} : Arrays.stream(args).mapToInt(Integer::parseInt).toArray();
+        runs();
         System.out.println("scene   threads  cells/tick   median    95th    99th   worst ms");
         for (Named n : SCENES) {
             for (int t : threads) {
@@ -69,6 +74,30 @@ final class CellBench {
                 System.out.printf(Locale.ROOT, "%-7s %5d %12d %9.2f %7.2f %7.2f %7.2f%n", n.name(), t, cells / nanos.length,
                         ms(nanos, 0.5), ms(nanos, 0.95), ms(nanos, 0.99), ms(nanos, 1));
             }
+        }
+    }
+
+    /** Whole ticks of a run with the shared pool, everything included but drawing. */
+    private static void runs() {
+        System.out.println("scenario, " + WorkerPool.shared().threads() + " threads     median    95th    99th   worst ms");
+        for (String name : new String[] {"cellstorm", "chain", "lakebreak", "mossfuse"}) {
+            Scenario s = Scenarios.all().get(name);
+            long[] nanos = new long[12 * 200];
+            for (int round = -4; round < 12; round++) {
+                try (Expedition run = s.start(50 + round)) {
+                    for (int i = 0; i < 200; i++) {
+                        PlayerInput in = s.script().input(i, run);
+                        long start = System.nanoTime();
+                        run.tick(in);
+                        if (round >= 0) {
+                            nanos[round * 200 + i] = System.nanoTime() - start;
+                        }
+                    }
+                }
+            }
+            Arrays.sort(nanos);
+            System.out.printf(Locale.ROOT, "%-21s %9.2f %7.2f %7.2f %7.2f%n", name, ms(nanos, 0.5), ms(nanos, 0.95),
+                    ms(nanos, 0.99), ms(nanos, 1));
         }
     }
 

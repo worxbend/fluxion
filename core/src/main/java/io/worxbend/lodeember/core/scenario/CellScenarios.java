@@ -28,7 +28,8 @@ final class CellScenarios {
         add(all, "rimebridge", "Blasted rimeglass freezes a lava lake", CellScenarios::bridge);
         add(all, "lakebreak", "The wall of a lake is blown open above an ember vein", CellScenarios::lake);
         add(all, "craters", "The same satchel blast in stone, sandstone, sand, water and behind metal", CellScenarios::craters);
-        add(all, "cellstorm", "The whole window full of loose material: the worst load for the simulation", CellScenarios::storm);
+        all.add(Scenario.named("cellstorm", "The whole window full of loose material: the worst load for the simulation")
+                .withWorld(new Arena(1024, 768, 384)).withSetup(CellScenarios::storm));
     }
 
     private static void add(Registry<Scenario> all, String name, String about, Consumer<RunContext> setup) {
@@ -154,6 +155,6 @@ final class CellScenarios {
                 w.put(x, y, loose && rng.below(2) == 0 ? m : Mat.AIR);
             }
         }
-        fill(run, 480, 280, 544, 320, Mat.AIR);
+        fill(run, 480, 340, 544, 384, Mat.AIR);
     }
 }
