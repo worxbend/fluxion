@@ -235,7 +235,7 @@ public final class RenderScenarios {
     }
 
     private static void swarm(Registry<Scenario> all) {
-        all.add(Scenario.named("swarm", "A hundred enemies, explosions, fire and frost at once").withWorld(new Cavern(0)).withSetup(run -> {
+        all.add(Scenario.named("art_swarm", "A hundred enemies, explosions, fire and frost at once").withWorld(new Cavern(0)).withSetup(run -> {
             int x = Cavern.X;
             int y = new Cavern(0).y();
             Staged s = hover(run, Staged.begin(run), x + 200, y + 130, x + 330, y + 150);
@@ -262,7 +262,7 @@ public final class RenderScenarios {
     }
 
     private static void boss(Registry<Scenario> all) {
-        String[] names = {"boss", "boss_quenched", "boss_venting"};
+        String[] names = {"art_boss", "art_boss_quenched", "art_boss_venting"};
         String[] anims = {"cone", "stomp", "inhale"};
         for (int look = 0; look < 3; look++) {
             int v = look;
@@ -323,7 +323,7 @@ public final class RenderScenarios {
     }
 
     private static void tide(Registry<Scenario> all) {
-        all.add(Scenario.named("tide", "The ichor below, late in a siege, at low health").withWorld(new Cavern(1)).withSetup(run -> {
+        all.add(Scenario.named("art_tide", "The ichor below, late in a siege, at low health").withWorld(new Cavern(1)).withSetup(run -> {
             int x = Cavern.X;
             int y = new Cavern(1).y();
             for (int cy = y + 215; cy < y + 300; cy++) {
