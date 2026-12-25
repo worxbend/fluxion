@@ -23,7 +23,7 @@ final class TitleCave implements WorldGen, Layout {
     static final int X = 960;
     static final int FLOOR = 236;
 
-    private static final int WATER = X - 58;
+    private static final int WATER = X - 46;
     private static final int SAND = X + 78;
     private static final int LAVA = X + 196;
 

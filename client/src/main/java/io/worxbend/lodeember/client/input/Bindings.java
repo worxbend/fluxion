@@ -130,7 +130,7 @@ public final class Bindings {
     }
 
     /** @return {@link Keys#UNKNOWN} for text that names nothing */
-    static int read(String text) {
+    public static int read(String text) {
         if (text.matches("Mouse[1-9]")) {
             return -(text.charAt(5) - '0');
         }

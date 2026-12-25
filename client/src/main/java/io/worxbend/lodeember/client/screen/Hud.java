@@ -541,7 +541,8 @@ final class Hud {
         float y = screenY(c, worldY);
         int marginX = 26;
         int top = 62;
-        int bottom = c.h() - (c.w() < 400 ? 80 : 62);
+        // Above the hint and the build legend.
+        int bottom = c.h() - (c.w() < 400 ? 80 : 76);
         boolean inside = x > 8 && x < c.w() - 8 && y > 8 && y < c.h() - 8;
         if (inside) {
             if (glyph != Glyph.GATE || always) {

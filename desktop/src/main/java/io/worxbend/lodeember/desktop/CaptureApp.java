@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.files.FileHandle;
 import io.worxbend.lodeember.client.app.GameApp;
+import io.worxbend.lodeember.client.input.Bindings;
 import java.io.File;
 
 /** Runs the game for a fixed number of frames, saves pictures and quits. Any GL error ends it with a stack trace. */
@@ -34,8 +35,8 @@ final class CaptureApp implements ApplicationListener {
         }
         for (LaunchOptions.Press p : options.presses()) {
             if (p.frame() == frame) {
-                int key = Input.Keys.valueOf(p.key());
-                if (key < 0) {
+                int key = Bindings.read(p.key());
+                if (key == Input.Keys.UNKNOWN) {
                     throw new IllegalArgumentException("Unknown key: " + p.key());
                 }
                 game.input().inject(key, p.ticks());
