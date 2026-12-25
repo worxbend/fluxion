@@ -124,7 +124,7 @@ final class ScreenShaders {
                 float angle = atan(to.y, to.x);
                 float off = abs(mod(angle - u_lampAt.z + PI, 2.0 * PI) - PI);
                 float cone = 1.0 - smoothstep(0.30, 0.62, off);
-                float light = 0.62 * exp(-d / 62.0) + cone * 0.95 * exp(-d / 190.0);
+                float light = 0.80 * exp(-d / 78.0) + cone * 0.95 * exp(-d / 190.0);
                 float through = texture(u_lamp, vec2(angle / (2.0 * PI), d / 150.0)).r;
                 return light * through * (1.0 - smoothstep(110.0, 150.0, d)) * u_lampAt.w;
             }
@@ -147,7 +147,7 @@ final class ScreenShaders {
                 float known = max(grid.a, clamp(1.0 - (world.y - u_ground - 20.0) / 110.0, 0.0, 1.0));
                 float glow = scene.a;
                 if (mask.b > 0.5 && glow < 0.75) {
-                    glow *= mix(0.42, 1.0, known);
+                    glow *= mix(0.60, 1.0, known);
                 }
                 vec3 halo = texture(u_halo, vec2(v_uv.x, 1.0 - v_uv.y)).rgb;
                 vec3 ambient = mix(u_ambientTop, u_ambientBottom, v_uv.y) * mix(0.52, 1.0, known);

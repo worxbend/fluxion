@@ -98,9 +98,9 @@ final class Backdrop {
             for (int x = 0; x < size; x++) {
                 // Large soft stones give every wall relief; the host texture on top names the rock.
                 float host = (tiles.tile[look.wall()][y << 8 | x] & 255) / 16f;
-                float v = n.boulder(x, y, 17, 12, 17) * 0.38f + host * 0.22f;
+                float v = n.boulder(x, y, 17, 12, 17) * 0.52f + host * 0.26f;
                 int rgb = tiles.color[look.wall() << 6 | Math.clamp(Math.round(v), 0, 15)] >>> 8;
-                out[y * size + x] = Palette.mix(rgb, look.deep(), 0.5f);
+                out[y * size + x] = Palette.mix(rgb, look.deep(), 0.36f);
             }
         }
         return out;
@@ -328,10 +328,10 @@ final class Backdrop {
     int caveAt(int x, float open) {
         int wx = left + x;
         int wy = top + row;
-        int t = tier;
+        int t = Math.max(1, tier);
         // Two layers fray into each other instead of meeting at a line.
         int border = Biomes.BY_TIER.get(t).y1();
-        if (t > 0 && t < 4 && wy > border - BAND) {
+        if (t < 4 && wy > border - BAND) {
             t += torn[(wy & 511) << 9 | wx & 511] > (border + BAND / 2 - wy) * 2 ? 1 : 0;
         }
         float hole = (open - 0.58f) * 2.4f + torn[(wy & 511) << 9 | wx & 511] / 100f * 0.75f;

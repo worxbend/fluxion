@@ -83,10 +83,6 @@ final class Particles {
         return n;
     }
 
-    void clear() {
-        java.util.Arrays.fill(kind, null);
-    }
-
     void draw(Painter out) {
         for (int i = 0; i < MOST; i++) {
             Kind k = kind[i];
