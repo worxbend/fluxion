@@ -11,7 +11,7 @@ import java.util.Map;
 public final class GridSprite {
     private static final Map<Character, int[]> RAMPS = new HashMap<>();
     private static final Map<Character, Integer> FIXED = new HashMap<>();
-    private static final String GLOWING = "EYFWGVC";
+    private static final String GLOWING = "EYFWGVCPA";
 
     static {
         RAMPS.put('o', Palette.EMBER);
@@ -29,6 +29,10 @@ public final class GridSprite {
         RAMPS.put('w', Palette.WATER);
         RAMPS.put('m', Palette.MOSS);
         RAMPS.put('i', Palette.ICE);
+        RAMPS.put('p', Palette.BLAST);
+        RAMPS.put('u', Palette.ACID);
+        RAMPS.put('e', Palette.LOAM);
+        RAMPS.put('d', Palette.SAND);
         FIXED.put('K', Palette.INK[0]);
         FIXED.put('E', Palette.EMBER[4]);
         FIXED.put('Y', Palette.EMBER[5]);
@@ -41,6 +45,9 @@ public final class GridSprite {
         FIXED.put('B', Palette.BRASS[5]);
         FIXED.put('N', Palette.BONE[5]);
         FIXED.put('R', Palette.FLESH[3]);
+        FIXED.put('P', Palette.BLAST[4]);
+        FIXED.put('A', Palette.ACID[4]);
+        FIXED.put('H', Palette.HEALTH[4]);
     }
 
     public final int w;
@@ -55,6 +62,15 @@ public final class GridSprite {
         this.h = h;
         rgba = new int[w * h];
         glow = new boolean[w * h];
+    }
+
+    /** The letters a grid may use, besides the dot. */
+    static boolean known(char letter) {
+        return RAMPS.containsKey(letter) || FIXED.containsKey(letter);
+    }
+
+    static GridSprite of(String name, Grid grid, boolean mirrored) {
+        return mirrored ? mirrored(name, grid.text()) : of(name, grid.text());
     }
 
     /** Throws, naming the row, if rows differ in width or a letter is unknown. */

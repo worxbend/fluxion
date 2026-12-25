@@ -52,6 +52,10 @@ public final class MaterialColors {
         middle[mat] = level;
     }
 
+    int[] ramp(int mat) {
+        return ramp[mat];
+    }
+
     boolean covers(int mat) {
         return mat == Mat.AIR || ramp[mat] != null;
     }

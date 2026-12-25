@@ -5,93 +5,128 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.Disposable;
 import io.worxbend.lodeember.client.gfx.Palette;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * All sprites and icons, packed into one texture at startup. Used by the renderer and the interface.
+ * All sprites and icons, packed into one texture at startup. Used by the renderer and the interface. An id nobody has
+ * drawn shows a framed box.
  *
- * <p>Baseline: one still frame per id, and a framed box for ids nobody has drawn yet.
+ * <p>Solid pixels have an alpha of 255, glowing ones 254: a difference only the world shader looks at.
  */
 public final class Sprites implements Disposable {
-    private static final int SIZE = 1024;
+    private static final int SIZE = 2048;
+    private static final int PLAIN = 255;
+    private static final int GLOWING = 254;
 
-    private final Pixmap sheet = new Pixmap(SIZE, SIZE, Pixmap.Format.RGBA8888);
-    private final Map<String, TextureRegion> regions = new HashMap<>();
+    private final SpriteBook book = new SpriteBook();
+    private final Map<Raster, TextureRegion> regions = new IdentityHashMap<>();
+    private final Map<String, TextureRegion> missing = new HashMap<>();
     private final Texture texture;
+    private final TextureRegion dot;
     private int nextX;
     private int nextY;
     private int rowHeight;
 
     public Sprites() {
+        Pixmap sheet = new Pixmap(SIZE, SIZE, Pixmap.Format.RGBA8888);
+        sheet.setBlending(Pixmap.Blending.None);
         texture = new Texture(SIZE, SIZE, Pixmap.Format.RGBA8888);
-        SpriteTables.GRIDS.forEach((id, grid) -> {
-            add(id, GridSprite.of(id, grid));
-            add(id + "<", GridSprite.mirrored(id, grid));
-        });
+        sheet.setColor(-1);
+        sheet.fillRectangle(0, 0, 4, 4);
+        dot = new TextureRegion(texture, 1, 1, 2, 2);
+        nextX = 5;
+        rowHeight = 4;
+        List<Raster> all = new ArrayList<>();
+        book.reels().values().forEach(reel -> all.addAll(reel.frames()));
+        // Rows of similar height waste little.
+        all.sort(Comparator.comparingInt((Raster r) -> -r.h));
+        for (Raster r : all) {
+            if (!regions.containsKey(r)) {
+                regions.put(r, place(sheet, r));
+            }
+        }
         texture.draw(sheet, 0, 0);
+        sheet.dispose();
     }
 
-    private void add(String key, GridSprite s) {
-        if (nextX + s.w > SIZE) {
+    private TextureRegion place(Pixmap sheet, Raster r) {
+        reserve(r.w, r.h);
+        for (int y = 0; y < r.h; y++) {
+            for (int x = 0; x < r.w; x++) {
+                int c = r.rgba[y * r.w + x];
+                if (c != 0) {
+                    sheet.drawPixel(nextX + x, nextY + y, c & ~255 | (r.glow[y * r.w + x] ? GLOWING : PLAIN));
+                }
+            }
+        }
+        TextureRegion region = new TextureRegion(texture, nextX, nextY, r.w, r.h);
+        nextX += r.w + 1;
+        return region;
+    }
+
+    private void reserve(int w, int h) {
+        if (nextX + w > SIZE) {
             nextX = 0;
             nextY += rowHeight + 1;
             rowHeight = 0;
         }
-        for (int y = 0; y < s.h; y++) {
-            for (int x = 0; x < s.w; x++) {
-                sheet.drawPixel(nextX + x, nextY + y, s.rgba[y * s.w + x]);
-            }
+        rowHeight = Math.max(rowHeight, h);
+        if (nextY + h > SIZE) {
+            throw new IllegalStateException("The sprite sheet is full");
         }
-        regions.put(key, new TextureRegion(texture, nextX, nextY, s.w, s.h));
-        nextX += s.w + 1;
-        rowHeight = Math.max(rowHeight, s.h);
     }
 
     /**
-     * The picture for a moment of an animation.
+     * The picture for a moment of an animation. Another look of the same thing is {@code id@n}, for example
+     * {@code enm.rimeback@1} or {@code bld.forge@3}; unknown looks and animations fall back to the normal ones.
      *
      * @param id content id, for example {@code enm.borer}
      * @param anim animation name of art-audio.md 5.2, or null for the only one
      * @param tick ticks since it began
      */
     public TextureRegion frame(String id, String anim, long tick, boolean left) {
-        TextureRegion found = regions.get(left ? id + "<" : id);
-        return found != null ? found : missing(id);
+        Reel reel = book.find(id, anim, left);
+        return reel == null ? missing(id) : regions.get(reel.frames().get(reel.frameAt(tick)));
     }
 
-    /** Menu icon of an item, resource, upgrade or building; 16 x 16. */
+    /** Menu icon of an item, resource, upgrade, building, contract or status effect; 16 x 16. {@code hud.*} is 9 x 9. */
     public TextureRegion icon(String id) {
-        TextureRegion found = regions.get(id);
-        return found != null ? found : missing(id);
+        Reel reel = book.find(IconTables.PREFIX + id, null, false);
+        return reel == null ? frame(id, null, 0, false) : regions.get(reel.frames().getFirst());
     }
 
     public boolean has(String id) {
-        return regions.containsKey(id);
+        return book.find(id, null, false) != null || book.find(IconTables.PREFIX + id, null, false) != null;
+    }
+
+    /** One white pixel, for plain rectangles in the same draw call. */
+    public TextureRegion dot() {
+        return dot;
     }
 
     private TextureRegion missing(String id) {
-        return regions.computeIfAbsent(id, key -> {
-            if (nextX + 13 > SIZE) {
-                nextX = 0;
-                nextY += rowHeight + 1;
-                rowHeight = 0;
-            }
-            sheet.setColor(Palette.rgba(Palette.INK[2], 255));
-            sheet.fillRectangle(nextX, nextY, 12, 12);
-            sheet.setColor(Palette.rgba(Palette.at(Palette.STEEL, 3 + (key.hashCode() & 1)), 255));
-            sheet.drawRectangle(nextX, nextY, 12, 12);
-            texture.draw(sheet, 0, 0);
-            TextureRegion box = new TextureRegion(texture, nextX, nextY, 12, 12);
+        return missing.computeIfAbsent(id, key -> {
+            reserve(12, 12);
+            Pixmap box = new Pixmap(12, 12, Pixmap.Format.RGBA8888);
+            box.setColor(Palette.rgba(Palette.INK[2], 255));
+            box.fill();
+            box.setColor(Palette.rgba(Palette.at(Palette.STEEL, 3 + (key.hashCode() & 1)), 255));
+            box.drawRectangle(0, 0, 12, 12);
+            texture.draw(box, nextX, nextY);
+            box.dispose();
+            TextureRegion region = new TextureRegion(texture, nextX, nextY, 12, 12);
             nextX += 13;
-            rowHeight = Math.max(rowHeight, 12);
-            return box;
+            return region;
         });
     }
 
     @Override
     public void dispose() {
         texture.dispose();
-        sheet.dispose();
     }
 }

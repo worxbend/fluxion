@@ -11,7 +11,7 @@ import io.worxbend.lodeember.core.api.RunView;
 public interface GameRenderer extends Disposable {
     /** The renderer the game uses. */
     static GameRenderer create(Sprites sprites, Settings settings) {
-        return new BasicRenderer(sprites, settings);
+        return new LitRenderer(sprites, settings);
     }
 
     /** Called for every event of the tick that just ended, before {@link #tick}. */
