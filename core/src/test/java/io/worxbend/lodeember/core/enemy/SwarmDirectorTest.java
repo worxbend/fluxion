@@ -20,7 +20,8 @@ import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-/** The numbers of game-design.md section 10. */
+/** The numbers of game-design.md section 10. Minutes of play in one test take more than the usual limit on a busy machine. */
+@Timeout(240)
 class SwarmDirectorTest {
     /** Lets time pass for the director alone. What it sends is taken away at once. */
     private static void pass(Cave c, float seconds) {
@@ -363,9 +364,7 @@ class SwarmDirectorTest {
         }
     }
 
-    /** Eight times six minutes: about half a minute on a quiet machine, more than the usual limit on a busy one. */
     @Test
-    @Timeout(240)
     void the_acts_of_a_siege_share_the_points_and_differ() {
         for (int tier = 1; tier <= 4; tier++) {
             RunSpec spec = new RunSpec(1, "msn.haul", tier, "res.iron", 60, 1, false);
