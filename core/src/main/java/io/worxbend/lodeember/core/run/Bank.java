@@ -2,6 +2,7 @@ package io.worxbend.lodeember.core.run;
 
 import io.worxbend.lodeember.core.api.Cost;
 import io.worxbend.lodeember.core.meta.Profile;
+import io.worxbend.lodeember.core.meta.Purchases;
 import io.worxbend.lodeember.core.meta.SaveStore;
 import java.util.Map;
 import java.util.TreeMap;
@@ -55,10 +56,7 @@ final class Bank {
 
     /** The profile after paying. The caller has checked that the bank covers it. */
     Profile minus(Cost cost) {
-        Map<String, Integer> rest = new TreeMap<>(profile.bank());
-        cost.units().forEach((id, n) -> rest.merge(id, -n, Integer::sum));
-        rest.values().removeIf(n -> n == 0);
-        return profile.withBank(rest);
+        return Purchases.paid(profile, cost);
     }
 
     int broughtHome(String resourceId) {

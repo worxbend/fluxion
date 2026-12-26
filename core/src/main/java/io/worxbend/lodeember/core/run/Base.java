@@ -10,6 +10,7 @@ import io.worxbend.lodeember.core.api.Unlock;
 import io.worxbend.lodeember.core.meta.BuildingDef;
 import io.worxbend.lodeember.core.meta.Buildings;
 import io.worxbend.lodeember.core.meta.Profile;
+import io.worxbend.lodeember.core.meta.Purchases;
 import io.worxbend.lodeember.core.phys.Body;
 import io.worxbend.lodeember.core.player.ToolDef;
 import io.worxbend.lodeember.core.player.Tools;
@@ -108,10 +109,12 @@ final class Base {
 
     void spots(List<Spot> out) {
         int id = 1;
+        // In a fight nobody goes shopping, and the prompts would cover it. They are back between two shifts.
+        boolean calm = !run.phase().ended() && run.siegeLeft() == 0;
         for (Site s : SITES) {
             BuildingDef def = Buildings.ALL.get(s.id());
             int level = run.profile().level(s.id());
-            boolean upgradable = def.maxLevel() > 1 && !run.phase().ended();
+            boolean upgradable = def.maxLevel() > 1 && calm;
             String prompt = !upgradable ? null : (level == 0 ? "Build " : level < def.maxLevel() ? "Upgrade " : "Look at ")
                     + def.name();
             Prop p = new Prop(id++, s.id(), s.id(), x() + s.offset(), ground(), s.w(), s.h(), level == 0 ? "broken" : "idle",
@@ -126,21 +129,14 @@ final class Base {
         if (!Buildings.ALL.has(buildingId)) {
             return;
         }
-        Profile p = run.profile();
-        BuildingDef def = Buildings.ALL.get(buildingId);
-        int next = p.level(buildingId) + 1;
-        boolean hearth = buildingId.equals("bld.hearth");
+        Profile grown = Purchases.building(run.profile(), buildingId);
         if (!open()) {
             run.notice("msg.not_ready");
-        } else if (next > def.maxLevel() || !hearth && next > p.level("bld.hearth")
-                || hearth && p.seals() < Buildings.HEARTH_SEALS.get(next)) {
-            run.notice("msg.limit_reached");
-        } else if (buy(def.cost(next))) {
-            Map<String, Integer> levels = new TreeMap<>(run.profile().buildings());
-            levels.put(buildingId, next);
-            Profile grown = run.profile().withBuildings(levels);
-            run.bank().commit(hearth && next >= 3 ? grown.withHazard(2) : grown);
-            obtained(buildingId, next);
+        } else if (grown != null) {
+            run.bank().commit(grown);
+            obtained(buildingId, grown.level(buildingId));
+        } else {
+            run.notice(Purchases.open(run.profile(), buildingId) ? "msg.cannot_pay" : "msg.limit_reached");
         }
     }
 
