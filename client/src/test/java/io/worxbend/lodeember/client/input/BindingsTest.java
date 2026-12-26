@@ -32,7 +32,7 @@ class BindingsTest {
     }
 
     private boolean next(int button, boolean standing) {
-        boolean on = in.toPlayer(0, 0, standing).is(button);
+        boolean on = in.toPlayer(0, 0, standing, true).is(button);
         in.endTick();
         return on;
     }
@@ -109,6 +109,30 @@ class BindingsTest {
         assertTrue(next(PlayerInput.JUMP) && next(PlayerInput.JUMP));
         assertFalse(next(PlayerInput.JUMP, true));
         assertFalse(next(PlayerInput.JUMP));
+    }
+
+    @Test
+    void buildingNeverLeavesAToggleOn() {
+        settings.fire = Settings.Press.TOGGLE;
+        settings.drill = Settings.Press.TOGGLE;
+        settings.jetpack = Settings.Press.TOGGLE;
+        int fire = bindings.codes(Action.FIRE)[0];
+        int drill = bindings.codes(Action.DRILL)[0];
+        tap(fire);
+        assertTrue(next(PlayerInput.FIRE), "on before building starts");
+        for (int i = 0; i < 3; i++) {
+            tap(fire);
+            tap(drill);
+            PlayerInput building = in.toPlayer(0, 0, false, false);
+            in.endTick();
+            assertFalse(building.is(PlayerInput.FIRE) || building.is(PlayerInput.DRILL));
+        }
+        tap(Keys.SPACE);
+        assertTrue(in.toPlayer(0, 0, false, false).is(PlayerInput.JUMP));
+        in.endTick();
+        assertTrue(in.toPlayer(0, 0, false, false).is(PlayerInput.JUMP), "flying goes on while building");
+        PlayerInput after = in.toPlayer(0, 0, false, true);
+        assertFalse(after.is(PlayerInput.FIRE) || after.is(PlayerInput.DRILL));
     }
 
     @Test

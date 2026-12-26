@@ -94,12 +94,12 @@ public final class PlayScreen implements Screen {
     private PlayerInput hands(InputState in) {
         float x = pointerX(in);
         float y = pointerY(in);
-        PlayerInput input = in.toPlayer(x, y, run.player().body().onGround);
+        PlayerInput input = in.toPlayer(x, y, run.player().body().onGround, !build.on());
         if (!build.on()) {
             return input;
         }
         build.tick(in, x, y);
-        return new PlayerInput(input.buttons() & ~(PlayerInput.FIRE | PlayerInput.DRILL | PlayerInput.INTERACT), x, y);
+        return new PlayerInput(input.buttons() & ~PlayerInput.INTERACT, x, y);
     }
 
     private float pointerX(InputState in) {
