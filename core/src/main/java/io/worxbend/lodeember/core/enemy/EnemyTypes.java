@@ -17,7 +17,7 @@ public final class EnemyTypes {
         // Placed by rules, not bought by weight.
         add("enm.lodeback", "Lodeback", 240, 35, 18, 15, 28, 22, 4, 0, 0, 0, 0);
         add("enm.glutton", "Glutton", 90, 72, 0, 0, 14, 12, 0, 0, 0, 0, 0);
-        add("boss.mother_furnace", "Mother Furnace", 6000, 30, 30, 100, 64, 48, 0, 0, 0, 0, 0);
+        add("boss.mother_furnace", "Mother Furnace", 4800, 30, 30, 100, 64, 48, 0, 0, 0, 0, 0);
     }
 
     private EnemyTypes() {}

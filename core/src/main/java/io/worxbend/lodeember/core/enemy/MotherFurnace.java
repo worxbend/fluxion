@@ -31,8 +31,8 @@ final class MotherFurnace extends Enemy {
     private static final int QUENCH_CELLS = 200;
     /** Hits of the cryo lance, ten a second, that make three seconds. */
     private static final int COLD_HITS = 30;
-    private static final float VENT_EVERY = 25;
-    private static final float VENT = 5;
+    private static final float VENT_EVERY = 22;
+    private static final float VENT = 7;
     private static final float LOB_EVERY = 4;
     private static final float LOB_SPEED = 260;
     private static final float LOB_GRAVITY = 0.7f;
@@ -312,12 +312,25 @@ final class MotherFurnace extends Enemy {
         move(to * speed);
         if (to < 0 ? body.hitLeft : to > 0 && body.hitRight) {
             // A pillar in her way holds for a moment only.
+            melt(to);
             dig(to, 0, 6, 20, 90);
         }
         if (to == 0 || speed == 0) {
             rest();
         } else if ((ctx.tick() + id) % 48 == 0) {
             cue("sfx.boss_step");
+        }
+    }
+
+    /** Quenched lava is obsidian, which nobody bites through: her heat makes basalt of it, or a splinter would hold her for ever. */
+    private void melt(int to) {
+        int x0 = to < 0 ? (int) Math.floor(body.x) - 2 : (int) Math.floor(body.x) + body.w;
+        for (int y = (int) Math.floor(body.y); y <= (int) Math.floor(body.footY()); y++) {
+            for (int x = x0; x < x0 + 3; x++) {
+                if (ctx.world().mat(x, y) == Mat.OBSIDIAN) {
+                    ctx.world().put(x, y, Mat.BASALT);
+                }
+            }
         }
     }
 
@@ -466,6 +479,7 @@ final class MotherFurnace extends Enemy {
         show("charge");
         move(dir * CHARGE_SPEED);
         // Pillars do not stop her.
+        melt(dir);
         dig(dir, 0, 6, 20, 6000);
         if (!landed && strike(2, def.damage(), Damage.Kind.MELEE, dir * 260, -160, 0)) {
             landed = true;
@@ -655,6 +669,10 @@ final class MotherFurnace extends Enemy {
             debris.spark(quenched > 0 ? 0x9fd6f4ff : 0xffa040ff, body.centerX() + swarm.rng.range(-24, 24), body.centerY(),
                     swarm.rng.range(-90, 90), swarm.rng.range(-140, 0), 26);
         }
+    }
+
+    boolean inArena(Body b) {
+        return Math.abs(b.centerX() - arena.x()) <= arena.w() / 2f && b.footY() <= arena.y() + 8 && b.footY() >= arena.y() - arena.h();
     }
 
     int phase() {

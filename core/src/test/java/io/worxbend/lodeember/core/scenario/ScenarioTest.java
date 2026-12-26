@@ -88,4 +88,19 @@ class ScenarioTest {
             assertNotEquals(a.hash(), b.hash());
         }
     }
+
+    /** A staged fight has no gates. */
+    @Test
+    void theBotFightsInAStagedArena() {
+        try (Expedition run = Scenarios.all().get("boss").start(1)) {
+            Miner miner = new Miner();
+            boolean met = false;
+            for (int i = 0; i < 600; i++) {
+                run.player().heal(100);
+                run.tick(miner.input(i, run));
+                met |= run.enemies().stream().anyMatch(e -> e.type().startsWith("boss") && e.health01() < 1);
+            }
+            assertTrue(met, "it finds her and shoots");
+        }
+    }
 }

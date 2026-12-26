@@ -11,6 +11,7 @@ import io.worxbend.lodeember.core.api.RunContext;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.api.TargetGroup;
 import io.worxbend.lodeember.core.cell.Mat;
+import io.worxbend.lodeember.core.gen.Place;
 import io.worxbend.lodeember.core.meta.Conditions;
 import java.util.ArrayList;
 import java.util.List;
@@ -210,13 +211,14 @@ class SwarmDirectorTest {
     }
 
     @Test
-    void every_second_wave_has_a_theme_and_says_so() {
+    void waves_have_themes_and_say_so_every_one_from_tier_two_on() {
         for (int tier = 1; tier <= 4; tier++) {
             Waves w = waves(new RunSpec(5, "msn.haul", tier, "res.iron", 60, 1, false), Mat.STONE, 4);
-            assertEquals(2, w.said.size(), "tier " + tier + w.said);
-            for (int k = 0; k < 2; k++) {
+            boolean each = tier > 1;
+            assertEquals(each ? 4 : 2, w.said.size(), "tier " + tier + w.said);
+            for (int k = 0; k < w.said.size(); k++) {
                 assertEquals(5, w.ahead.get(k), 0.05f);
-                var came = w.came.get(2 * k + 1);
+                var came = w.came.get(each ? k : 2 * k + 1);
                 String about = w.said.get(k).substring("msg.wave_".length());
                 switch (about) {
                     case "borers" -> assertTrue(came.getOrDefault("borer", 0) >= 3, came.toString());
@@ -488,7 +490,7 @@ class SwarmDirectorTest {
                 c.run.player().teleport(520, Cave.FLOOR);
                 c.director.mode(Director.Mode.CYCLE);
                 List<Float> came = new ArrayList<>();
-                for (int i = 0; i < (first ? 2.2f : 9.6f) * 60 * 60; i++) {
+                for (int i = 0; i < (first ? 2.2f : 6.6f) * 60 * 60; i++) {
                     c.director.tick();
                     for (var v : c.swarm.living()) {
                         if (v.type().equals("enm.glutton")) {
@@ -502,8 +504,53 @@ class SwarmDirectorTest {
                 }
                 assertEquals(first ? 1 : 2, came.size(), came.toString());
                 assertTrue(came.get(0) >= (first ? 1 : 1.5f) && came.get(0) <= (first ? 1.5f : 3.5f) + 0.5f, came.toString());
-                assertTrue(first || came.get(1) >= 7 && came.get(1) <= 9.5f, came.toString());
+                assertTrue(first || came.get(1) >= 4 && came.get(1) <= 6, came.toString());
             }
+        }
+    }
+
+    /** Whoever spends minutes 1 to 6 at home finds one glutton outside, not two. */
+    @Test
+    void a_late_glutton_puts_off_the_next() {
+        try (Cave c = new Cave()) {
+            c.run.player().teleport(520, Cave.FLOOR);
+            for (int i = 0; i < 6 * 60 * 60; i++) {
+                // Any mode but the cycle holds them back, as being at home does.
+                c.director.mode(Director.Mode.SURGE);
+                c.director.tick();
+                clear(c);
+            }
+            c.director.mode(Director.Mode.CYCLE);
+            List<Float> came = new ArrayList<>();
+            for (int i = 0; i < 4 * 60 * 60; i++) {
+                c.director.tick();
+                if (c.swarm.living().stream().anyMatch(v -> v.type().equals("enm.glutton"))) {
+                    came.add(c.director.minute());
+                }
+                clear(c);
+            }
+            assertEquals(2, came.size(), came.toString());
+            assertTrue(came.get(1) - came.get(0) >= 1.5f, came.toString());
+        }
+    }
+
+    @Test
+    void the_swarm_earns_half_while_the_queen_is_fought() {
+        Place arena = new Place(Place.Type.BOSS_ARENA, "", 4, 540, Cave.FLOOR, 380, 140);
+        try (Cave c = new Cave(4, Mat.BASALT, 1, List.of(arena))) {
+            c.run.player().teleport(400, Cave.FLOOR);
+            c.director.mode(Director.Mode.CYCLE);
+            c.safeTicks(31);
+            Enemy queen = c.swarm.enemy(c.swarm.living().stream().filter(v -> v.type().startsWith("boss")).findFirst().orElseThrow().id());
+            float whole = SwarmDirector.budget(c.director.minute()) * 1.5f * 0.30f / 35;
+            assertEquals(whole / 2, c.director.rate(), 0.001f);
+            int hash = c.director.hiddenState();
+            c.run.player().teleport(512, 192);
+            // Not a tick of the run, which might bring somebody.
+            queen.body.placeFeet(540, Cave.FLOOR + 200);
+            c.safeTicks(31);
+            assertEquals(SwarmDirector.budget(c.director.minute()) * 1.5f * 0.30f / 35, c.director.rate(), 0.001f, "away from her");
+            assertTrue(hash != c.director.hiddenState());
         }
     }
 }

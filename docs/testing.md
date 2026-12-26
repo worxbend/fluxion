@@ -63,6 +63,13 @@ Files are in `captures/play/NAME`: `shots/`, `orders.jsonl` (what replay repeats
   contract of tiers 1 to 3 won 4 of 4 except haul 3 (3 of 4), tier 4 haul 4, queen 2. That is 27 of 28 below tier 4, so
   health and damage of tiers 2 to 4 went up (`Swarm.TIER_HEALTH`, `TIER_DAMAGE`). Afterwards on fresh seeds 131 to 134:
   tier 2 boilers 2, crucible 3, haul 4; tier 3 boilers 2, haul 3; tier 4 haul 4. The queen was not run again.
+- The late game (queen 4800 health, vents 7 s every 22 s, half a swarm around her; themes in every wave from tier 2; acid that
+  dries sooner), no aid. Queen, seeds 161 to 166: 3 of 6, she died in 4, 4 to 12 minutes; the rules before it with
+  the same bot 2 of 6, 7 to 29 minutes. Most damage is still fire and touch. Tier 2 boilers 3 of 3 and tier 3 haul 3 of 3
+  (seeds 161 to 163, 5 to 10 minutes); acid was still 40 to 60% of the little damage in those boilers (about 150 a run).
+- Look at the world before blaming the numbers. Queen runs of 25 to 30 minutes were the bot, waiting 110 px away with rock in
+  between while she healed, and the queen, held by a splinter of obsidian. With only the numbers changed seeds 161 to 163
+  gave 0 of 3 after 23 to 26 minutes; with both mended 2 of 3 after 9 to 12. Queen results from before are not comparable.
 - A bot run that never ends is usually the bot out of the besieged base, where the charge stands still, or a hand of
   cards nobody takes. `Miner.pickCards` hears every hand; use it for every new scripted run.
 - Reference before that, December 2026, seeds 81 to 84 (not used for tuning), no aid, wins of 4: first contract 4; tier 1 boilers 3,

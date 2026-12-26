@@ -31,6 +31,8 @@ final class Glutton extends Walker {
     static final int SHAKE_DAMAGE = 15;
     static final int SHAKE_UNITS = 2;
     static final int GLIMMER = 15;
+    /** While it flees it loses a unit of its hoard every so many seconds: a chase always pays. */
+    static final float SPILL_EVERY = 1.5f;
     private static final int GOLD_CELLS = 60;
 
     private final int tier;
@@ -44,6 +46,8 @@ final class Glutton extends Walker {
     private float anchorY;
     private float anchored;
     private int shaken;
+    private float spill;
+    private int spilt;
     private boolean called;
 
     Glutton(Swarm swarm, int id, EnemyDef def, float health, float power, int tier) {
@@ -53,7 +57,7 @@ final class Glutton extends Walker {
         body.stepDown = 6;
     }
 
-    /** Units it leaves behind when it dies, besides what was shaken out of it before. */
+    /** Units in its belly, besides what damage shakes out of it: it leaves them on its way and, when it dies, the rest. */
     static int hoard(int tier) {
         return tier >= 4 ? 12 : 18;
     }
@@ -137,6 +141,7 @@ final class Glutton extends Walker {
                 return;
             }
         }
+        spill();
         stride = (stride + DT) % (RUN + PANT);
         if (stride >= RUN) {
             show("pant");
@@ -146,6 +151,15 @@ final class Glutton extends Walker {
         show("run");
         float to = body.centerX() < prey.centerX() ? -100 : 100;
         head(body.centerX() + to, body.centerY(), def.speed(), LEAP, false);
+    }
+
+    private void spill() {
+        spill += DT;
+        if (spill >= SPILL_EVERY && spilt < hoard(tier)) {
+            spill -= SPILL_EVERY;
+            spilt++;
+            ctx.loot().drop(ore(), 1, body.centerX(), body.centerY());
+        }
     }
 
     @Override
@@ -173,7 +187,10 @@ final class Glutton extends Walker {
         boolean burnt = effects.has(Status.BURNING);
         float x = body.centerX();
         float y = body.centerY();
-        ctx.loot().drop(ore(), hoard(tier) / (burnt ? 2 : 1), x, y);
+        int left = (hoard(tier) - spilt) / (burnt ? 2 : 1);
+        if (left > 0) {
+            ctx.loot().drop(ore(), left, x, y);
+        }
         ctx.loot().drop("res.glimmer", GLIMMER * (burnt ? 2 : 1), x, y);
         for (int i = 0; i < GOLD_CELLS && burnt && tier == 2; i++) {
             ctx.debris().spray(Mat.MOLTEN_GOLD, x, y, swarm.rng.range(-60, 60), swarm.rng.range(-130, -20));
@@ -182,8 +199,8 @@ final class Glutton extends Walker {
 
     @Override
     int hiddenState() {
-        int h = shaken * 4 + (fleeing ? 2 : 0) + (called ? 1 : 0);
-        for (float f : new float[] {age, chewed, munch, stride, anchorX, anchorY, anchored}) {
+        int h = (spilt * 31 + shaken) * 4 + (fleeing ? 2 : 0) + (called ? 1 : 0);
+        for (float f : new float[] {age, chewed, munch, spill, stride, anchorX, anchorY, anchored}) {
             h = h * 31 + Float.floatToIntBits(f);
         }
         return h;

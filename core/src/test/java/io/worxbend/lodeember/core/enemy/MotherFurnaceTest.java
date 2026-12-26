@@ -47,7 +47,7 @@ class MotherFurnaceTest {
             assertTrue(c.run.terrain().isFree(352, 440, 8, 100));
             MotherFurnace m = wake(c);
             assertNotNull(m);
-            assertEquals(6000, m.health);
+            assertEquals(4800, m.health);
             assertFalse(c.run.terrain().isFree(352, 440, 8, 100), "sealed");
             c.safeTicks(60);
             assertEquals(1, c.swarm.living().size());
@@ -100,11 +100,11 @@ class MotherFurnaceTest {
         try (Cave c = cave()) {
             MotherFurnace m = wake(c);
             int venting = 0;
-            for (int i = 0; i < 32 * 60; i++) {
+            for (int i = 0; i < 31 * 60; i++) {
                 c.safeTicks(1);
                 venting += m.variant() == 2 ? 1 : 0;
             }
-            assertEquals(300, venting, 15);
+            assertEquals(420, venting, 15);
         }
     }
 
@@ -239,5 +239,16 @@ class MotherFurnaceTest {
 
     private static int glimmer(Cave c) {
         return c.run.nuggets().stream().filter(n -> n.resourceId().equals("res.glimmer")).mapToInt(n -> n.units()).sum();
+    }
+
+    @Test
+    void a_wall_of_obsidian_does_not_hold_her() {
+        try (Cave c = cave()) {
+            MotherFurnace m = wake(c);
+            m.body.placeFeet(640, Cave.FLOOR);
+            c.fill(560, Cave.FLOOR - 100, 3, 100, Mat.OBSIDIAN);
+            c.safeTicks(20 * 60);
+            assertTrue(m.body.centerX() < 560, "still at " + m.body.centerX());
+        }
     }
 }

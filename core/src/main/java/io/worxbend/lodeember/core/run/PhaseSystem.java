@@ -9,21 +9,24 @@ import io.worxbend.lodeember.core.api.Prop;
 import io.worxbend.lodeember.core.api.RunContext;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.meta.ContractTypes;
+import io.worxbend.lodeember.core.meta.Resources;
 import io.worxbend.lodeember.core.meta.SideJob;
 import io.worxbend.lodeember.core.meta.UpgradeDef;
 import io.worxbend.lodeember.core.phys.Body;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.StringJoiner;
 
 /** Where the run stands, from the first step to one of the three ends: game-design.md sections 15 and 16. */
 final class PhaseSystem {
     private static final float CHARGE = 75;
+    private static final float FIRST_CHARGE = 60;
     /** For a player who was at home already and had no climb. */
     private static final float LONG_CHARGE = 100;
     private static final float LEAVE_HOLD = 2;
-    /** Seconds of a shift after the siege, and what each one adds to the pay. */
+    /** Seconds of a shift after the siege. {@link ContractTypes#shiftPay} says what it adds to the pay. */
     static final float SHIFT = 30;
-    static final float SHIFT_PAY = 0.15f;
     /** Every second shift brings a card, a rare one from the sixth on. */
     private static final int RARE_FROM = 6;
     /** Left of the Ascender: to the right of it stands the rampart. */
@@ -47,7 +50,7 @@ final class PhaseSystem {
     /** Seconds the first expedition stays quiet at most. */
     private float grace;
     private float leaving;
-    /** The mission crate: weightless, not to be spent, lost only by death. */
+    /** The mission crate: weightless, not to be spent, lost only by death during the surge or the siege. */
     private String crateOre;
     private int crateUnits;
     private Cost reward = Cost.FREE;
@@ -185,6 +188,12 @@ final class PhaseSystem {
         run.director().mode(Director.Mode.OFF);
         act = 0;
         if (!overtime) {
+            // The work is done: whoever stays for more risks the pay for it, not this.
+            if (crateUnits > 0) {
+                bringCrate();
+                run.notice("msg.joy.crate");
+                run.events().cue("sfx.bank_done", run.layout().baseX() + Base.ASCENDER, run.layout().groundY());
+            }
             return;
         }
         overtime = false;
@@ -192,7 +201,7 @@ final class PhaseSystem {
         Body b = run.player().body();
         run.events().cue("sfx.shift_done", b.centerX(), b.centerY());
         run.events().emit(new GameEvent.Cue("vfx.shift_done", b.centerX(), b.centerY(), shifts));
-        run.notice("msg.joy.shift");
+        run.notice(shifts <= ContractTypes.PAID_SHIFTS ? "msg.joy.shift" : "msg.joy.shift_unpaid");
         if (shifts % 2 == 0) {
             run.levels().freeChoice(shifts >= RARE_FROM ? UpgradeDef.Rarity.RARE : UpgradeDef.Rarity.COMMON);
         }
@@ -223,7 +232,7 @@ final class PhaseSystem {
     /** E at the Ascender. */
     private void useAscender() {
         if (phase == RunPhase.SURGE) {
-            besiege(CHARGE);
+            besiege(run.spec().firstRun() ? FIRST_CHARGE : CHARGE);
         } else if (phase == RunPhase.SIEGE && charge == 0) {
             bringCrate();
             run.base().deposit();
@@ -231,7 +240,7 @@ final class PhaseSystem {
             float bonus = run.contract().bonus();
             reward = bonus > 0 ? pay.plus(pay.times(bonus)) : pay;
             if (shifts > 0) {
-                reward = reward.plus(pay.times(SHIFT_PAY * shifts));
+                reward = reward.plus(ContractTypes.shiftPay(run.spec(), shifts));
             }
             SideJob side = SideJob.of(run.spec());
             if (side != null && run.contractView().sideDone() >= side.units()) {
@@ -274,6 +283,7 @@ final class PhaseSystem {
     private void bringCrate() {
         if (crateUnits > 0) {
             run.bank().bringHome(Map.of(crateOre, crateUnits));
+            crateUnits = 0;
         }
     }
 
@@ -300,7 +310,7 @@ final class PhaseSystem {
             default -> null;
         };
         String state = phase != RunPhase.SIEGE ? "idle" : charge > 0 && !overtime ? "work" : "open";
-        float value = phase != RunPhase.SIEGE ? 0 : overtime ? 1 : 1 - charge / LONG_CHARGE;
+        float value = phase != RunPhase.SIEGE ? 0 : overtime || length <= 0 ? 1 : 1 - charge / length;
         out.add(new Spot(new Prop(50, "prop.ascender", null, x, y, 40, 40, state, value, prompt), 20, this::useAscender));
         if (crateUnits > 0 && phase == RunPhase.SIEGE) {
             // Loaded once the lift is ready, which leaves room for the bell.
@@ -308,8 +318,20 @@ final class PhaseSystem {
         }
         if (phase == RunPhase.SIEGE && !run.spec().firstRun() && (charge == 0 || overtime)) {
             out.add(new Spot(new Prop(52, "prop.bell", null, x + BELL, y, 14, 18, overtime ? "work" : "idle", 0,
-                    overtime ? null : "One more shift: +15% pay, but death takes it all"), 10, this::ring));
+                    overtime ? null : offer()), 10, this::ring));
         }
+    }
+
+    /** What the bell promises. By the difference, so that the promises add up to what is paid. */
+    private String offer() {
+        if (shifts >= ContractTypes.PAID_SHIFTS) {
+            return "One more shift: adds no pay; death loses all pay";
+        }
+        Map<String, Integer> now = ContractTypes.shiftPay(run.spec(), shifts).units();
+        StringJoiner more = new StringJoiner(", ", "One more shift: +", "; death loses all pay");
+        ContractTypes.shiftPay(run.spec(), shifts + 1).units().forEach((id, n) ->
+                more.add(n - now.getOrDefault(id, 0) + " " + Resources.ALL.get(id).name().toLowerCase(Locale.ROOT)));
+        return more.toString();
     }
 
     int hiddenState() {

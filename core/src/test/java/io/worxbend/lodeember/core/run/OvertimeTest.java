@@ -20,6 +20,7 @@ import io.worxbend.lodeember.core.scenario.Arena;
 import io.worxbend.lodeember.core.scenario.Scenario;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** One more shift after the siege: more pay for more danger, as often as the player likes. */
@@ -86,8 +87,7 @@ class OvertimeTest {
             shifts(run, 3);
             press(run, Base.ASCENDER);
             assertEquals(RunPhase.EXTRACTED, run.phase());
-            Cost pay = ContractTypes.reward(SPEC);
-            assertEquals(pay.plus(pay.times(0.45f)), run.summary().reward());
+            assertEquals(ContractTypes.reward(SPEC).plus(Cost.of("60 Fe 30 Co")), run.summary().reward());
             assertEquals(ContractTypes.seals(SPEC), run.summary().seals(), "no more Seals");
         }
     }
@@ -126,6 +126,7 @@ class OvertimeTest {
     void boardingIsRefusedDuringAShiftAndDeathPaysNothing() {
         try (Expedition run = held(SPEC)) {
             shifts(run, 1);
+            int safe = run.profile().bank().get("res.iron");
             press(run, BELL);
             assertEquals(2, run.shift());
             press(run, Base.ASCENDER);
@@ -140,6 +141,8 @@ class OvertimeTest {
             RunRules.idle(run, 2);
             assertEquals(RunPhase.FAILED, run.phase());
             assertEquals(Cost.FREE, run.summary().reward());
+            assertTrue(safe >= SPEC.target(), "the crate");
+            assertEquals(safe, run.profile().bank().get("res.iron"), "and it stays");
         }
     }
 
@@ -202,5 +205,66 @@ class OvertimeTest {
             }
         }
         assertEquals(hash[0], hash[1]);
+    }
+
+    /** Carried home, without what feats and tasks pay. */
+    private static int home(Expedition run) {
+        return run.bank().broughtHome("res.iron");
+    }
+
+    @Test
+    void theCrateComesHomeOnceWhenTheSiegeIsOver() {
+        try (Expedition run = Scenario.named("test", "").withWorld(new Arena()).withSpec(SPEC).start(1)) {
+            run.loot().stow("res.iron", SPEC.target());
+            RunRules.idle(run, 2);
+            assertEquals(Map.of("res.iron", SPEC.target()), run.crate());
+            fight(run, 90);
+            assertEquals(0, home(run), "not before the siege is over");
+            fight(run, 11);
+            assertEquals(SPEC.target(), home(run));
+            assertEquals(Map.of(), run.crate());
+            assertEquals(1, events.stream().filter(new GameEvent.Notice("msg.joy.crate")::equals).count());
+            run.contract().tick();
+            assertTrue(run.contract().complete());
+            assertEquals(Map.of(), run.crate(), "nothing left to seal");
+            shifts(run, 1);
+            assertEquals(SPEC.target(), home(run), "nor by a shift");
+            int bag = run.bag().count("res.iron");
+            press(run, Base.ASCENDER);
+            assertEquals(RunPhase.EXTRACTED, run.phase());
+            assertEquals(SPEC.target() + bag, home(run));
+            assertEquals(1, events.stream().filter(new GameEvent.Notice("msg.joy.crate")::equals).count());
+        }
+    }
+
+    @Test
+    void theEleventhShiftPaysNothingAndTheBellSaysSo() {
+        try (Expedition run = held(SPEC)) {
+            shifts(run, 9);
+            assertTrue(bell(run).prompt().startsWith("One more shift: +25 iron, "), bell(run).prompt());
+            shifts(run, 1);
+            assertEquals("One more shift: adds no pay; death loses all pay", bell(run).prompt());
+            events.clear();
+            shifts(run, 1);
+            assertTrue(events.contains(new GameEvent.Notice("msg.joy.shift_unpaid")));
+            press(run, Base.ASCENDER);
+            assertEquals(ContractTypes.reward(SPEC).plus(ContractTypes.shiftPay(SPEC, 10)), run.summary().reward());
+        }
+    }
+
+    @Test
+    void theBellNamesWhatTheNextShiftPays() {
+        RunSpec spec = new RunSpec(1, "msn.haul", 2, "res.gold", 40, 1, false);
+        try (Expedition run = Scenario.named("test", "").withWorld(new Arena()).withSpec(spec).start(1)) {
+            run.loot().stow("res.gold", spec.target());
+            RunRules.idle(run, 2);
+            fight(run, 101);
+            assertEquals("One more shift: +15 iron, 10 gold, 6 blastspar; death loses all pay", bell(run).prompt());
+            shifts(run, 1);
+            assertTrue(bell(run).prompt().startsWith("One more shift: +20 iron, "), bell(run).prompt());
+            press(run, Base.ASCENDER);
+            int extra = run.summary().reward().units().get("res.iron") - ContractTypes.reward(spec).units().get("res.iron");
+            assertTrue(extra >= 14, "one shift on a tier 2 haul: " + extra);
+        }
     }
 }
