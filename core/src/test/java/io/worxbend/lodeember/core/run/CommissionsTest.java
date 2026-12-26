@@ -83,8 +83,8 @@ class CommissionsTest {
             assertEquals(1, events.stream().filter(new GameEvent.Notice("msg.com.home")::equals).count());
             assertEquals(1, events.stream().filter(e -> e instanceof GameEvent.Cue c && c.id().equals("sfx.commission")).count());
             assertEquals(1, run.profile().records().get("com.home"));
-            assertEquals(before.getOrDefault("res.iron", 0) + 60, run.profile().banked("res.iron"));
-            assertEquals(before.getOrDefault("res.coal", 0) + 255 + 30, run.profile().banked("res.coal"));
+            assertEquals(before.getOrDefault("res.iron", 0) + 60 + RunRules.feats(run, "res.iron"), run.profile().banked("res.iron"));
+            assertEquals(before.getOrDefault("res.coal", 0) + 255 + 30 + RunRules.feats(run, "res.coal"), run.profile().banked("res.coal"));
         }
     }
 

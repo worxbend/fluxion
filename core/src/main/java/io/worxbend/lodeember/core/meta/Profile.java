@@ -20,7 +20,7 @@ import java.util.TreeSet;
  * @param hazardUnlocked highest Hazard level offered
  * @param hintsDone hint ids
  * @param nextSeed seeds the contract board
- * @param records commissions done, best times in seconds and the like, by id: see {@link Commissions}
+ * @param records commissions done, best times in seconds and the like, by id: see {@link Commissions} and {@link Feats}
  */
 public record Profile(Map<String, Integer> bank, Map<String, Integer> buildings, Set<String> unlocked,
         Map<String, String> loadout, int seals, int runs, int extractions, int hazardUnlocked, Set<String> hintsDone,

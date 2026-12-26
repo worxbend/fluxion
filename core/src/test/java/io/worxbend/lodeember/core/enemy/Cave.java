@@ -1,5 +1,6 @@
 package io.worxbend.lodeember.core.enemy;
 
+import io.worxbend.lodeember.core.api.Command;
 import io.worxbend.lodeember.core.api.Damage;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.PlayerInput;
@@ -117,6 +118,10 @@ final class Cave implements AutoCloseable {
     }
 
     void tick() {
+        // A hand of cards would stop everything.
+        while (!run.offer().isEmpty()) {
+            run.command(new Command.SkipCards());
+        }
         run.tick(new PlayerInput(0, prey().centerX() + 60, prey().centerY()));
     }
 

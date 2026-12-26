@@ -1,8 +1,10 @@
 package io.worxbend.lodeember.core.run;
 
+import io.worxbend.lodeember.core.api.FeatView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.PlayerInput;
 import io.worxbend.lodeember.core.api.RunSpec;
+import io.worxbend.lodeember.core.meta.Feats;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.scenario.Arena;
 import io.worxbend.lodeember.core.scenario.Scenario;
@@ -42,6 +44,11 @@ final class RunRules {
         List<GameEvent> events = new ArrayList<>();
         run.drain(events::add);
         return events;
+    }
+
+    /** What the feats earned in this run paid of a resource. */
+    static int feats(Expedition run, String resource) {
+        return run.feats().stream().filter(FeatView::fresh).mapToInt(v -> Feats.pay(Feats.ALL.get(v.id()), run.profile()).units().getOrDefault(resource, 0)).sum();
     }
 
     static boolean noticed(Expedition run, String id) {

@@ -15,6 +15,7 @@ import io.worxbend.lodeember.core.gen.Biomes;
 import io.worxbend.lodeember.core.meta.BuildingDef;
 import io.worxbend.lodeember.core.meta.Buildings;
 import io.worxbend.lodeember.core.meta.ContractTypes;
+import io.worxbend.lodeember.core.meta.Feats;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.meta.Resources;
 import io.worxbend.lodeember.core.meta.Upgrades;
@@ -39,6 +40,7 @@ class ContentTest {
         assertEquals(4, ContractTypes.ALL.size());
         assertEquals(5, Biomes.ALL.size());
         assertEquals(7, Resources.ALL.size());
+        assertEquals(35, Feats.ALL.size());
     }
 
     @Test

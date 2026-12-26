@@ -43,6 +43,8 @@ class ContractsTest {
 
     private static void healthy(Expedition run, int ticks) {
         for (int i = 0; i < ticks; i++) {
+            // Glimmer comes from more than fights, and a hand of cards would stop everything.
+            run.command(new Command.SkipCards());
             RunRules.idle(run, 1);
             run.player().heal(100);
         }
@@ -51,6 +53,8 @@ class ContractsTest {
     /** The same with a defender who never misses: whatever comes near dies at once. */
     private static void defended(Expedition run, int ticks) {
         for (int i = 0; i < ticks; i++) {
+            // Glimmer comes from more than fights, and a hand of cards would stop everything.
+            run.command(new Command.SkipCards());
             RunRules.idle(run, 1);
             run.enemies().stream().map(EnemyView::id).toList()
                     .forEach(id -> run.swarm().damage(id, Damage.of(100_000, Damage.Kind.BULLET, 0)));

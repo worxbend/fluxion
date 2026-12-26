@@ -4,7 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.worxbend.lodeember.core.api.Command;
+import io.worxbend.lodeember.core.api.PlayerInput;
 import io.worxbend.lodeember.core.meta.SaveStore.Source;
+import io.worxbend.lodeember.core.run.Expedition;
+import io.worxbend.lodeember.core.scenario.Arena;
+import io.worxbend.lodeember.core.scenario.Scenario;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -211,6 +216,30 @@ class FileSaveStoreTest {
                 + String.format("%08x", crc.getValue()) + "\",\"data\":" + body + "}");
         assertEquals(old, read);
         assertTrue(read.records().isEmpty());
+        assertEquals(1, ProfileCodec.VERSION);
+    }
+
+    /** Written by the game as it was before there were feats, commit 9eba2c6. */
+    @Test
+    void aSaveFromBeforeTheFeatsLoadsAndGainsThem() throws Exception {
+        try (var in = getClass().getResourceAsStream("profile-before-feats.json")) {
+            Files.write(dir.resolve("profile.json"), in.readAllBytes());
+        }
+        SaveStore.Loaded old = reload();
+        assertEquals(Source.MAIN, old.source());
+        assertEquals(342, old.profile().records().get("best.msn.haul.1.1"));
+        assertTrue(old.profile().records().keySet().stream().noneMatch(k -> k.startsWith("feat.") || k.startsWith("sum.") || k.startsWith("top.")));
+        try (FileSaveStore s = store(); Expedition run = Scenario.named("test", "").withWorld(new Arena()).withProfile(old.profile()).start(1)) {
+            run.tick(PlayerInput.NONE);
+            run.tick(PlayerInput.NONE);
+            run.command(new Command.Abandon());
+            run.tick(PlayerInput.NONE);
+            s.save(run.profile());
+        }
+        Profile now = reload().profile();
+        assertEquals(1, now.records().get("feat.win"));
+        assertEquals(1, now.records().get("top.level"));
+        assertEquals(342, now.records().get("best.msn.haul.1.1"));
         assertEquals(1, ProfileCodec.VERSION);
     }
 }
