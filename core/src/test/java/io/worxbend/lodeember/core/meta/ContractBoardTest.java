@@ -147,7 +147,7 @@ class ContractBoardTest {
         assertEquals(Map.of(), ContractTypes.shiftPay(haul, 0).units());
         assertEquals(List.of(15, 35, 60, 85), IntStream.rangeClosed(1, 4)
                 .mapToObj(n -> ContractTypes.shiftPay(haul, n).units().get("res.iron")).toList());
-        assertEquals(ContractTypes.shiftPay(haul, 10), ContractTypes.shiftPay(haul, 25), "a base that holds for ever is no mint");
+        assertEquals(ContractTypes.shiftPay(haul, 6), ContractTypes.shiftPay(haul, 25), "a base that holds for ever is no mint");
         assertEquals(ContractTypes.shiftPay(haul, 2), ContractTypes.shiftPay(new RunSpec(1, "msn.boilers", 2, "res.coal", 3, 1, false), 2));
         assertEquals(21, ContractTypes.shiftPay(haul.withCondition(Conditions.BROKEN_GATES), 1).units().get("res.iron"));
         assertEquals(27, ContractTypes.shiftPay(haul.withHazard(3), 1).units().get("res.iron"));

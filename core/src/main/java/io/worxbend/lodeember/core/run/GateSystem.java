@@ -319,7 +319,8 @@ final class GateSystem implements Gates {
         if (goal == null) {
             return;
         }
-        if (hurt || here() == null || goal.dead || !goal.powered && !oneLayer() || run.player().dead()) {
+        // A pack at the gate must not keep a beginner from the first trip home.
+        if (hurt && !run.spec().firstRun() || here() == null || goal.dead || !goal.powered && !oneLayer() || run.player().dead()) {
             goal = null;
             return;
         }

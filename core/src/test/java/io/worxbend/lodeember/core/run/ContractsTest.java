@@ -317,7 +317,7 @@ class ContractsTest {
 
     @Test
     void finishingAtHomeSkipsTheClimbAndLeavingTheBasePausesTheCharge() {
-        try (Expedition run = RunRules.scenario("finale")) {
+        try (Expedition run = RunRules.finale(false)) {
             healthy(run, 3);
             assertEquals(RunPhase.SIEGE, run.phase());
             assertEquals(100, run.siegeLeft(), 0.2f);
@@ -328,6 +328,14 @@ class ContractsTest {
             healthy(run, 60);
             assertEquals(left, run.siegeLeft(), 0.03f);
             assertEquals("Back to the base", run.mission().task());
+        }
+    }
+
+    @Test
+    void theFirstSiegeIsShortAlsoForWhoIsAlreadyHome() {
+        try (Expedition run = RunRules.finale(true)) {
+            healthy(run, 3);
+            assertEquals(60, run.siegeLeft(), 0.2f);
         }
     }
 

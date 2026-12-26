@@ -159,7 +159,7 @@ final class PhaseSystem {
         tide.start();
         run.events().cue("sfx.wake", run.player().body().centerX(), run.player().body().centerY());
         if (run.atBase()) {
-            besiege(LONG_CHARGE);
+            besiege(run.spec().firstRun() ? FIRST_CHARGE : LONG_CHARGE);
         } else {
             enter(RunPhase.SURGE);
             run.director().mode(Director.Mode.FLIGHT);

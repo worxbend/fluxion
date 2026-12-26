@@ -46,7 +46,7 @@ public final class ContractTypes {
     private static final float SHIFT_BASE = 2.5f;
     private static final float[] SHIFT_SHARE = {0.15f, 0.20f, 0.25f};
     /** The guild pays for so many shifts. A good base can hold for ever, and must not be a mint. */
-    public static final int PAID_SHIFTS = 10;
+    public static final int PAID_SHIFTS = 6;
 
     private ContractTypes() {}
 

@@ -30,6 +30,13 @@ final class RunRules {
         return Scenarios.all().get(name).start(1);
     }
 
+    /** The quota is filled at the base, on the first expedition or a later one. */
+    static Expedition finale(boolean first) {
+        Scenario scene = Scenarios.all().get("finale");
+        RunSpec s = scene.spec();
+        return scene.withSpec(new RunSpec(s.seed(), s.contractId(), s.tier(), s.resourceId(), s.target(), s.hazard(), first)).start(1);
+    }
+
     static void idle(Expedition run, int ticks) {
         hold(run, 0, ticks);
     }

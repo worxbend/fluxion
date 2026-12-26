@@ -238,9 +238,9 @@ class OvertimeTest {
     }
 
     @Test
-    void theEleventhShiftPaysNothingAndTheBellSaysSo() {
+    void afterThePaidShiftsTheBellSaysThereIsNoMore() {
         try (Expedition run = held(SPEC)) {
-            shifts(run, 9);
+            shifts(run, ContractTypes.PAID_SHIFTS - 1);
             assertTrue(bell(run).prompt().startsWith("One more shift: +25 iron, "), bell(run).prompt());
             shifts(run, 1);
             assertEquals("One more shift: adds no pay; death loses all pay", bell(run).prompt());
@@ -248,7 +248,7 @@ class OvertimeTest {
             shifts(run, 1);
             assertTrue(events.contains(new GameEvent.Notice("msg.joy.shift_unpaid")));
             press(run, Base.ASCENDER);
-            assertEquals(ContractTypes.reward(SPEC).plus(ContractTypes.shiftPay(SPEC, 10)), run.summary().reward());
+            assertEquals(ContractTypes.reward(SPEC).plus(ContractTypes.shiftPay(SPEC, ContractTypes.PAID_SHIFTS)), run.summary().reward());
         }
     }
 

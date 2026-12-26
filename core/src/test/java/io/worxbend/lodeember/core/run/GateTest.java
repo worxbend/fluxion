@@ -177,6 +177,21 @@ class GateTest {
     }
 
     @Test
+    void aBiteDoesNotKeepABeginnerFromTheFirstTripHome() {
+        try (Expedition run = yard(true)) {
+            GateView g = gate(run, "gate.t1_a");
+            run.player().teleport(g.x(), g.y());
+            RunRules.idle(run, 2);
+            run.command(new Command.FuelGate(g.id(), "res.iron"));
+            run.command(new Command.Teleport("gate.base"));
+            RunRules.idle(run, 60);
+            run.player().damage(1, Damage.of(1, Damage.Kind.MELEE, 0));
+            RunRules.idle(run, 120);
+            assertTrue(run.atBase());
+        }
+    }
+
+    @Test
     void crankingKeepsItsProgress() {
         try (Expedition run = yard()) {
             GateView g = gate(run, "gate.t1_a");

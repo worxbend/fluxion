@@ -17,9 +17,9 @@ Still open after the second round (December 2026):
 
 - **The Mother Furnace** is a coin toss for the bot at best (see `docs/testing.md`), mostly fire and touch. It hardly dodges, so
   a person must play her before her numbers move again.
-- **Overtime pays well**: ten shifts bring about 5.9 reward tables. What that does to the building prices is not measured, and in
+- **Overtime pays well**: six paid shifts bring about 3.4 reward tables. What that does to the building prices is not measured, and in
   one world of tier 1 the enemies of late shifts hardly reached the player (`docs/design/game-design.md` 15).
-- **Skitterlings at the first gate** (seen once, up to 18 of them): each bite breaks the 1.5 s jump home.
+- **Skitterlings at the first gate** (seen once, up to 18 of them): each bite breaks the 1.5 s jump home, except on the first expedition.
 
 ## Builds
 

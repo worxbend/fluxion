@@ -40,7 +40,7 @@ class SiegeTest {
 
     @Test
     void theActsFollowTheChargeAndWaitWhileNobodyIsHome() {
-        try (Expedition run = RunRules.scenario("finale")) {
+        try (Expedition run = RunRules.finale(false)) {
             List<String> first = hold(run, 240);
             assertEquals(RunPhase.SIEGE, run.phase());
             assertEquals(1, first.size());
