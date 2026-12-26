@@ -94,18 +94,48 @@ class VitalsTest {
     void lavaHurtsAtOnceAndAsbestosHelps() {
         float plain = lava(new Stage());
         float woven = lava(new Stage().rank("up.fireproof"));
-        assertEquals(46 / 2f, plain, 4);
+        assertEquals(28 / 2f, plain, 3);
         assertEquals(plain * 0.6f, woven, 1);
+    }
+
+    @Test
+    void theMedbayAndCardsProtectFromHeatButNobodyIsFireproof() {
+        float plain = lava(new Stage());
+        Map<String, Integer> best = Map.of("bld.medbay", 5);
+        // Shares of what an unprotected player loses; the Medbay also adds health, so losses are counted, not health.
+        assertEquals(plain * 0.5f, lava(new Stage(RunSpec.first(1), best)), 1);
+        assertEquals(plain * 0.2f, lava(new Stage(RunSpec.first(1), best).rank("up.fireproof").rank("up.fireproof")), 1);
+    }
+
+    @Test
+    void aFireOnThePlayerBurnsDown() {
+        try (Stage s = new Stage()) {
+            float[] lost = new float[2];
+            for (int half = 0; half < 2; half++) {
+                float before = s.run.player().health();
+                for (int i = 0; i < 180; i++) {
+                    if (i % 60 == 0) {
+                        s.run.player().shield(0);
+                        hit(s, 0, Damage.Kind.FIRE, Status.BURNING);
+                    }
+                    s.ticks(1);
+                }
+                lost[half] = before - s.run.player().health();
+            }
+            assertEquals(10.8f, lost[0], 0.5f);
+            assertEquals(lost[0] * 0.4f, lost[1], 0.5f, "it never stops hurting, but it hurts less");
+        }
     }
 
     private static float lava(Stage s) {
         try (s) {
+            float full = s.run.player().health();
             for (int i = 0; i < 30; i++) {
                 s.fill(146, 316, 154, 320, Mat.LAVA).ticks(1);
             }
             assertTrue((s.run.player().status() & Status.BURNING) != 0);
             assertTrue(s.events.stream().filter(e -> e instanceof GameEvent.PlayerHurt).count() <= 2, "reported twice a second at most");
-            return 100 - s.run.player().health();
+            return full - s.run.player().health();
         }
     }
 

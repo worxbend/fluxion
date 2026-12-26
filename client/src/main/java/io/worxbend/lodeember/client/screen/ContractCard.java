@@ -89,7 +89,8 @@ final class ContractCard implements Disposable {
             row += 3;
             c.fill(x + 5, row - 2, 10, 10, Palette.BONE[1], 1);
             c.glyph(Glyph.ofResource(side.resourceId()), x + 6, row - 1);
-            c.text("Side job: " + side.units(), x + 18, row, Palette.LEATHER[3]);
+            c.text("Side job: " + side.units() + " " + Resources.ALL.get(side.resourceId()).name().toLowerCase(Locale.ROOT), x + 18, row,
+                    Palette.LEATHER[3]);
         } else if (roomy && spec.firstRun()) {
             c.text("With a guide", x + 6, row + 3, Palette.EMBER[2]);
         }

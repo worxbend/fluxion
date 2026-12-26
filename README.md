@@ -115,9 +115,9 @@ and arm64 machines and put them on a draft release.
 What has been tried so far:
 
 - **amd64**: all three packages were run on one Linux machine with software drawing and no sound device.
-- **arm64**: built on amd64. The program inside the packages took a correct picture under emulation (QEMU). No package has
-  been started on a real arm64 machine yet.
-- **The workflows** in `.github/` have not run yet.
+- **arm64**: the game itself is built, tested and photographed on a real arm64 machine by every push to `main`. The arm64
+  packages have only been run under emulation (QEMU).
+- **The release workflow** has not run yet.
 
 ## Licence
 

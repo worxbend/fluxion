@@ -420,7 +420,7 @@ No information is carried by colour alone. Even with flash reduction off, no ful
 | `sfx.jump` / `sfx.land` | N LP(1200>400/.08) e(.002,.08) / O(sine 120>50/.08) e(.001,.1) + N LP(500) e(.001,.06) |
 | `sfx.jet_loop` | N LP(700 + 200 wobble at 11 Hz) + O(saw 58) x.2, loop .8 s; pitch +15% as fuel runs out |
 | `sfx.jet_empty` | 3 x N BP(1400,4) e(.001,.02) @0, .07, .15 |
-| `sfx.drill_idle_loop` / `sfx.drill_bite_loop` | O(saw 92) LP(900) with 23 Hz tremolo / same + N BP(by rock: loam 500, stone 1500, ice 3000, quartz 3800; 3), drive 2 |
+| `sfx.drill_idle_loop` / `sfx.drill_bite_loop` | O(saw 92) LP(900) with 23 Hz tremolo / same + N BP(by rock: loam 500, stone 1500, ice 2600, quartz 2900; the last two quieter; 3), drive 2 |
 | `sfx.ore_chip`* (`pick_stone`) | N BP(2600,4) e(.001,.05) x.9 + O(sine 1870) e(.001,.05) x.25 + O(tri 240>110/.05) e(.001,.08) x.7 |
 | `sfx.pickup`* | O(tri A5) e(.002,.2) + O(tri E6) @.055; combo raises along D dorian, up to 8 steps |
 | `sfx.glimmer` | O(sine 1760>2100/.05) e(.001,.06), quiet; same rising scale |

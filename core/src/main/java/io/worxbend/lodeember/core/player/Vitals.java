@@ -31,6 +31,14 @@ final class Vitals {
     /** Burning or corroding on after leaving the flames or the acid hurts a player less than it hurts an enemy. */
     private static final float AFTERBURN = 0.6f;
     private static final float ACID_SHARE = 0.4f;
+    /** Touching lava, flames or embers: enough to jump out again and remember it. */
+    private static final float HEAT_SHARE = 0.6f;
+    /** A fire on the player burns down: after this many seconds without a break it only does {@link #EMBERS} of its damage. */
+    private static final float BURNS_DOWN = 3;
+    private static final float EMBERS = 0.4f;
+    private static final float LEAST_FIRE = 0.2f;
+    /** Chance per tick to light something touched. Higher, and the player keeps relighting themself. */
+    private static final float SPREAD = 0.05f;
     /** Oil doubles how fast others burn, and makes it half as bad again for the player. */
     private static final float OIL_RELIEF = 0.75f;
     /** No single blast takes more than this share of full health: bad luck may hurt, but it needs a second mistake to kill. */
@@ -54,6 +62,8 @@ final class Vitals {
     /** Ticks since the last hit, for the hurt pose. */
     int sinceHit = 1000;
     private float air;
+    /** Seconds the player has been burning without a break. */
+    private float alight;
     /** Seconds since anything hurt. */
     private float unhurt;
     /** Seconds after a revive in which nothing hurts at all. */
@@ -107,18 +117,24 @@ final class Vitals {
 
     private void materials(float dt) {
         effects.tick(body, dt);
-        float fireTaken = ctx.stats().get(Stat.FIRE_TAKEN);
+        float fireTaken = fireTaken();
         int mat = effects.contactMat();
         boolean hot = Materials.is(mat, Materials.HOT);
         if (mat != Mat.STEAM || ctx.stats().rank("up.iron_lungs") == 0) {
-            wear(effects.contactDamage() * (hot ? fireTaken : 1), Damage.Kind.FIRE);
+            wear(effects.contactDamage() * (hot ? fireTaken * HEAT_SHARE : 1), Damage.Kind.FIRE);
         }
         wear(effects.acidDamage() * ACID_SHARE, Damage.Kind.ACID);
-        float burn = effects.burnDamage() * AFTERBURN * (effects.has(Status.OILED) ? OIL_RELIEF : 1) * fireTaken;
+        float burn = effects.burnDamage() * AFTERBURN * (effects.has(Status.OILED) ? OIL_RELIEF : 1) * fireTaken * (alight > BURNS_DOWN ? EMBERS : 1);
+        alight = effects.has(Status.BURNING) ? alight + dt : 0;
         if (ctx.stats().rank("up.ember_heart") > 0) {
             burn = Math.min(burn, barrier + Math.max(0, health - EMBER_HEART_FLOOR));
         }
         wear(burn, Damage.Kind.FIRE);
+    }
+
+    /** Heat protection from the base and from cards adds up, but nobody becomes fireproof. */
+    private float fireTaken() {
+        return Math.max(LEAST_FIRE, ctx.stats().get(Stat.FIRE_TAKEN));
     }
 
     private void breathe(float dt) {
@@ -154,7 +170,7 @@ final class Vitals {
 
     /** A burning body lights what it brushes against. */
     private void spreadFire() {
-        if (effects.has(Status.BURNING) && rng.chance(0.2f)) {
+        if (effects.has(Status.BURNING) && rng.chance(SPREAD)) {
             int x = (int) body.x + rng.between(-1, body.w);
             int y = (int) body.y + rng.between(-1, body.h);
             Kindle.at(ctx.world(), x, y, 1, 1);
@@ -202,7 +218,7 @@ final class Vitals {
             body.onGround = false;
         }
         float amount = d.amount() * effects.taken(d.kind())
-                * (d.kind() == Damage.Kind.FIRE ? ctx.stats().get(Stat.FIRE_TAKEN) : 1);
+                * (d.kind() == Damage.Kind.FIRE ? fireTaken() : 1);
         if (amount <= 0) {
             return;
         }

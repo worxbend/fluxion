@@ -25,11 +25,13 @@ import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.Status;
 import io.worxbend.lodeember.core.enemy.EnemyTypes;
+import io.worxbend.lodeember.core.meta.Resources;
 import io.worxbend.lodeember.core.meta.SideJob;
 import io.worxbend.lodeember.core.phys.Body;
 import io.worxbend.lodeember.core.player.Tools;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -311,7 +313,7 @@ final class Hud {
         if (side != null && run.phase() != RunPhase.BRIEF) {
             int have = m.sideDone();
             boolean done = have >= side.units();
-            String text = done ? "Side job done" : "Side job " + have + "/" + side.units();
+            String text = done ? "Side job done" : "Side job: " + Resources.ALL.get(side.resourceId()).name().toLowerCase(Locale.ROOT) + " " + have + "/" + side.units();
             int wide = PixelFont.width(text) + 11;
             c.fill(x + w - wide - 3, y - 2, wide + 6, 11, Palette.INK[0], 0.55f);
             c.glyph(done ? Glyph.CHECK : Glyph.ofResource(side.resourceId()), x + w - wide, y);

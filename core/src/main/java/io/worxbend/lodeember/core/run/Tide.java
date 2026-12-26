@@ -8,6 +8,10 @@ import io.worxbend.lodeember.core.phys.Body;
 /** {@code evt.ember_tide}: the lava front that climbs from the deep, game-design.md section 15. */
 final class Tide {
     private static final float SPEED = 22;
+    /** Close behind the player it climbs slower: it drives, and only catches somebody who stops. */
+    private static final float SLOWEST = 10;
+    private static final float CLOSE = 150;
+    private static final float FAR = 600;
     private static final int DEEPEST = 6000;
     private static final int BELOW_PLAYER = 700;
     /** It stops this far under the base. */
@@ -61,10 +65,15 @@ final class Tide {
             return;
         }
         int from = y();
-        front = Math.max(Math.min(front, ctx.layout().groundY() + STOP), front - SPEED * dt);
+        front = Math.max(Math.min(front, ctx.layout().groundY() + STOP), front - speed() * dt);
         if (y() < from) {
             Flood.rows(ctx.world(), y(), from, Mat.LAVA);
         }
+    }
+
+    private float speed() {
+        float gap = front - ctx.player().body().footY();
+        return SLOWEST + (SPEED - SLOWEST) * Math.clamp((gap - CLOSE) / (FAR - CLOSE), 0, 1);
     }
 
     /** Everything under the starting line drowns while the front still waits, some rows a tick, far out of sight. */

@@ -59,8 +59,8 @@ final class SoundTable {
         loop("drill_idle_loop", REST, 0.3, s -> motor(s));
         loop("drill_bite_loop", REST, 0.42, s -> bite(s, 1500));
         loop("drill_soft_loop", REST, 0.4, s -> bite(s, 500));
-        loop("drill_ice_loop", REST, 0.4, s -> bite(s, 3000));
-        loop("drill_hard_loop", REST, 0.42, s -> bite(s, 3800));
+        loop("drill_ice_loop", REST, 0.32, s -> bite(s, 2600));
+        loop("drill_hard_loop", REST, 0.32, s -> bite(s, 2900));
         once("ore_chip", REST, 3, 0.45, SoundTable::chip);
         once("pickup", REST, 1, 0.4, s -> bell(s, 81, 0.2).add(bell(s, 88, 0.22), 1, 0.055));
         once("glimmer", REST, 1, 0.16, s -> s.osc(SINE, 0.1, sweep(1760, 2100, 0.05), hit(0.001, 0.06)));

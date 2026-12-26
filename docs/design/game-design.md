@@ -18,7 +18,7 @@ Status: design baseline for the first build. All numbers are starting values to 
 | Loop | What the player does | What drives it |
 |---|---|---|
 | **30 seconds** | Spot a glint, dig or fly to it, decide *how* to take it (drill, soak, melt, blast), fight what the noise brought, sweep up nuggets and glimmer | Material reactions; the bag filling; the swarm horn |
-| **10 minutes** (one expedition is 12 to 18) | Pick a contract, descend, power a gate, fill the bag, hop home, bank and upgrade, go deeper, finish the objective, outrun the ember tide, hold the pad | "One more vein" against a rising threat clock and an unbanked bag |
+| **10 minutes** (one expedition; the test bot, which goes straight for the goal, wins in 4 to 12) | Pick a contract, descend, power a gate, fill the bag, hop home, bank and upgrade, go deeper, finish the objective, outrun the ember tide, hold the pad | "One more vein" against a rising threat clock and an unbanked bag |
 | **10 hours** (about 40 expeditions) | Raise the Hearth from 1 to 5, open deeper contracts, unlock 6 weapons, 4 tools and 6 structures, kill the Mother Furnace, then climb Hazard levels | Each base level needs ore from a deeper biome, and each deeper biome is more reactive |
 
 ### What makes it distinct
@@ -68,7 +68,7 @@ Feel rules: input acts on the next tick; loose powder up to 6 px deep is walked 
 
 | Id | Cause | Effect | Ends |
 |---|---|---|---|
-| `fx.burning` | fire, lava, ember | 6 damage/s, ignites flammable cells touched | 3 s, or at once in water; the player takes 60% of it, 45% of the doubled rate while oiled |
+| `fx.burning` | fire, lava, ember | 6 damage/s, ignites flammable cells touched | 3 s, or at once in water; the player takes 60% of it (45% of the doubled rate while oiled), and after 3 s without a break only 40% of that: a fire on the player burns down |
 | `fx.oiled` | touching oil | burning lasts and hurts x2 | 8 s, or water |
 | `fx.wet` | water | fire immunity for 1 s; arc damage taken and dealt x1.5 | 5 s |
 | `fx.chilled` | cryo, rimeglass burst, cold water in T3 | speed -35%, fuel regen -50% | 3 s, or near fire |
@@ -105,7 +105,7 @@ Each entry is behaviour the simulation must provide. The technical design owns r
 | `mat.water` | liquid | - | douses fire; meets lava: basalt + steam; conducts arc |
 | `mat.oil` | liquid | - | floats on water; burns 2 s per cell and spreads fast |
 | `mat.acid` | liquid | - | eats solids except obsidian, quartz, bedrock and built metal; 1 acid cell removes about 2 cells; dries up within seconds on bedrock and built metal |
-| `mat.lava` | liquid | - | slow; ignites, melts ice and gold; 40 damage/s on contact |
+| `mat.lava` | liquid | - | slow; ignites, melts ice and gold; 40 damage/s on contact, 24 to the player |
 | `mat.cryo` | liquid | - | freezes water to ice and lava to obsidian; boils off in 6 s |
 | `mat.molten_gold` | liquid | - | flows at half water speed; 20 damage/s; sets to `mat.gold` after 12 s away from heat |
 | `mat.ichor` | liquid | - | enemy blood; harmless, stains, dries in 20 s |
@@ -282,7 +282,7 @@ Every building's level is capped by the Hearth level. Upgrades apply immediately
 | `bld.vault` | Vault | 1 | bag 100 / 140 / 180 / 220 / 260; pickup radius 28 / 32 / 36 / 40 / 48 |
 | `bld.forge` | Forge | 1 | weapon damage +0 / 10 / 20 / 35 / 50%; unlocks weapon recipes |
 | `bld.workshop` | Workshop | 1 | drill 1100 / 1450 / 1850 / 2350 / 3000 E/s; unlocks tool recipes |
-| `bld.medbay` | Medbay | 0 | max health 110 / 120 / 135 / 150 / 170; base healing 10 / 15 / 20 / 30 / 40 per s. Level 3: one revive per run at 40% health |
+| `bld.medbay` | Medbay | 0 | max health 110 / 120 / 135 / 150 / 170; base healing 10 / 15 / 20 / 30 / 40 per s. Level 3: one revive per run at 40% health. Damage from heat -0 / 15 / 30 / 40 / 50%; with cards it never falls below 20% |
 | `bld.gatehouse` | Gatehouse | 1 | gate fuel 20 / 16 / 12 / 8 / 4 units; crank time 20 / 18 / 15 / 12 / 9 s. Level 2: gates show on the map within 600 px. Level 4: recall loses 25% instead of 50% |
 | `bld.drafting` | Drafting Hall | 0 | unlocks structures; structure cost -0 / 0 / 10 / 20 / 30% |
 | `bld.ramparts` | Ramparts | 0 | siege defences: 1 / 2 / 3 / 4 / 4 auto turrets on the pad, with x1 / 1 / 1.3 / 1.6 / 2.2 turret damage; walls 200 / 300 / 450 / 650 / 900 health |
@@ -432,7 +432,7 @@ Run states: `BRIEF -> DEPLOY -> OBJECTIVE -> SURGE -> SIEGE -> EXTRACTED`, with 
 
 1. **Warning.** At 80% of the objective the ground rumbles and the HUD says "Finishing this will wake the Deep". The player decides when to finish.
 2. **Surge** (`evt.surge`). All gates lose power. They can be restarted only by cranking, with the Gatehouse crank time. The director switches to permanent Build at x1.1.
-3. **Ember tide** (`evt.ember_tide`). A lava front starts at y = min(6000, player y + 700). It waits max(10, 40 - gap / 22) seconds, where gap is its distance to the player, so the player always has at least 40 s where they stand. Then it rises 22 px/s and stops at y = 640. Submerged gates are dead. The front is drawn as a glow with falling ash well before it arrives. Contact counts as lava. Climbing by jetpack beats it on an open route; stopping to drill basalt does not.
+3. **Ember tide** (`evt.ember_tide`). A lava front starts at y = min(6000, player y + 700). It waits max(10, 40 - gap / 22) seconds, where gap is its distance to the player, so the player always has at least 40 s where they stand. Then it rises 22 px/s, slowing down to 10 px/s as it gets from 600 to 150 px behind the player (a climb under attack makes about 13), and stops at y = 640. Submerged gates are dead. The front is drawn as a glow with falling ash well before it arrives. Contact counts as lava. Climbing by jetpack beats it on an open route; stopping to drill basalt does not.
 4. **Siege** (`evt.siege`). At the base, start the Ascender with E. It charges for 75 s while the safe zone is down. Director budget: 1.25x the current rate, at least 100 points in total, using the spawn mix and tier factors of the contract's tier, from both sides of the surface and from below. The player has to survive and stay, not clear the field. Ramparts and the player's own structures matter here; the bank may pay for structures. Leaving the 420 px base pauses the charge.
 5. **Extraction.** Board (E). The bag is banked, the reward and Seals are paid, and the summary shows ore by method (drilled, melted, blasted, lost to fire), kills and the seed.
 

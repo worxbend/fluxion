@@ -32,7 +32,7 @@ public final class Buildings {
         add("bld.medbay", "Medbay", "Health and healing",
                 costs("40 Fe 20 Co", "70 Fe 40 Co", "120 Fe 40 Au 30 Bs", "160 Fe 60 Au 50 Rg", "210 Fe 90 Au 50 Em"),
                 levels(set(Stat.MAX_HEALTH, 110, 120, 135, 150, 170), set(Stat.BASE_HEAL, 10, 15, 20, 30, 40),
-                        set(Stat.REVIVES, 0, 0, 1, 1, 1)));
+                        set(Stat.REVIVES, 0, 0, 1, 1, 1), percent(Stat.FIRE_TAKEN, 0, -0.15f, -0.30f, -0.40f, -0.50f)));
         add("bld.gatehouse", "Gatehouse", "Cheaper, faster gates",
                 costs("start", "70 Fe 50 Co", "120 Fe 50 Au 30 Bs", "170 Fe 80 Au 50 Rg", "220 Fe 110 Au 60 Em"),
                 levels(set(Stat.GATE_FUEL, 20, 16, 12, 8, 4), set(Stat.GATE_CRANK, 20, 18, 15, 12, 9),

@@ -20,7 +20,7 @@ final class Texts {
 
     private static final Map<Stat, String> STATS = Map.ofEntries(
             Map.entry(Stat.MAX_HEALTH, "Health"), Map.entry(Stat.BASE_HEAL, "Healing per second"), Map.entry(Stat.REVIVES, "Revives per run"),
-            Map.entry(Stat.BAG, "Bag"), Map.entry(Stat.PICKUP_RADIUS, "Pickup reach"), Map.entry(Stat.WEAPON_DAMAGE, "Weapon damage"),
+            Map.entry(Stat.FIRE_TAKEN, "Damage from heat"), Map.entry(Stat.BAG, "Bag"), Map.entry(Stat.PICKUP_RADIUS, "Pickup reach"), Map.entry(Stat.WEAPON_DAMAGE, "Weapon damage"),
             Map.entry(Stat.DRILL_POWER, "Drill power"), Map.entry(Stat.REROLLS, "Card rerolls per run"), Map.entry(Stat.GATE_FUEL, "Gate fuel"),
             Map.entry(Stat.GATE_CRANK, "Seconds to crank"), Map.entry(Stat.RECALL_LOSS, "Lost by a recall"),
             Map.entry(Stat.STRUCTURE_COST, "Price of structures"), Map.entry(Stat.RAMPART_TURRETS, "Turrets in the siege"),

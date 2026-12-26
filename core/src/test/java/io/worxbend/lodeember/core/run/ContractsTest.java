@@ -287,10 +287,10 @@ class ContractsTest {
             assertEquals(1024, run.tideY(), "it waits first");
             healthy(run, 13 * 60);
             int close = run.tideY();
-            assertTrue(close > 680 && close < 790, "at " + close);
+            assertTrue(close > 780 && close < 900, "at " + close);
             healthy(run, 8 * 60);
-            assertTrue(run.tideY() > 680, "held once for a player who does not get away, at " + run.tideY());
-            healthy(run, 20 * 60);
+            assertTrue(run.tideY() > 680, "slow when close, and held once for a player who does not get away, at " + run.tideY());
+            healthy(run, 45 * 60);
             assertEquals(576, run.tideY());
             assertEquals(Mat.LAVA, run.world().mat(run.layout().shaftX(), 600));
             assertEquals(Mat.STONE, run.world().mat(200, 900), "rock stays");
