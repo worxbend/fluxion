@@ -5,6 +5,7 @@ import io.worxbend.lodeember.core.gen.Layout;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.phys.Debris;
 import java.util.List;
+import java.util.Map;
 
 /** Read access to a running expedition, for drawing, sound and the interface. Read between ticks, on the same thread. */
 public interface RunView {
@@ -86,6 +87,11 @@ public interface RunView {
 
     /** Seconds left on the Ascender during the siege, else 0. */
     float siegeLeft();
+
+    /** What the sealed mission crate holds, by resource; empty while there is none. Safe at the base, lost by leaving from elsewhere. */
+    default Map<String, Integer> crate() {
+        return Map.of();
+    }
 
     /** Assist chosen before the run: factor on all damage to the player, 1 for none. */
     default float damageTaken() {

@@ -375,6 +375,11 @@ public final class Expedition implements Run, RunContext {
     }
 
     @Override
+    public Map<String, Integer> crate() {
+        return phases.crate();
+    }
+
+    @Override
     public float damageTaken() {
         return damageTaken;
     }

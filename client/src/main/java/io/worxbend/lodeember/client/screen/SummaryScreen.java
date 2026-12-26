@@ -10,11 +10,14 @@ import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.api.RunSummary;
+import io.worxbend.lodeember.core.api.RunView;
 import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.ResourceDef;
 import io.worxbend.lodeember.core.meta.Resources;
+import io.worxbend.lodeember.core.phys.Body;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -31,14 +34,28 @@ public final class SummaryScreen extends UiScreen {
      * @param lost what was in the bag of a failed run
      * @param damageTaken the assist, 1 for none
      * @param next what to buy or save for, see {@link Goals#next}, or null
+     * @param crate the sealed crate is among the lost
      * @param own the one thing in hand that can hurt its owner, see {@link Causes#own}
      */
     record Outcome(RunPhase end, RunSpec spec, RunSummary summary, Map<String, Integer> lost, Map<String, Integer> vault, long ticks,
-            String own, String next, float damageTaken) {
+            String own, String next, float damageTaken,
+            boolean crate) {
         static Outcome of(Run run) {
-            Map<String, Integer> bag = run.phase() == RunPhase.EXTRACTED ? Map.of() : Map.copyOf(run.bag().contents());
-            return new Outcome(run.phase(), run.spec(), run.summary(), bag, Map.copyOf(run.profile().bank()), run.tick(),
-                    Causes.own(run.player()), Goals.next(run.profile()), run.damageTaken());
+            Map<String, Integer> gone = new HashMap<>();
+            Map<String, Integer> crate = crateLost(run);
+            if (run.phase() != RunPhase.EXTRACTED) {
+                gone.putAll(run.bag().contents());
+                crate.forEach((ore, n) -> gone.merge(ore, n, Integer::sum));
+            }
+            return new Outcome(run.phase(), run.spec(), run.summary(), Map.copyOf(gone), Map.copyOf(run.profile().bank()), run.tick(),
+                    Causes.own(run.player()), Goals.next(run.profile()), run.damageTaken(), !crate.isEmpty());
+        }
+
+        /** The sealed crate goes with whoever dies, or leaves from anywhere but the base. */
+        static Map<String, Integer> crateLost(RunView run) {
+            Body b = run.player().body();
+            boolean safe = run.phase() == RunPhase.EXTRACTED || run.phase() == RunPhase.ABANDONED && run.layout().inBase(b.centerX(), b.footY());
+            return safe ? Map.of() : run.crate();
         }
 
         /** Shown once the last thing in the mountain is dead on its hardest day. */
@@ -172,7 +189,7 @@ public final class SummaryScreen extends UiScreen {
         if (out.end() == RunPhase.EXTRACTED) {
             row = list(c, "Reward", out.summary().reward().units(), right, row, x + w - 8, Palette.FUNGUS[2]) + 5;
         } else if (!out.lost().isEmpty()) {
-            row = list(c, "Lost with the bag", out.lost(), right, row, x + w - 8, Palette.FLESH[3]) + 5;
+            row = list(c, out.crate() ? "Lost: the bag and the crate" : "Lost with the bag", out.lost(), right, row, x + w - 8, Palette.FLESH[3]) + 5;
         }
         list(c, out.end() == RunPhase.EXTRACTED ? "In the Vault" : "Safe in the Vault", out.vault(), right, row, x + w - 8, Palette.INK[1]);
         int y1 = y + 25 + (counted() ? table.size() : 0) * step;

@@ -78,6 +78,10 @@ abstract class UiScreen implements Screen {
             arrange();
         }
         backdrop(c);
+        if (services.screens().top() != this) {
+            // Below another menu only its backdrop shows: two lists of words over each other read as neither.
+            return;
+        }
         float open = services.settings().reduceMotion ? 1 : Math.min(1, (age + 1) / OPEN_TICKS);
         c.ease(open, Math.round((1 - open) * 4));
         paint(c);

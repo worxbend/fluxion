@@ -6,9 +6,12 @@ import io.worxbend.lodeember.client.gfx.Palette;
 import io.worxbend.lodeember.client.gfx.PixelFont;
 import io.worxbend.lodeember.core.api.Command;
 import io.worxbend.lodeember.core.api.Run;
+import io.worxbend.lodeember.core.meta.Resources;
 import io.worxbend.lodeember.core.meta.UpgradeDef;
 import io.worxbend.lodeember.core.meta.Upgrades;
 import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
 
 /** Menu on the left, what this run has made of the player on the right. */
 public final class PauseScreen extends UiScreen {
@@ -48,8 +51,10 @@ public final class PauseScreen extends UiScreen {
     static String loss(Run run) {
         boolean home = run.layout().inBase(run.player().body().centerX(), run.player().body().footY());
         int units = run.bag().contents().values().stream().mapToInt(Integer::intValue).sum();
-        String bag = units == 0 ? "Your bag is empty." : home ? "Your bag is banked first: " + units + " units."
-                : "You lose the " + units + " units in your bag.";
+        String crate = home || run.crate().isEmpty() ? "" : " and the sealed crate: " + run.crate().entrySet().stream()
+                .map(e -> e.getValue() + " " + Resources.ALL.get(e.getKey()).name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(", "));
+        String bag = units == 0 && !crate.isEmpty() ? "You lose" + crate.substring(4) + "." : units == 0 ? "Your bag is empty." : home ? "Your bag is banked first: " + units + " units."
+                : "You lose the " + units + " units in your bag" + crate + ".";
         return "The contract fails and pays nothing. " + bag + " What is in the Vault, and all you have built, stays.";
     }
 
@@ -66,8 +71,10 @@ public final class PauseScreen extends UiScreen {
     @Override
     void paint(Canvas c) {
         int x = c.w() * 40 / Canvas.W;
+        int up = c.h() * 70 / Canvas.H;
+        c.panel(x - 12, up - 8, PixelFont.width("Leave the expedition") + 26, Math.min(150, c.h() - up + 4));
         c.text("Paused", x, c.h() * 70 / Canvas.H, Palette.EMBER[5], 2);
-        c.label(run.mission().title(), x, c.h() * 70 / Canvas.H + 20, Palette.BONE[3]);
+        c.text(PixelFont.fit(run.mission().title(), PixelFont.width("Leave the expedition") + 6), x, up + 20, Palette.BONE[3]);
         List<UpgradeDef> owned = Upgrades.ALL.all().stream().filter(u -> run.stats().rank(u.id()) > 0).toList();
         int w = Math.min(214, c.w() / 2 - 10);
         int left = c.w() - w - 14;

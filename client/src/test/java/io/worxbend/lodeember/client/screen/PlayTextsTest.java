@@ -226,6 +226,22 @@ class PlayTextsTest {
     }
 
     @Test
+    void theSealedCrateIsNamedWhereItIsLost() {
+        Staged s = new Staged(real).with("bag", new Bag(Map.of("res.iron", 40), 40, 100)).with("crate", Map.of("res.iron", 60));
+        assertFalse(PauseScreen.loss(s.run()).contains("crate"), "safe at the base");
+        assertTrue(SummaryScreen.Outcome.of(s.with("phase", RunPhase.FAILED).run()).crate());
+        assertFalse(SummaryScreen.Outcome.of(s.with("phase", RunPhase.ABANDONED).run()).crate());
+        real.player().teleport(arena.baseX() + 300, arena.groundY());
+        assertTrue(PauseScreen.loss(s.run()).contains("You lose the 40 units in your bag and the sealed crate: 60 iron."), PauseScreen.loss(s.run()));
+        SummaryScreen.Outcome left = SummaryScreen.Outcome.of(s.run());
+        assertEquals(Map.of("res.iron", 100), left.lost());
+        assertTrue(left.crate());
+        s.with("bag", new Bag(Map.of(), 0, 100));
+        assertTrue(PauseScreen.loss(s.run()).contains("You lose the sealed crate: 60 iron."), PauseScreen.loss(s.run()));
+        assertEquals(Map.of(), SummaryScreen.Outcome.of(s.with("phase", RunPhase.EXTRACTED).run()).lost());
+    }
+
+    @Test
     void hintsFitTheScreenWithLargeText() {
         Bindings bindings = new Bindings();
         for (String text : new Hints(real, _ -> { }).texts()) {

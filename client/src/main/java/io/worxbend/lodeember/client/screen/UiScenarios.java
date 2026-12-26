@@ -88,6 +88,9 @@ public final class UiScenarios {
         SCREENS.put("ui-leave", "What leaving costs");
         SCREENS.put("ui-briefing", "The board at the base");
         SCREENS.put("ui-handbook", "How to play, first page");
+        SCREENS.put("ui-handbook-creatures", "Handbook, creatures");
+        SCREENS.put("ui-handbook-tools", "Handbook, tools and building");
+        SCREENS.put("ui-handbook-controls", "Handbook, controls");
         SCREENS.put("ui-handbook-ores", "How to play, ores");
         SCREENS.put("ui-first-shift", "What a newcomer reads before the first drop");
         SCREENS.put("ui-hearth", "Hearth panel");
@@ -129,10 +132,10 @@ public final class UiScenarios {
             case "summary" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.FAILED, spec,
                     new RunSummary(Map.of("DRILLED", 142, "BLASTED", 19), 12, 64, 87, Cost.FREE, 0, "enm.skitterling",
                             Map.of("enm.skitterling", 64, "mat.fire", 22, "self", 11, "mat.acid", 4)),
-                    Map.of("res.iron", 41, "res.gold", 17, "res.blastspar", 9, "res.coal", 3), veteran().bank(), 60 * 731, null, Goals.next(veteran()), 0.5f));
+                    Map.of("res.iron", 41, "res.gold", 17, "res.blastspar", 9, "res.coal", 3), veteran().bank(), 60 * 731, null, Goals.next(veteran()), 0.5f, true));
             case "ui-extracted" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.EXTRACTED, board(seed).get(2),
                     new RunSummary(Map.of("DRILLED", 181, "MELTED", 66, "BLASTED", 48, "RIG", 40, "SHOT", 6), 23, 341, 412,
-                            ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343, null, Goals.next(veteran().withBank(Map.of("res.iron", 300))), 1));
+                            ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343, null, Goals.next(veteran().withBank(Map.of("res.iron", 300))), 1, false));
             case "ui-ending" -> new EndingScreen(services, 60 * 1711);
             case "ui-first" -> new FirstStartScreen(services);
             case "ui-loading" -> new LoadingScreen(services, spec, veteran(), (_, progress) -> {
@@ -144,6 +147,9 @@ public final class UiScenarios {
                     () -> { });
             case "ui-records" -> over(services, new RecordsScreen(services, veteran()));
             case "ui-handbook" -> over(services, new HandbookScreen(services, true));
+            case "ui-handbook-creatures" -> over(services, new HandbookScreen(services, true, HandbookScreen.Page.CREATURES));
+            case "ui-handbook-tools" -> over(services, new HandbookScreen(services, true, HandbookScreen.Page.TOOLS));
+            case "ui-handbook-controls" -> over(services, new HandbookScreen(services, true, HandbookScreen.Page.CONTROLS));
             case "ui-handbook-ores" -> over(services, new HandbookScreen(services, true, HandbookScreen.Page.ORES));
             case "ui-first-shift" -> new LoadingScreen(services, RunSpec.first(seed), Profile.fresh(seed), (_, progress) -> {
                 progress.accept(0.6);
@@ -383,7 +389,10 @@ public final class UiScenarios {
             }
             case "ui-levelup" -> s.with("offer", List.of(new Card("up.blood_iron", 2), new Card("up.conductor", 1), new Card("up.rock_shield", 1)));
             case "ui-pause" -> top = p -> new PauseScreen(services, p);
-            case "ui-leave" -> top = p -> new ConfirmScreen(services, "Leave now?", PauseScreen.loss(p.run()), "Leave", () -> { });
+            case "ui-leave" -> {
+                s.with("crate", Map.of("res.iron", 60));
+                top = p -> new ConfirmScreen(services, "Leave now?", PauseScreen.loss(p.run()), "Leave", () -> { });
+            }
             case "ui-briefing" -> top = p -> new BriefingScreen(services, p.run());
             case "ui-build" -> { }
             case "ui-recipe" -> top = p -> looking(new BuildingScreen(services, p, "bld.forge"), "wpn.flamer");
