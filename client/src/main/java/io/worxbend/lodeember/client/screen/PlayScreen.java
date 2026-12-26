@@ -260,13 +260,16 @@ public final class PlayScreen implements Screen {
 
     /** Says that the last save failed, over whatever is open, until it works or the player moves on. */
     static void unsaved(Services services, String text) {
-        services.screens().push(new ConfirmScreen(services, "Not saved yet", text, "Try again", "Go on", () -> {
+        ConfirmScreen question = new ConfirmScreen(services, "Not saved yet", text, "Try again", "Go on", () -> {
             services.screens().pop();
             if (!services.saves().retry()) {
                 services.audio().ui("sfx.ui_deny");
                 unsaved(services, "Still refused. Is the disk full, or another copy of the game open? Your progress is kept while this one runs.");
             }
-        }));
+        });
+        // Unlike other questions, yes is the safe answer here.
+        question.buttons.focus("yes");
+        services.screens().push(question);
     }
 
     @Override
