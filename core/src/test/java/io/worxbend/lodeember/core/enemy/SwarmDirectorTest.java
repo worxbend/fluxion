@@ -18,8 +18,10 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 /** The numbers of game-design.md section 10. */
+@Timeout(300)
 class SwarmDirectorTest {
     /** Lets time pass for the director alone. What it sends is taken away at once. */
     private static void pass(Cave c, float seconds) {
