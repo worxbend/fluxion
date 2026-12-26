@@ -73,7 +73,8 @@ those in bold go unnoticed.
 | Screen | - | extends `UiScreen` | `UiScenarios` entry, for captures |
 | Setting | field in `Settings` | read it where used, never cache it | row in `SettingsScreen`; **value limits in `SettingsFile.set`** |
 | Sound | `SoundTable` line | `events().cue("sfx.x", x, y)` | caption in `RunAudio.cue` if it warns |
-| Notice | `Texts.MESSAGES` | `run.notice("msg.x")` | - |
+| Notice | `Texts.MESSAGES` | `run.notice("msg.x")` | `Notices.rank`: a warning must not be taken for praise, praise (`msg.joy.`) may be dropped |
+| Building or price | `Buildings` | `Purchases.building` is the one rule for the base and the summary | - |
 | Hint | `Hints` | condition and done-condition | under 60 characters, one at a time |
 
 `ContentTest.countsMatchTheDesign` pins the size of every table: raise the count and add the row to `game-design.md` in
@@ -104,7 +105,7 @@ code around you. Text in the game: sentence case, plain words, keys as `{ACTION}
 ## The loop
 
 1. One question, for example "can a new player tell why they died?". Write down how you will know.
-2. Baseline: `scripts/bench.sh 201 4 "msn.first 1 0" "msn.haul 2 0"`, or a played session with sheets.
+2. Baseline (last reference: the table in `docs/testing.md`): `scripts/bench.sh 201 4 "msn.first 1 0" "msn.haul 2 0"`, or a played session with sheets.
 3. Change one thing, with a unit test or a scenario.
 4. Targeted test: `./gradlew :core:test --tests '*ArsenalTest'` (or `:client:test`), limited as above.
 5. Look: `scripts/capture.sh --scenario NAME --frames 120 --screenshot captures/x.png`, or
