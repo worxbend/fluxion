@@ -46,6 +46,8 @@ final class MachineArt {
         book.still("poi.shrine", "open", 8, 1, f -> shrine(f, false));
         book.still("prop.ascender", "", 60, 1, _ -> tower());
         book.still("prop.ascender.lift", "", 60, 1, _ -> lift());
+        book.still("prop.bell", "", 60, 1, _ -> bell(0));
+        book.still("prop.bell", "work", 6, 4, f -> bell(f == 1 ? 1 : f == 3 ? -1 : 0));
     }
 
     // ---- gates
@@ -298,6 +300,25 @@ final class MachineArt {
         }
         r.lit(5, 6, Palette.EMBER[4]);
         r.lit(13, 7, Palette.EMBER[4]);
+        r.outline();
+        return r;
+    }
+
+    /** The shift bell on its post. @param swing px to the side at its lip */
+    private static Raster bell(int swing) {
+        Raster r = new Raster(14, 18);
+        r.rect(1, 1, 2, 17, Palette.TIMBER, 3, false);
+        r.rect(1, 1, 11, 2, Palette.TIMBER, 3.6f, false);
+        r.rect(3, 3, 2, 1, Palette.TIMBER, 2.4f, false);
+        for (int y = 0; y < 8; y++) {
+            int half = y < 2 ? 1 : y < 6 ? 2 : 3;
+            int cx = 9 + Math.round(swing * y / 7f);
+            for (int x = -half; x <= half; x++) {
+                r.px(cx + x, 3 + y, Palette.at(Palette.BRASS, 5.2f - (x + half) * 0.55f - (y == 6 ? 0.9f : 0)));
+            }
+        }
+        r.px(9 + 2 * swing, 11, Palette.STEEL[5]);
+        r.rect(0, 16, 5, 2, Palette.STEEL, 2.6f, false);
         r.outline();
         return r;
     }

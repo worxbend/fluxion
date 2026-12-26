@@ -594,4 +594,9 @@ public final class Expedition implements Run, RunContext {
     public float siegeLeft() {
         return phases.siegeLeft();
     }
+
+    @Override
+    public int shift() {
+        return phases.shift();
+    }
 }

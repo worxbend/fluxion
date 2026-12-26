@@ -81,6 +81,8 @@ public final class UiScenarios {
         SCREENS.put("ui-finds", "A mark set on the map and a cache that has been seen");
         SCREENS.put("ui-surge", "The HUD in the surge");
         SCREENS.put("ui-siege", "The HUD in the siege, health low");
+        SCREENS.put("ui-shift", "The HUD in the third shift after the siege");
+        SCREENS.put("ui-bell", "The HUD between two shifts, at the bell");
         SCREENS.put("ui-gate", "Feeding a gate");
         SCREENS.put("ui-map", "The map");
         SCREENS.put("ui-travel", "Choosing where a gate leads");
@@ -88,6 +90,7 @@ public final class UiScenarios {
         SCREENS.put("ui-levelup", "Three cards");
         SCREENS.put("ui-levelup-guns", "Three cards, two of them for the gun in hand");
         SCREENS.put("ui-levelup-overclocks", "Cards that change a weapon");
+        SCREENS.put("ui-contracts-changed", "The board with contracts in changed layers");
         SCREENS.put("ui-contracts-last", "The board with the queen on it");
         SCREENS.put("ui-cache", "Three things in an old cache");
         SCREENS.put("ui-commissions", "What the guild would like");
@@ -150,6 +153,10 @@ public final class UiScenarios {
                 progress.accept(0.6);
                 return slowly();
             });
+            case "ui-contracts-changed" -> new ContractsScreen(services, veteran().withSeals(3), _ -> List.of(
+                    new RunSpec(3, "msn.haul", 1, "res.iron", 60, 1, false, Conditions.GASSY),
+                    new RunSpec(3, "msn.crucible", 3, "res.gold", 1200, 1, false),
+                    new RunSpec(3, "msn.boilers", 4, "res.coal", 3, 2, false, Conditions.QUIET)));
             case "ui-contracts-last" -> new ContractsScreen(services, veteran().withSeals(3), _ -> List.of(
                     new RunSpec(seed, "msn.queen", 4, "res.heartstone", 1, 1, false),
                     new RunSpec(seed + 1, "msn.haul", 4, "res.ember", 120, 1, false, Conditions.HUNTED),
@@ -328,7 +335,7 @@ public final class UiScenarios {
         services.settings().captions = name.equals("ui-surge");
         Expedition real = Expedition.start(new RunSetup(name.equals("ui-briefing") ? board(seed).get(1).withCondition(Conditions.HUNTED) : RunSpec.first(seed),
                 profile, SaveStores.memory(profile), gen), _ -> { });
-        if (!wide && !name.equals("ui-siege") && !name.equals("ui-shop")) {
+        if (!wide && !Set.of("ui-siege", "ui-shop", "ui-shift", "ui-bell").contains(name)) {
             real.player().teleport(arena.baseX() + 250, arena.groundY());
         }
         if (wide) {
@@ -383,6 +390,17 @@ public final class UiScenarios {
                 s.with("bag", new Bag(bag().contents(), 140, 140));
                 real.swarm().spawn("boss.mother_furnace", arena.baseX() + 130, arena.groundY());
                 events.add(new GameEvent.Notice("msg.bag_full"));
+            }
+            case "ui-shift", "ui-bell" -> {
+                boolean rung = name.equals("ui-shift");
+                Prop bell = new Prop(52, "prop.bell", null, x + 34, y, 14, 18, rung ? "work" : "idle", 0,
+                        rung ? null : "One more shift: +15% pay, but falling loses it");
+                List<Prop> props = new ArrayList<>(real.props());
+                props.add(bell);
+                s.with("phase", RunPhase.SIEGE).with("siegeLeft", rung ? 18f : 0f).with("shift", rung ? 3 : 0).with("props", props);
+                s.with("mission", new Mission("Ore Quota: Iron", rung ? "Hold the base" : "Board the Ascender", 60, 60));
+                s.with("focus", rung ? null : bell).with("spec", board(seed).get(0));
+                events.add(new GameEvent.Notice(rung ? "msg.siege_all" : "msg.joy.shift"));
             }
             case "ui-gate" -> top = p -> new GateScreen(services, p, "gate.t1_a");
             case "ui-map" -> {

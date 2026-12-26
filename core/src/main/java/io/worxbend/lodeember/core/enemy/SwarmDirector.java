@@ -32,6 +32,8 @@ public final class SwarmDirector implements Director {
     private static final float SIEGE_FLOOR = 100 / 75f;
     /** Factor on the siege's rate by act: a twentieth less in all than an even siege, for its acts hit harder. */
     private static final float[] ACT = {1, 1, 0.85f, 1};
+    /** Every shift after the siege brings this much more. */
+    private static final float OVERTIME = 0.18f;
     private static final float BREATH = 4;
     /** The screen says "Hold the base" for this long and shows no other line meanwhile. */
     private static final float BANNER = 2.1f;
@@ -104,6 +106,8 @@ public final class SwarmDirector implements Director {
     private int misses;
     /** Of the siege, 1 to 3, or 0 for none. */
     private int act;
+    /** Shifts stayed after the siege, the present one included. */
+    private int overtime;
     /** Seconds until those of the next act come. */
     private float rest;
     private boolean giant;
@@ -239,7 +243,7 @@ public final class SwarmDirector implements Director {
         return switch (mode) {
             case OFF -> 0;
             case FLIGHT -> perCycle * BUILD_SHARE / BUILD * FLIGHT_FACTOR;
-            case SIEGE -> Math.max(SIEGE_FLOOR, perMinute() / 60 * SIEGE_FACTOR) * ACT[act];
+            case SIEGE -> Math.max(SIEGE_FLOOR, perMinute() / 60 * SIEGE_FACTOR) * ACT[act] * (1 + OVERTIME * overtime);
             case SURGE -> perCycle * SURGE_SHARE / SURGE;
             case CYCLE -> switch (beat()) {
                 case LULL -> perCycle * LULL_SHARE / LULL;
@@ -437,7 +441,12 @@ public final class SwarmDirector implements Director {
         for (float f : new float[] {seconds, cycle, purse, borrowed, owed, saving, rest, wait, mercy, mercyWait}) {
             h = h * 31 + Float.floatToIntBits(f);
         }
-        return h * 31 + Arrays.hashCode(lived);
+        return (h * 31 + Arrays.hashCode(lived)) * 31 + overtime;
+    }
+
+    @Override
+    public void overtime(int shift) {
+        overtime = shift;
     }
 
     @Override

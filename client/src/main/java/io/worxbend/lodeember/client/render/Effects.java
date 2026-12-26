@@ -216,6 +216,10 @@ final class Effects {
             case "vfx.coin" -> burst(COIN, c.x(), c.y(), 8, 70, 30);
             case "vfx.gore" -> burst(GORE, c.x(), c.y(), 8, 80, 40);
             case "vfx.teal" -> burst(TEAL, c.x(), c.y(), 16, 50, 40);
+            case "vfx.shift_done" -> {
+                burst(COIN, c.x(), c.y(), 24 + 4 * Math.min(6, (int) c.strength()), 140, 40);
+                rings.add(new Ring(c.x(), c.y(), 46, Palette.BRASS, now, 18));
+            }
             default -> { }
         }
     }

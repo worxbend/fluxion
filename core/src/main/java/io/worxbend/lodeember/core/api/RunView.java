@@ -88,6 +88,11 @@ public interface RunView {
     /** Seconds left on the Ascender during the siege, else 0. */
     float siegeLeft();
 
+    /** Which shift after the siege is running, from 1, or 0. While it runs {@link #siegeLeft} is what is left of it. */
+    default int shift() {
+        return 0;
+    }
+
     /** What the sealed mission crate holds, by resource; empty while there is none. Safe at the base, lost by leaving from elsewhere. */
     default Map<String, Integer> crate() {
         return Map.of();

@@ -10,6 +10,8 @@ import io.worxbend.lodeember.core.api.RunContext;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.SideJob;
+import io.worxbend.lodeember.core.meta.UpgradeDef;
+import io.worxbend.lodeember.core.phys.Body;
 import java.util.List;
 import java.util.Map;
 
@@ -19,6 +21,13 @@ final class PhaseSystem {
     /** For a player who was at home already and had no climb. */
     private static final float LONG_CHARGE = 100;
     private static final float LEAVE_HOLD = 2;
+    /** Seconds of a shift after the siege, and what each one adds to the pay. */
+    static final float SHIFT = 30;
+    static final float SHIFT_PAY = 0.15f;
+    /** Every second shift brings a card, a rare one from the sixth on. */
+    private static final int RARE_FROM = 6;
+    /** Left of the Ascender: to the right of it stands the rampart. */
+    static final int BELL = -34;
     /** The first expedition leaves the player alone until some ore is in the bag, but not for ever. */
     private static final float GRACE = 120;
     private static final int FIRST_POCKET = 15;
@@ -30,6 +39,9 @@ final class PhaseSystem {
     /** Seconds the present siege needs in all. */
     private float length;
     private int act;
+    /** Shifts finished after the siege, and whether one is running. */
+    private int shifts;
+    private boolean overtime;
     /** Where the first act of the siege comes from. */
     private final int side;
     /** Seconds the first expedition stays quiet at most. */
@@ -40,6 +52,8 @@ final class PhaseSystem {
     private int crateUnits;
     private Cost reward = Cost.FREE;
     private int seals;
+    /** Layers the player has been in, one bit for each. */
+    private int visited;
 
     PhaseSystem(Expedition run) {
         this.run = run;
@@ -57,6 +71,11 @@ final class PhaseSystem {
 
     float siegeLeft() {
         return phase == RunPhase.SIEGE ? charge : 0;
+    }
+
+    /** The running shift from 1, else 0. */
+    int shift() {
+        return overtime ? shifts + 1 : 0;
     }
 
     Cost reward() {
@@ -88,6 +107,7 @@ final class PhaseSystem {
             end(RunPhase.FAILED);
             return;
         }
+        look();
         if (phase == RunPhase.DEPLOY && !run.atBase()) {
             enter(RunPhase.OBJECTIVE);
             grace = run.spec().firstRun() ? GRACE : 0;
@@ -101,9 +121,23 @@ final class PhaseSystem {
         }
         if (phase == RunPhase.SIEGE && charge > 0 && run.atBase()) {
             charge = Math.max(0, charge - RunContext.DT);
-            play();
+            if (charge == 0) {
+                rest();
+            } else if (!overtime) {
+                play();
+            }
         }
         leaveEarly();
+    }
+
+    /** Says what is different about a layer on the first step into it. */
+    private void look() {
+        Body b = run.player().body();
+        int tier = run.layout().tierAt((int) b.centerX(), (int) b.footY());
+        if ((visited & 1 << tier) == 0) {
+            visited |= 1 << tier;
+            run.notice(run.layout().variant(tier).notice);
+        }
     }
 
     /** A newcomer has filled a pocket: time for company. */
@@ -146,6 +180,40 @@ final class PhaseSystem {
         }
     }
 
+    /** The charge is up, or a shift: nobody new comes until the bell is rung. */
+    private void rest() {
+        run.director().mode(Director.Mode.OFF);
+        act = 0;
+        if (!overtime) {
+            return;
+        }
+        overtime = false;
+        shifts++;
+        Body b = run.player().body();
+        run.events().cue("sfx.shift_done", b.centerX(), b.centerY());
+        run.events().emit(new GameEvent.Cue("vfx.shift_done", b.centerX(), b.centerY(), shifts));
+        run.notice("msg.joy.shift");
+        if (shifts % 2 == 0) {
+            run.levels().freeChoice(shifts >= RARE_FROM ? UpgradeDef.Rarity.RARE : UpgradeDef.Rarity.COMMON);
+        }
+    }
+
+    /** E at the bell: one more shift, harder than the last. */
+    private void ring() {
+        if (phase != RunPhase.SIEGE || charge > 0) {
+            return;
+        }
+        overtime = true;
+        charge = SHIFT;
+        length = SHIFT;
+        act = 1 + shifts % 3;
+        run.director().mode(Director.Mode.SIEGE);
+        run.director().overtime(shifts + 1);
+        // Left and right in turn, whenever they come from one side.
+        run.director().act(act, shifts / 3 % 2 == 0 ? -side : side);
+        run.events().cue("sfx.bell_toll", run.layout().baseX() + Base.ASCENDER + BELL, run.layout().groundY() - 12);
+    }
+
     private void enter(RunPhase next) {
         RunPhase from = phase;
         phase = next;
@@ -159,10 +227,11 @@ final class PhaseSystem {
         } else if (phase == RunPhase.SIEGE && charge == 0) {
             bringCrate();
             run.base().deposit();
-            reward = ContractTypes.reward(run.spec());
+            Cost pay = ContractTypes.reward(run.spec());
             float bonus = run.contract().bonus();
-            if (bonus > 0) {
-                reward = reward.plus(reward.times(bonus));
+            reward = bonus > 0 ? pay.plus(pay.times(bonus)) : pay;
+            if (shifts > 0) {
+                reward = reward.plus(pay.times(SHIFT_PAY * shifts));
             }
             SideJob side = SideJob.of(run.spec());
             if (side != null && run.contractView().sideDone() >= side.units()) {
@@ -230,16 +299,22 @@ final class PhaseSystem {
             case SIEGE -> charge == 0 ? "Board the Ascender" : null;
             default -> null;
         };
-        String state = phase != RunPhase.SIEGE ? "idle" : charge > 0 ? "work" : "open";
-        float value = phase != RunPhase.SIEGE ? 0 : 1 - charge / LONG_CHARGE;
+        String state = phase != RunPhase.SIEGE ? "idle" : charge > 0 && !overtime ? "work" : "open";
+        float value = phase != RunPhase.SIEGE ? 0 : overtime ? 1 : 1 - charge / LONG_CHARGE;
         out.add(new Spot(new Prop(50, "prop.ascender", null, x, y, 40, 40, state, value, prompt), 20, this::useAscender));
         if (crateUnits > 0 && phase == RunPhase.SIEGE) {
-            out.add(Spot.scenery(new Prop(51, "prop.mission_crate", crateOre, x - 30, y, 16, 12, "idle", 1, null)));
+            // Loaded once the lift is ready, which leaves room for the bell.
+            out.add(Spot.scenery(new Prop(51, "prop.mission_crate", crateOre, charge == 0 || overtime ? x + 11 : x - 30, y, 16, 12, "idle", 1, null)));
+        }
+        if (phase == RunPhase.SIEGE && !run.spec().firstRun() && (charge == 0 || overtime)) {
+            out.add(new Spot(new Prop(52, "prop.bell", null, x + BELL, y, 14, 18, overtime ? "work" : "idle", 0,
+                    overtime ? null : "One more shift: +15% pay, but falling loses it"), 10, this::ring));
         }
     }
 
     int hiddenState() {
         int h = ((tide.hiddenState() * 31 + Float.floatToIntBits(grace)) * 31 + Float.floatToIntBits(leaving)) * 31 + crateUnits;
-        return ((h * 31 + Float.floatToIntBits(charge)) * 31 + Float.floatToIntBits(length)) * 31 + act;
+        return ((((h * 31 + Float.floatToIntBits(charge)) * 31 + Float.floatToIntBits(length)) * 31 + act) * 31 + visited) * 31
+                + shifts * 2 + (overtime ? 1 : 0);
     }
 }

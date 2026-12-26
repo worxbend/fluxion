@@ -110,6 +110,7 @@ final class Hud {
     private float spread;
     private int lastAmmo = -1;
     private float siegeLength;
+    private int shift;
     private long tick;
 
     Hud(Services services, Run run, GameRenderer view, Captions captions, BuildMode build) {
@@ -203,6 +204,10 @@ final class Hud {
             taskAge = 0;
         }
         taskAge++;
+        if (run.shift() != shift) {
+            shift = run.shift();
+            siegeLength = 0;
+        }
         siegeLength = run.phase() == RunPhase.SIEGE ? Math.max(siegeLength, run.siegeLeft()) : 0;
         PlayerView.WeaponView w = weapon(p.weaponSlot());
         int ammo = w == null ? -1 : w.ammo();
@@ -362,7 +367,8 @@ final class Hud {
         if (run.phase() == RunPhase.SIEGE) {
             share = siegeLength == 0 ? 1 : 1 - run.siegeLeft() / siegeLength;
             boolean here = run.layout().inBase(b.centerX(), b.footY());
-            left = run.siegeLeft() == 0 ? "Board the Ascender" : here ? "Ascender " + Texts.clock(run.siegeLeft()) : "Ascender waits for you";
+            left = run.siegeLeft() == 0 ? run.spec().firstRun() ? "Board the Ascender" : "Board, or ring the bell"
+                    : (shift > 0 ? "Shift " + shift : "Ascender") + (here ? " " + Texts.clock(run.siegeLeft()) : " waits for you");
             rgb = here ? Palette.EMBER[5] : Palette.FLESH[5];
         } else if (run.phase() == RunPhase.SURGE) {
             left = run.tideY() == Integer.MAX_VALUE ? "The Deep is awake" : "Lava " + Math.max(0, Math.round(run.tideY() - b.footY())) + " m below";

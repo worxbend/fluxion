@@ -10,6 +10,10 @@ import java.util.function.Predicate;
 
 /** Views of the generated world. Owned by the world workstream. */
 final class WorldScenarios {
+    /** Who is met in each layer, by tier: to see whether they stand out from the rock. */
+    private static final String[][] NATIVES = {{}, {"enm.skitterling", "enm.borer"}, {"enm.skitterling", "enm.spitter"},
+        {"enm.skitterling", "enm.rimeback"}, {"enm.skitterling", "enm.magmaw"}};
+
     private WorldScenarios() {}
 
     static void register(Registry<Scenario> all) {
@@ -23,8 +27,15 @@ final class WorldScenarios {
         }
         for (Variant v : Variant.values()) {
             if (v != Variant.PLAIN) {
-                all.add(at("layer_" + v.name().toLowerCase(Locale.ROOT), "At the first gate of the " + v.title,
-                        gate("gate.t" + v.tier + "_a"), 0, 0).withSpec(changed(v)));
+                Predicate<Place> first = gate("gate.t" + v.tier + "_a");
+                all.add(Scenario.named("layer_" + v.name().toLowerCase(Locale.ROOT), "Enemies at the first gate of the " + v.title)
+                        .withSpec(changed(v)).withSetup(run -> {
+                            Place p = run.layout().places().stream().filter(first).findFirst().orElseThrow();
+                            run.player().teleport(p.x(), p.y());
+                            for (int i = 0; i < NATIVES[v.tier].length; i++) {
+                                run.swarm().spawn(NATIVES[v.tier][i], p.x() + (i % 2 == 0 ? 26 : -26), p.y() - 2);
+                            }
+                        }));
             }
         }
         all.add(at("ember_lake", "Between a closed lake and the ember below it",
