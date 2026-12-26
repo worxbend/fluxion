@@ -31,6 +31,8 @@ public final class PlayScreen implements Screen {
     /** The same after a contract that was fulfilled, and from when on any key ends it. */
     private static final int WIN_LOOK = 100;
     private static final int WIN_SKIP = 15;
+    /** With feats to show the look lasts longer, but not for ever. */
+    private static final int WIN_LONGEST = 280;
     /** Ticks a new level or an opened chest is seen before the cards cover it, and the same with less motion. */
     private static final int BEFORE_CARDS = 14;
     private static final int BEFORE_CARDS_STILL = 4;
@@ -51,6 +53,8 @@ public final class PlayScreen implements Screen {
     private final Pace pace = new Pace();
     private int sinceEnd;
     private int beforeCards;
+    /** Ticks until the plates of all feats told so far have been seen. */
+    private int plates;
 
     /** @param script plays instead of the person at the keyboard; may be null */
     public PlayScreen(Services services, Run run, Scenario.Script script) {
@@ -108,6 +112,7 @@ public final class PlayScreen implements Screen {
         drain();
         watch();
         hud.tick();
+        plates = Math.max(0, plates - 1);
         audio.tick(run);
     }
 
@@ -262,20 +267,35 @@ public final class PlayScreen implements Screen {
         renderer.event(e);
         audio.event(e, run);
         hud.event(e);
+        if (e instanceof GameEvent.Notice n && n.id().startsWith(FeatPlate.NOTICE)) {
+            plates += FeatPlate.STAY;
+        }
         services.screens().report(e);
     }
 
     private void end(InputState in) {
         boolean won = run.phase() == RunPhase.EXTRACTED;
         boolean skipped = won && sinceEnd >= WIN_SKIP && in.fresh() != 0;
-        if (!skipped && sinceEnd++ < (won ? WIN_LOOK : run.phase() == RunPhase.FAILED ? LAST_LOOK : 0)) {
+        if (!skipped && sinceEnd++ < (won ? winLook(Math.ceilDiv(plates, FeatPlate.STAY)) : run.phase() == RunPhase.FAILED ? LAST_LOOK : 0)) {
             watch();
+            if (won) {
+                hud.celebrateTick();
+                audio.tick(run);
+            }
             return;
+        }
+        if (won) {
+            audio.closeBank();
         }
         services.screens().show(new SummaryScreen(services, SummaryScreen.Outcome.of(run)));
         if (services.saves().unsaved()) {
             unsaved(services, "Your progress is kept while the game is open, but the disk refused it.");
         }
+    }
+
+    /** How long a win is looked at with this many plates to show. */
+    static int winLook(int feats) {
+        return Math.min(WIN_LONGEST, WIN_LOOK + FeatPlate.STAY_WON * Math.max(0, feats - 1));
     }
 
     /** Says that the last save failed, over whatever is open, until it works or the player moves on. */
@@ -317,6 +337,7 @@ public final class PlayScreen implements Screen {
         } else if (run.phase() == RunPhase.EXTRACTED && services.screens().top() == this) {
             // Above the tower, which stands in the middle now.
             c.labelCentered("Contract fulfilled", c.w() / 2f, c.w() < 400 ? 6 : 14, Palette.EMBER[5], 2);
+            hud.celebrate(c);
         }
     }
 

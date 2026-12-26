@@ -7,10 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.worxbend.lodeember.core.api.DirectorView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.PlayerInput;
+import io.worxbend.lodeember.core.api.RunPhase;
+import io.worxbend.lodeember.core.api.RunView;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.run.Expedition;
 import io.worxbend.lodeember.core.scenario.Scenario;
 import io.worxbend.lodeember.core.scenario.Scenarios;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -162,6 +165,36 @@ class RunAudioTest {
             audio.event(new GameEvent.Cue("vfx.multi", run.player().body().centerX(), 100, 5), run);
             audio.event(new GameEvent.Cue("vfx.vein_done", 100, 100, 3), run);
             assertTrue(ear.heard("sfx.chain_step") && ear.heard("sfx.multi") && ear.heard("sfx.vein_done"));
+        }
+    }
+
+    @Test
+    void boardingCountsTheCrateAndNoLoopHangs() {
+        for (boolean hurried : new boolean[] {false, true}) {
+            ear.once.clear();
+            Scenario s = Scenarios.all().get("jetpack");
+            try (Expedition run = arena()) {
+                // Flies and drills at the very end.
+                for (int i = 0; i < 60; i++) {
+                    run.tick(s.script().input(run.tick(), run));
+                }
+                run.tick(new PlayerInput(PlayerInput.DRILL | PlayerInput.JUMP, 0, 0));
+                assertTrue(run.player().drilling());
+                RunView won = (RunView) Proxy.newProxyInstance(RunView.class.getClassLoader(), new Class<?>[] {RunView.class},
+                        (_, method, args) -> method.getName().equals("phase") ? RunPhase.EXTRACTED : method.invoke(run, args));
+                audio.event(new GameEvent.Banked(40), won);
+                audio.event(new GameEvent.PhaseChanged(RunPhase.SIEGE, RunPhase.EXTRACTED), won);
+                ear.loops.clear();
+                for (int i = 0; i < (hurried ? 20 : 100); i++) {
+                    audio.tick(won);
+                }
+                audio.closeBank();
+                audio.closeBank();
+                assertEquals(hurried ? 5 : 11, ear.once.stream().filter(p -> p.id().equals("sfx.bank_tick")).count());
+                assertEquals(1, ear.once.stream().filter(p -> p.id().equals("sfx.bank_done")).count());
+                assertTrue(ear.loops.stream().noneMatch(p -> p.id().contains("drill") || p.id().contains("jet") || p.id().contains("low_health")));
+                assertEquals("mus.base", ear.track);
+            }
         }
     }
 

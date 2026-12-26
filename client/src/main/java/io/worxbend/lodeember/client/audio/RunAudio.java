@@ -327,6 +327,14 @@ public final class RunAudio {
         }
     }
 
+    /** For who does not wait until the loot is counted: the chord now, if it is still to come. */
+    public void closeBank() {
+        if (bankLeft > 0) {
+            bankLeft = 0;
+            out.play("sfx.bank_done", 1, 0, 1);
+        }
+    }
+
     private void pickup(String id) {
         if (tick - lastPickup < VoicePool.GAP) {
             return;
@@ -402,7 +410,7 @@ public final class RunAudio {
         }
         PlayerView p = run.player();
         Body b = p.body();
-        if (!p.dead()) {
+        if (!p.dead() && !run.phase().ended()) {
             hands(run, p);
         }
         held.values().removeIf(until -> until < tick);

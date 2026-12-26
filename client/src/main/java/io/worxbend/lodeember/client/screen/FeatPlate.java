@@ -21,7 +21,9 @@ final class FeatPlate {
     private static final int HEIGHT = 22;
     private static final int LEFT = 5;
     private static final int SLIDE = 8;
-    private static final int STAY = 150;
+    static final int STAY = 150;
+    /** The same once the run is won: the summary lists them all, and the player wants to go on. */
+    static final int STAY_WON = 60;
     static final int MEDAL = 11;
 
     private final Services services;
@@ -51,7 +53,16 @@ final class FeatPlate {
      * @param taken texts it must stay above: middle x and y, half width, half height
      */
     void draw(Canvas c, Profile profile, long tick, boolean hold, int bottom, List<float[]> taken) {
-        if (shown != null && tick - since >= STAY) {
+        draw(c, profile, tick, hold, bottom, taken, STAY);
+    }
+
+    /** After a win, with nothing else to be said: one quickly after the other. */
+    void celebrate(Canvas c, Profile profile, long tick, int bottom) {
+        draw(c, profile, tick, false, bottom, List.of(), STAY_WON);
+    }
+
+    private void draw(Canvas c, Profile profile, long tick, boolean hold, int bottom, List<float[]> taken, int stay) {
+        if (shown != null && tick - since >= stay) {
             shown = null;
             late = !waiting.isEmpty();
         }
@@ -86,10 +97,10 @@ final class FeatPlate {
         c.text(pay, x + 21, y + 12, Palette.BONE[4]);
     }
 
-    /** "+20 iron, 10 coal" */
+    /** "+20 iron, 10 coal to the Vault": it is not in the bag. */
     static String pay(Feat f, Profile profile) {
         return "+" + Feats.pay(f, profile).units().entrySet().stream()
-                .map(e -> e.getValue() + " " + Resources.ALL.get(e.getKey()).name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(", "));
+                .map(e -> e.getValue() + " " + Resources.ALL.get(e.getKey()).name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(", ")) + " to the Vault";
     }
 
     /** A coin with one, two or three studs, so that the grade is not told by its colour alone. */
