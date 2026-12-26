@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- scripts/package.sh fills in @VERSION@ and @DATE@. -->
+<component type="desktop-application">
+  <id>io.worxbend.LodeAndEmber</id>
+  <name>Lode &amp; Ember</name>
+  <summary>Dig down, fill the bag, get out alive</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <!-- The repository has no licence file yet. Change this together with adding one. -->
+  <project_license>LicenseRef-proprietary</project_license>
+  <developer id="io.worxbend">
+    <name>worxbend</name>
+  </developer>
+  <description>
+    <p>
+      A pixel-art mining game. Every cell of the mountain is simulated: sand slides, water runs, gold melts, coal burns,
+      and blastspar takes the tunnel with it.
+    </p>
+    <p>
+      Take a contract, dig down, fill the bag, get home, build the base up, and get out before the Deep wakes.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.worxbend.LodeAndEmber.desktop</launchable>
+  <url type="homepage">https://github.com/worxbend/lode-and-ember</url>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/worxbend/lode-and-ember/master/docs/images/rootloam.png</image>
+      <caption>Digging through the first layer</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/worxbend/lode-and-ember/master/docs/images/base.png</image>
+      <caption>The base on the surface</caption>
+    </screenshot>
+  </screenshots>
+  <categories>
+    <category>Game</category>
+    <category>ActionGame</category>
+  </categories>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-fantasy">moderate</content_attribute>
+  </content_rating>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

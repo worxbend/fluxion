@@ -1,0 +1,75 @@
+# A tag such as v0.1.0 builds and tries every package on its own kind of machine and puts them on a draft release.
+# Look at the draft and publish it by hand. A manual run does the same without making a release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      LODE_LIMIT: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag must name the version in build.gradle.kts
+        if: github.ref_type == 'tag'
+        run: grep -F "version = \"${GITHUB_REF_NAME#v}\"" build.gradle.kts
+      - name: Install packaging tools, a virtual screen and software OpenGL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            flatpak fuse3 file zip unzip xvfb xauth libgl1 libgl1-mesa-dri libglx-mesa0
+      - run: scripts/package.sh ${{ matrix.arch }} all
+      - name: Try each package
+        run: |
+          mkdir pictures
+          for package in dist/*; do
+            scripts/smoke-test.sh "$package" "pictures/$(basename "$package").png"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures-${{ matrix.arch }}
+          path: pictures/*.png
+          if-no-files-found: ignore
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: packages-*
+          path: dist
+          merge-multiple: true
+      - name: Make a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          sha256sum -- * > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Lode & Ember $GITHUB_REF_NAME" --generate-notes -- *

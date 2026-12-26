@@ -49,6 +49,21 @@ If you die, you lose what is in the bag. The Vault and everything you built stay
 All keys can be changed in the settings, which also have large text, fewer flashes, less motion, brighter caves, outlines
 and captions.
 
+## Install
+
+The packages bring their own Java. They need a graphics driver with OpenGL 3.2. Pick `amd64` for Intel and AMD, `arm64` for
+ARM.
+
+| File | How to start it |
+|---|---|
+| `lode-and-ember-…-linux-….tar.gz` | unpack it anywhere, run `lode-and-ember` inside |
+| `lode-and-ember-….AppImage` | `chmod +x` it, run it. If it complains about FUSE, add `--appimage-extract-and-run` |
+| `lode-and-ember-….flatpak` | `flatpak install --user FILE`, then start it from the menu. Fetches its runtime from Flathub |
+
+The tar.gz and the AppImage need glibc: 2.17 or newer on amd64, 2.34 or newer (Ubuntu 22.04, Debian 12) on arm64. They
+save in `~/.local/share/lode-and-ember`. The Flatpak saves in `~/.var/app/io.worxbend.LodeAndEmber/data/lode-and-ember`,
+so the two do not share progress.
+
 ## Build and run
 
 Needs Linux on amd64 or arm64, a graphics card with OpenGL, and a Java 25 JDK. Gradle comes with the repository.
@@ -62,9 +77,6 @@ For a start script without Gradle:
 
 The save and the settings are in `~/.local/share/lode-and-ember` (or `$XDG_DATA_HOME/lode-and-ember`).
 
-The game has been run on amd64 only. The libraries it uses exist for arm64 too, but it has not been built or tried there
-yet.
-
 ## For developers
 
 | Folder | |
@@ -77,6 +89,25 @@ yet.
 - `./gradlew slowTest` plays every kind of contract from start to end, among other long tests.
 - `scripts/capture.sh --scenario tier3 --screenshot captures/x.png` takes a picture without opening a window.
 - `scripts/play.py` plays the real game from the command line. See [docs/testing.md](docs/testing.md).
+
+## Making packages
+
+    scripts/package.sh                      # everything, into dist/
+    scripts/package.sh arm64 appimage       # one architecture, one kind
+    scripts/smoke-test.sh dist/FILE         # run a package in an empty home folder and take a picture
+
+Both architectures can be built on either one. The JDK and the AppImage tools are downloaded once, pinned by checksum in the
+script. The menu entry, description and launcher are in `packaging/`; the icon is drawn by the game's own code.
+
+A tag `v0.1.0` that matches the version in `build.gradle.kts` makes the release workflow build and try all packages on amd64
+and arm64 machines and put them on a draft release.
+
+What has been tried so far:
+
+- **amd64**: all three packages were run on one Linux machine with software drawing and no sound device.
+- **arm64**: built on amd64. The program inside the packages took a correct picture under emulation (QEMU). No package has
+  been started on a real arm64 machine yet.
+- **The workflows** in `.github/` have not run yet.
 
 Design: [game](docs/design/game-design.md), [engine](docs/design/engine.md), [art and sound](docs/design/art-audio.md),
 [modules](docs/design/modules.md).
