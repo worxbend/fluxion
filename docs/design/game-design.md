@@ -574,4 +574,4 @@ Small goals besides the contracts, each done once (`Commissions`). Three are act
 - Each pays 60 Fe and 30 Co into the Vault the moment it is done, from Hearth 3 also 30 Au. No Seals.
 - **4 done**: one more reroll in every expedition. **8 done**: a free card when leaving the base, every time.
 - The profile keeps them in `records`, together with the conditions won under (`won.*`) and the best time in seconds of every contract, tier and Hazard (`best.*`). The first expedition has no best time, because its quota is smaller. A save without records loads with none; the version stays 1.
-- Shown on the contract board (a tab with the three active ones), in "Upgrades and records" (all of them, and best times), as a notice with `sfx.commission`, and on the summary.
+- Shown on the contract board (a tab with the three active ones), in "Upgrades and records" (all of them, and best times), as a notice with `sfx.commission`, in the pause menu with how far they are, and on the summary.

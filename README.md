@@ -18,21 +18,24 @@ get out before the Deep wakes.
 A new player gets a short briefing and then a guide: twelve steps in the top right corner, one at a time, with an arrow to
 where each is done, from the first jump to boarding the Ascender. The swarm waits until there is some ore in the bag. The
 first contract stays on the board until it has been completed once. *How to play*, on the title and in the pause menu,
-explains the job, staying alive, ores and creatures.
+explains the job, staying alive, ores, creatures, contracts, tools and the keys.
 
 ## An expedition
 
 1. **Pick a contract**: bring together a quota of ore, fill a crucible with molten gold, restart three boilers, or quench
-   the Mother Furnace at the bottom.
+   the Mother Furnace at the bottom. Later ones may have a **condition**: more gas, richer veins, a broken gate network.
 2. **Dig.** The mountain is new every time: four layers, each more reactive than the last. Drill the ore, or blast, burn,
    flood or freeze your way to it.
-3. **Fight.** A swarm comes in waves and grows by the minute. Every level gives a choice of three cards.
+3. **Fight.** A swarm comes in waves and grows by the minute. From the second minute some waves have a theme and
+   say so. Every level gives a choice of three cards, or a rest; the best ones change how a weapon works.
 4. **Go home.** Power the old gates with ore, or crank them by hand, and jump to the base on the surface. Loot in the
    Vault is yours for good and pays for upgrades, weapons and tools on the spot.
 5. **Get out.** Fulfilling the contract wakes the Deep. Lava climbs after you. Reach the base, start the Ascender and
-   hold on until it is ready.
+   hold on through three waves until it is ready.
 
 From the second contract on there is a **side job**: some of another ore for three quarters more pay, if you dare to stay.
+The guild adds **commissions**, small goals that each pay once. Caches in the caves offer ore, a card or a rest, and
+shrines a good card for whoever deals with the guardian.
 Four seconds without a scratch and your health comes back, up to one half.
 
 If you die, you lose what is in the bag. The Vault and everything you built stay.
@@ -57,7 +60,7 @@ If you die, you lose what is in the bag. The Vault and everything you built stay
 | Esc | pause |
 
 All keys can be changed in the settings, which also have large text, fewer flashes, less motion, brighter caves, outlines
-and captions.
+and captions, and assists: less damage taken and a slower game. Assists cost nothing; the summary names them.
 
 ## Install
 

@@ -50,7 +50,12 @@ Files are in `captures/play/NAME`: `shots/`, `orders.jsonl` (what replay repeats
 - Judge on worlds that were not used for tuning. Seeds 31 to 34 gave 4 of 4 while fresh ones gave 2 of 6.
 - Look at the end of failed runs (sixth argument of `MinerBench`) before changing numbers. The wall in tier 2 was acid that
   could not drain from the bedrock of the base, not the enemies.
-- Reference, December 2026, seeds 81 to 84 (not used for tuning), no aid, wins of 4: first contract 4; tier 1 boilers 3,
+- After themed waves, the siege in three acts, overclocks and commissions, seeds 101 to 104, old game in brackets: first
+  contract 4 (3); tier 1 boilers 4 (4), haul 3 (4); tier 2 boilers 3 (2), crucible 4 (4), haul 3 (4); tier 3 boilers 3 (2),
+  haul 2 (2); tier 4 haul 1 (1), queen 0 (0). In all 27 of 40 against 26.
+- Every condition, seeds 101 to 103, tier 2 haul (gassy: tier 1; broken network: tiers 2 and 3): 21 of 21. This shows that
+  none locks a run, not that they are balanced.
+- Reference before that, December 2026, seeds 81 to 84 (not used for tuning), no aid, wins of 4: first contract 4; tier 1 boilers 3,
   haul 2; tier 2 boilers 4, crucible 4, haul 3; tier 3 boilers 3, haul 2; tier 4 haul 1, queen 0. The bot hardly dodges,
   wades through fire and stands inside the queen, so tier 4 needs a judgement by a person. Four worlds are few: a
   difference of one win means nothing.
