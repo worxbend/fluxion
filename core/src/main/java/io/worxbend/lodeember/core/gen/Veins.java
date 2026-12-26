@@ -5,6 +5,7 @@ import io.worxbend.lodeember.core.cell.Cell;
 import io.worxbend.lodeember.core.cell.CellWorld;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.cell.Materials;
+import io.worxbend.lodeember.core.gen.Variants.Variant;
 import io.worxbend.lodeember.core.meta.Conditions;
 import io.worxbend.lodeember.core.meta.Resources;
 import io.worxbend.lodeember.core.util.Rng;
@@ -14,6 +15,8 @@ import java.util.List;
 /** Step 6: ore. What the mission and the first minutes need goes in first, then the counts of the biome table. */
 final class Veins {
     private static final int SPACING = 74;
+    /** Extra coal in the Blackdamp Works, as far as there is room. */
+    private static final int MORE_COAL = 7;
 
     private final Brush brush;
     private final Caves caves;
@@ -32,14 +35,15 @@ final class Veins {
         for (int tier = 1; tier <= 4; tier++) {
             BiomeDef b = Biomes.BY_TIER.get(tier);
             for (BiomeDef.Vein vein : b.veins()) {
-                int left = vein.count();
+                boolean more = vein.mat() == Mat.COAL && Variants.of(plan.spec, tier) == Variant.BLACKDAMP;
+                int left = vein.count() + (more ? MORE_COAL : 0);
                 if (tier == 1) {
                     // One of each within sight of the shaft.
-                    left -= near(vein, Plan.SHAFT_X, Plan.GROUND, 90, 235, 466, 1);
+                    left -= near(vein, tier, Plan.SHAFT_X, Plan.GROUND, 90, 235, 466, 1);
                 }
                 if (vein.mat() == Mat.GOLD) {
                     for (Room r : plan.rooms(Room.Kind.CRUCIBLE)) {
-                        left -= r.tier() == tier ? near(vein, r.x(), r.y(), 130, 270, 0, 2) : 0;
+                        left -= r.tier() == tier ? near(vein, tier, r.x(), r.y(), 130, 270, 0, 2) : 0;
                     }
                 }
                 if (vein.mat() == Mat.EMBER) {
@@ -47,7 +51,7 @@ final class Veins {
                     for (Room r : plan.rooms(Room.Kind.POCKET)) {
                         if (r.ref().equals("mat.water")) {
                             int below = r.y() + r.shell();
-                            left -= near(vein, r.x(), below + 24, 0, 60, below + 14, 1);
+                            left -= near(vein, tier, r.x(), below + 24, 0, 60, below + 14, 1);
                         }
                     }
                 }
@@ -61,7 +65,7 @@ final class Veins {
                         left--;
                     }
                 }
-                if (left > 0) {
+                if (left > (more ? MORE_COAL : 0)) {
                     throw new Plan.Failed(Materials.id(vein.mat()) + " in " + b.id());
                 }
             }
@@ -92,14 +96,14 @@ final class Veins {
         return Math.round(vein.cells() * rng.range(0.72f, 1.28f));
     }
 
-    private int near(BiomeDef.Vein vein, int cx, int cy, int from, int to, int minY, int wanted) {
+    private int near(BiomeDef.Vein vein, int tier, int cx, int cy, int from, int to, int minY, int wanted) {
         int placed = 0;
         for (int tries = 0; placed < wanted && tries < 1500; tries++) {
             int x = cx + rng.between(-to, to);
             int y = cy + rng.between(-to, to);
             float d = Tube.dist(x - cx, y - cy);
-            if (d >= from && d <= to && y >= minY && Biomes.at(y).veins().contains(vein)
-                    && one(vein.mat(), Math.round(vein.cells() * more(Biomes.at(y).tier())), Biomes.at(y).tier(), x, y, tries < 700 ? 60 : 36)) {
+            if (d >= from && d <= to && y >= minY && Biomes.at(y).tier() == tier
+                    && one(vein.mat(), Math.round(vein.cells() * more(tier)), tier, x, y, tries < 700 ? 60 : 36)) {
                 placed++;
             }
         }

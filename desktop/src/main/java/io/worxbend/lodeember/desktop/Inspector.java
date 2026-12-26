@@ -41,6 +41,7 @@ final class Inspector {
         s.put("director", map("beat", run.director().beat(), "untilSurge", run.director().untilSurge(), "minute", run.director().minute()));
         s.put("tideY", run.tideY() == Integer.MAX_VALUE ? null : run.tideY());
         s.put("siegeLeft", run.siegeLeft());
+        s.put("shift", run.shift());
         s.put("channel", run.channel());
         s.put("focus", run.focus());
         s.put("enemyCount", run.enemies().size());

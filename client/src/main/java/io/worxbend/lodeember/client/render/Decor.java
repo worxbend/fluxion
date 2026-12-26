@@ -71,7 +71,8 @@ final class Decor {
         int size = luck / 1000 % 100;
         switch (tier) {
             case 0, 1 -> {
-                if (pick < 55) {
+                // Little grows in the Dust Galleries, the only sandstone up here.
+                if (pick < (rock == Mat.SANDSTONE ? 12 : 55)) {
                     vine(x, y, 5 + size * size / 330, pick % 3 == 0 ? Palette.TIMBER : Palette.MOSS, tick, pick % 7 == 0);
                 }
             }

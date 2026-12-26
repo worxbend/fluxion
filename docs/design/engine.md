@@ -234,6 +234,8 @@ Pure function of `RunSpec`, off the tick thread, with progress. One `Rng` stream
 
 Rough cost: carving all 12.6 million cells with 4-octave noise plus one extra took 0.44 s on 1 thread and 0.10 s on 8, *measured*. The target for the full pipeline is under 3 s here; the pipeline itself has not been built.
 
+`Variants.of(spec, tier)` says whether a layer is changed (game-design.md 5). It draws from its own stream of `spec.seed()`, not from the changed seed of a second attempt, so the contract card can tell it beforehand; `Rock.host`, `Pools`, `Dressing` and `Veins` ask it, everything else is the same. Measured over 12 worlds each: no second attempts, as many repairs as in plain layers. An ember cell beside water turns to rock, because a hole in a pool would let the water fall.
+
 ### Guarantees
 
 Validation runs on the finished grid. A "walkable" test uses an 8 px grid: a node is open if a 10 x 18 px box fits. Movement allows any direction, because the jetpack always recharges; long climbs need a ledge at least every 150 px.

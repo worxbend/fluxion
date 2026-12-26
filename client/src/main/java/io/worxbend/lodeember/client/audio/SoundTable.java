@@ -162,6 +162,11 @@ final class SoundTable {
         });
         once("vein_found", REST, 1, 0.55, s -> collapse(s).add(bell(s, 74, 0.6), 0.35, 0.6).add(bell(s, 81, 0.8), 0.35, 0.78)
                 .reverb(0.4, 0.8));
+        // Two low bells a little apart, which makes them beat.
+        once("bell_toll", URGENT, 1, 0.6, s -> bell(s, 45, 1.2).add(bell(s, 45, 1.2).speed(1.008), 0.8).add(bell(s, 57, 0.7), 0.4)
+                .reverb(0.3, 0.7));
+        once("shift_done", URGENT, 1, 0.5, s -> bell(s, 69, 0.4).add(bell(s, 74, 0.5), 1, 0.14).add(bell(s, 78, 0.9), 1, 0.28)
+                .reverb(0.35, 0.7));
         once("icicle", REST, 1, 0.3, s -> shatter(s).speed(1.4));
     }
 

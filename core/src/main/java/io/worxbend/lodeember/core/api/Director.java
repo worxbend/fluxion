@@ -21,6 +21,9 @@ public interface Director extends DirectorView {
      */
     void act(int act, int side);
 
+    /** The attacks of a siege get harder with every shift stayed after it, counted from 1. */
+    default void overtime(int shift) {}
+
     /** Loud acts bring points of the next lull forward. */
     void noise(int points);
 }

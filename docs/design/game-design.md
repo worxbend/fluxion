@@ -160,6 +160,17 @@ These also interlock across depths: T2 blastspar opens T3 quartz, T3 rimeglass a
 | T3 | 42% | chilling water, slick ice, icicles that fall when shot or shaken (15 damage), deep drops | iron 16 x 420, gold 14 x 300, blastspar 8 x 360, rimeglass 20 x 400 |
 | T4 | 36% | lava lakes and falls, ambient fire, ember veins that ignite the player on touch | iron 14 x 420, gold 14 x 300, ember 20 x 320 |
 
+**Changed layers.** A layer is not always its usual self. Drawn from the seed of the contract alone (`Variants.of`), so the contract card, the map and the loading world agree: the contract's own layer is changed with 70%, every other with 50%, and none on the first expedition. Depths, rooms, ore, gates and enemies stay the same.
+
+| Tier | Changed layer | Rock | Pools and the rest | Look |
+|---|---|---|---|---|
+| T1 | Dust Galleries | sandstone and stone, about 17% loose sand and gravel behind a 3 px crust, 40 px off the route and away from rooms; no roots | as usual | pale ochre |
+| T2 | Blackdamp Works | mostly stone | 11 oil and 11 gas pools (7 and 5), water in place of acid, up to 7 more coal veins | grey-green |
+| T3 | Drowned Halls | stone with more quartz, no ice, no falling icicles | 28 scattered waters (14) | deep teal |
+| T4 | Glass Deep | obsidian from noise 0.35 (0.52): nearly twice as much | 11 scattered lavas (22), 10 small waters | violet black |
+
+The first step into a changed layer says what it is.
+
 Generation guarantees (checked by tests over many seeds):
 
 - One open main route from the shaft mouth (x = 1290, 26 px wide, just outside the base) to the bottom of T4, at least 20 px wide, never blocked by liquid deeper than 60 px in T1 to T3. In T4 it may cross lava but always with a dry line reachable by a full jetpack tank.
@@ -491,7 +502,8 @@ Run states: `BRIEF -> DEPLOY -> OBJECTIVE -> SURGE -> SIEGE -> EXTRACTED`, with 
 2. **Surge** (`evt.surge`). All gates lose power. They can be restarted only by cranking, with the Gatehouse crank time. The director switches to permanent Build at x1.1.
 3. **Ember tide** (`evt.ember_tide`). A lava front starts at y = min(6000, player y + 700). It waits max(10, 40 - gap / 22) seconds, where gap is its distance to the player, so the player always has at least 40 s where they stand. Then it rises 22 px/s, slowing down to 10 px/s as it gets from 600 to 150 px behind the player (a climb under attack makes about 13), and stops at y = 640. Submerged gates are dead. The front is drawn as a glow with falling ash well before it arrives. Contact counts as lava. Climbing by jetpack beats it on an open route; stopping to drill basalt does not.
 4. **Siege** (`evt.siege`). At the base, start the Ascender with E. It charges for 75 s while the safe zone is down. Director budget: 1.1x the current rate, at least 100 points in 75 s, using the tier factors of the contract's tier. It has **three acts**, a third of the charge each, with 5% fewer points in total than one even siege: first everything comes from one side, drawn from the seed (rate x1.0, "They come from the left"); then the heavy ones of the contract's layer with a few skitterlings (x0.85, "Something heavy is coming": T1 borers and one lodeback, T2 spitters, T3 rimebacks, T4 magmaws; no lodeback on the first expedition; they come however early it is); then the normal mix from both sides of the surface and from below (x1.0, "All of them now"; x1.15 would keep the sum exactly, but the bot lost more sieges in tier 3). Before the second and third act the horn sounds and nobody new comes for 4 s; the points earned meanwhile are kept. The player has to survive and stay, not clear the field. Ramparts and the player's own structures matter here; the bank may pay for structures. Leaving the 420 px base pauses the charge, and with it the acts.
-5. **Extraction.** Board (E). The bag is banked, the reward and Seals are paid, and the summary shows ore by method (drilled, melted, blasted, lost to fire), kills and the seed.
+5. **Overtime.** When the charge is up, nobody new comes any more (the director is off), and the player may board or stay as long as they like. Not on the first expedition, a bell stands 34 px left of the Ascender: E starts a shift of 30 s, whose clock runs only while somebody is at the base. During a shift nobody can board. Shift n plays act 1 + (n - 1) mod 3 of the siege at a rate x (1 + 0.18 n). Every finished shift adds 15% of the contract's reward (no Seals) to the pay at boarding; every second one brings a free card, rare or better from the sixth on. Death loses the same as in the siege, the extra pay included. (Measured with full healing, 3 worlds a tier: shift 1 brings about 50 enemies in 30 s against about 100 in the 100 s of the siege, shift 2, the heavy one, about 20, shift 4 about 60. The base of tier 4 holds puddles of lava by then, which do nearly all the damage there. Without healing after the siege a bot that never dodges fell in shift 4 to 10 in tier 1, 2 to 6 in tier 2 and 1 to 6 in tier 4, 4 worlds each, so nobody rings for ever.)
+6. **Extraction.** Board (E). The bag is banked, the reward and Seals are paid, and the summary shows ore by method (drilled, melted, blasted, lost to fire), kills and the seed.
 
 ## 16. End states and soft-lock prevention
 

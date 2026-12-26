@@ -62,6 +62,18 @@ final class ProgressScenarios {
             pickFirstCard(run);
             run.loot().stow("res.iron", 60);
         }).withScript((_, run) -> stand(run)));
+        all.add(Scenario.named("overtime", "After the siege the bell is rung, again and again")
+                .withSpec(new RunSpec(3, "msn.haul", 2, "res.iron", 60, 1, false))
+                .withProfile(Profile.fresh(1).withBuildings(Map.of("bld.hearth", 3, "bld.workshop", 2, "bld.medbay", 2, "bld.ramparts", 2)))
+                .withSetup(run -> {
+                    pickFirstCard(run);
+                    run.events().on(GameEvent.Cue.class, c -> {
+                        if (c.id().equals("vfx.shift_done") && c.strength() % 2 == 0) {
+                            ((Run) run).command(new Command.PickCard(0));
+                        }
+                    });
+                    run.loot().stow("res.iron", 60);
+                }).withScript(ProgressScenarios::overtime));
         all.add(Scenario.named("cards", "A level-up: three cards to choose from").withWorld(new Arena())
                 .withSetup(run -> run.loot().drop("res.glimmer", 14, run.layout().baseX(), run.layout().groundY() - 20)));
         all.add(Scenario.named("nuggets", "Loot falls, floats on water and flies to the player").withWorld(new Yard())
@@ -182,6 +194,19 @@ final class ProgressScenarios {
         }
         int ascender = run.props().stream().filter(p -> p.type().equals("prop.ascender")).findFirst().orElseThrow().x();
         return walk(run, ascender);
+    }
+
+    /** Fights beside the Ascender while something runs, else goes to the bell. */
+    private static PlayerInput overtime(long tick, RunView run) {
+        Prop bell = run.props().stream().filter(p -> p.type().equals("prop.bell") && p.prompt() != null).findFirst().orElse(null);
+        float goal = bell == null ? run.layout().baseX() + 150 : bell.x();
+        if (Math.abs(run.player().body().centerX() - goal) > 5) {
+            PlayerInput way = walk(run, goal);
+            // Over a turret that stands in the way.
+            int hop = Math.abs(run.player().body().vx) < 5 && tick % 40 < 20 ? PlayerInput.JUMP : 0;
+            return new PlayerInput(way.buttons() | hop | fire(run), aimX(run), aimY(run));
+        }
+        return new PlayerInput((bell == null ? 0 : pulse(tick)) | fire(run), aimX(run), aimY(run));
     }
 
     private static PlayerInput walk(RunView run, float goal) {

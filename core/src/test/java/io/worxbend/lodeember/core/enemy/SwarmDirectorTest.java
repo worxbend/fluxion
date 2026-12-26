@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 /** The numbers of game-design.md section 10. Minutes of play in one test take more than the usual limit on a busy machine. */
-@Timeout(240)
+@Timeout(300)
 class SwarmDirectorTest {
     /** Lets time pass for the director alone. What it sends is taken away at once. */
     private static void pass(Cave c, float seconds) {

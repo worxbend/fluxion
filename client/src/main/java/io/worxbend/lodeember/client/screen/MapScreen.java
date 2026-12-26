@@ -21,6 +21,7 @@ import io.worxbend.lodeember.core.cell.CellWorld;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.gen.BiomeDef;
 import io.worxbend.lodeember.core.gen.Biomes;
+import io.worxbend.lodeember.core.gen.Variants;
 import io.worxbend.lodeember.core.meta.Resources;
 import io.worxbend.lodeember.core.phys.Body;
 import java.util.ArrayList;
@@ -280,7 +281,7 @@ final class MapScreen extends UiScreen {
             if (y > viewY) {
                 c.fill(viewX, y, viewW, 1, Palette.BONE[2], 0.35f);
             }
-            c.textRight(b.name(), viewX - 7, Math.min(Math.max(y + 4, viewY + 2), end - 11), Palette.BONE[3]);
+            c.textRight(Variants.title(run.layout().variant(b.tier()), b.tier()), viewX - 7, Math.min(Math.max(y + 4, viewY + 2), end - 11), Palette.BONE[3]);
         }
         c.clip(viewX, viewY, viewW, viewH);
         if (run.tideY() != Integer.MAX_VALUE) {
@@ -376,7 +377,8 @@ final class MapScreen extends UiScreen {
         for (GateView g : run.gates()) {
             if (g.id().equals(buttons.focus())) {
                 int depth = g.y() - run.layout().groundY();
-                return depth <= 0 ? "The base" : Biomes.BY_TIER.get(run.layout().tierAt(g.x(), g.y() - 8)).name() + ", " + depth + " m deep";
+                int tier = run.layout().tierAt(g.x(), g.y() - 8);
+                return depth <= 0 ? "The base" : Variants.title(run.layout().variant(tier), tier) + ", " + depth + " m deep";
             }
         }
         return "Choose a gate";

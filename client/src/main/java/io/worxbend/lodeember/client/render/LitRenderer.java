@@ -9,6 +9,7 @@ import io.worxbend.lodeember.core.api.PlayerView;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunView;
 import io.worxbend.lodeember.core.cell.CellWorld;
+import io.worxbend.lodeember.core.gen.Variants.Variant;
 import io.worxbend.lodeember.core.phys.Body;
 
 /** Ties the parts of the picture together. The work is in {@link WorldPainter}, {@link LightGrid}, {@link Actors} and {@link Pipeline}. */
@@ -28,6 +29,7 @@ final class LitRenderer implements GameRenderer {
     private final Pipeline pipeline = new Pipeline();
     private final Pipeline.Look look = new Pipeline.Look();
     private Explored explored;
+    private final Variant[] variants = new Variant[5];
     private boolean ticked;
     private int frame;
     private final Repaint repaint = new Repaint();
@@ -98,6 +100,10 @@ final class LitRenderer implements GameRenderer {
         CellWorld world = seen.world();
         if (explored == null) {
             explored = new Explored(world);
+            for (int tier = 0; tier < variants.length; tier++) {
+                variants[tier] = seen.layout().variant(tier);
+            }
+            painter.variants(variants);
         }
         int left = Math.clamp(camera.left + effects.impact.offsetX(), 0, Math.max(0, world.w - WorldPainter.W));
         int top = Math.clamp(camera.top + effects.impact.offsetY(), 0, Math.max(0, world.h - WorldPainter.H));
@@ -173,8 +179,8 @@ final class LitRenderer implements GameRenderer {
         look.left = left;
         look.top = top;
         look.tick = run.tick();
-        BiomeLook.ambient(ground, top, look.ambientTop);
-        BiomeLook.ambient(ground, top + WorldPainter.H, look.ambientBottom);
+        BiomeLook.ambient(ground, top, variants, look.ambientTop);
+        BiomeLook.ambient(ground, top + WorldPainter.H, variants, look.ambientBottom);
         float bright = settings.brighterCaves ? 1.6f : 1;
         float dusk = 1 - 0.09f * Math.clamp((int) (run.director().minute() / 4), 0, 3);
         for (int k = 0; k < 3; k++) {

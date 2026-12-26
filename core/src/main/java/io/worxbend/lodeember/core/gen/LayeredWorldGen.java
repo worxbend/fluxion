@@ -40,7 +40,7 @@ public final class LayeredWorldGen implements WorldGen {
                     continue;
                 }
                 steady.accept(1);
-                return new Result(made.world, new Surface(List.copyOf(made.places)),
+                return new Result(made.world, new Surface(spec, List.copyOf(made.places)),
                         new Report(attempt, List.copyOf(report), System.nanoTime() - start));
             } catch (Plan.Failed e) {
                 report.add("attempt " + attempt + ": " + e.getMessage());
@@ -49,7 +49,7 @@ public final class LayeredWorldGen implements WorldGen {
         throw new IllegalStateException("No world for seed " + spec.seed() + ": " + report);
     }
 
-    record Surface(List<Place> places) implements Layout {
+    record Surface(RunSpec spec, List<Place> places) implements Layout {
         @Override
         public int baseX() {
             return Plan.BASE_X;
@@ -68,6 +68,11 @@ public final class LayeredWorldGen implements WorldGen {
         @Override
         public int tierAt(int x, int y) {
             return Biomes.at(y).tier();
+        }
+
+        @Override
+        public Variants.Variant variant(int tier) {
+            return Variants.of(spec, tier);
         }
     }
 
@@ -88,7 +93,7 @@ public final class LayeredWorldGen implements WorldGen {
             plan = new Plan(spec, seed);
             Caves caves = new Caves(plan, seed);
             progress.accept(0.2);
-            Rock rock = new Rock(caves, seed);
+            Rock rock = new Rock(caves, plan, seed);
             world = new CellWorld(CellWorld.DEFAULT_W, CellWorld.DEFAULT_H);
             rock.fill(world);
             progress.accept(0.45);
@@ -112,7 +117,10 @@ public final class LayeredWorldGen implements WorldGen {
 
             Veins veins = new Veins(brush, caves, plan, Rng.of(seed, "gen.veins"));
             veins.grow();
-            Finish.crust(world);
+            Finish.crust(world, Biomes.TAR_HOLLOWS);
+            if (Variants.of(spec, 1) == Variants.Variant.DUST) {
+                Finish.crust(world, Biomes.ROOTLOAM);
+            }
             new Pools(brush, Rng.of(seed, "gen.pools")).fill(plan);
             progress.accept(0.7);
             Dressing dressing = new Dressing(brush, plan, rock, seed);

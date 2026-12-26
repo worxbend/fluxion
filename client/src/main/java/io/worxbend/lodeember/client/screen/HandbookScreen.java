@@ -45,7 +45,7 @@ final class HandbookScreen extends UiScreen {
                 new Entry(Glyph.SEAL, "Get out", "Start the Ascender at the base, hold out while it charges, then board it. Only that pays the "
                         + "reward and the Seals that raise your Hearth."),
                 new Entry(Glyph.CLOCK, "One more vein?", "Later contracts have a side job: a little of another ore for three quarters more pay. "
-                        + "Nobody makes you stay for it."),
+                        + "And once the Ascender is ready, the bell starts shifts that add 15% pay each. Death takes it all."),
                 new Entry(Glyph.CACHE, "Caches and shrines", "A cache gives one of three things: ore, an upgrade or a rest. Opening it is loud. "
                         + "A shrine gives a good upgrade, once its guardian is dead or far away."))),
         SURVIVE("Staying alive", List.of(
@@ -78,6 +78,8 @@ final class HandbookScreen extends UiScreen {
                 new Entry(Glyph.SEAL, "Seals and tiers", "Contracts pay Seals. Seals raise the Hearth, and the Hearth opens deeper contracts, which pay more."),
                 new Entry(Glyph.BURNING, "Conditions", "Some contracts have one: more gas, more water, richer veins, a broken network. The card says what "
                         + "changes, and the pay follows."),
+                new Entry(Glyph.VEIN, "Changed layers", "A layer is not always the same: Dust Galleries have a loose roof, Blackdamp Works more gas "
+                        + "and oil, Drowned Halls more water, Glass Deep slow rock and less lava. The card and the map say so."),
                 new Entry(Glyph.CHECK, "Commissions", "The guild has three wishes at a time, on a tab of the contract board. Each pays once. The pause "
                         + "menu shows how far you are."))),
         TOOLS("Tools and building", List.of(

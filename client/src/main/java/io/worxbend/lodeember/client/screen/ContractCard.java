@@ -12,6 +12,8 @@ import io.worxbend.lodeember.core.api.Cost;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.gen.BiomeDef;
 import io.worxbend.lodeember.core.gen.Biomes;
+import io.worxbend.lodeember.core.gen.Variants;
+import io.worxbend.lodeember.core.gen.Variants.Variant;
 import io.worxbend.lodeember.core.meta.Conditions;
 import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.ResourceDef;
@@ -37,7 +39,10 @@ final class ContractCard implements Disposable {
         this.spec = spec;
         BiomeDef biome = Biomes.BY_TIER.get(spec.tier());
         ResourceDef wanted = Resources.ALL.has(spec.resourceId()) ? Resources.ALL.get(spec.resourceId()) : null;
-        strip = BiomeStrip.bake(biome, STRIP_W, STRIP_H, wanted == null ? 0 : wanted.ore(), spec.seed());
+        Variant variant = Variants.of(spec, spec.tier());
+        BiomeDef rock = new BiomeDef(biome.id(), biome.name(), biome.tier(), biome.y0(), biome.y1(), Variants.host(variant, biome.tier()),
+                biome.openShare(), biome.veins());
+        strip = BiomeStrip.bake(rock, STRIP_W, STRIP_H, wanted == null ? 0 : wanted.ore(), spec.seed());
     }
 
     /** One sentence. */
@@ -121,14 +126,19 @@ final class ContractCard implements Disposable {
 
     private float title(Canvas c, float left, float row, int inner) {
         c.image(services.sprites().icon(spec.contractId()), left, row);
-        List<String> title = PixelFont.wrap(ContractTypes.ALL.get(spec.contractId()).name(), inner - 20);
+        List<String> title = titleLines(inner);
         for (int i = 0; i < title.size(); i++) {
             c.text(title.get(i), left + 20, row + (title.size() == 1 ? 1 : -2) + i * 9, INK);
         }
         if (title.size() == 1) {
-            c.text(PixelFont.fit(Biomes.BY_TIER.get(spec.tier()).name(), inner - 20), left + 20, row + 11, FAINT);
+            c.text(PixelFont.fit(Variants.title(spec, spec.tier()), inner - 20), left + 20, row + 11,
+                    Variants.of(spec, spec.tier()) == Variant.PLAIN ? FAINT : Palette.EMBER[1]);
         }
         return row + 22;
+    }
+
+    private List<String> titleLines(int inner) {
+        return PixelFont.wrap(ContractTypes.ALL.get(spec.contractId()).name(), inner - 20);
     }
 
     private void roomy(Canvas c, float left, float top, int inner, float bottom) {
@@ -170,7 +180,12 @@ final class ContractCard implements Disposable {
     /** For large text: names and numbers, the sentence stands below the cards. */
     private void tight(Canvas c, float left, float top, int inner, float bottom) {
         float row = top;
-        c.text(PixelFont.fit(brief(spec), inner), left, row, INK);
+        if (titleLines(inner).size() > 1 && Variants.of(spec, spec.tier()) != Variant.PLAIN) {
+            // No room for it below the title, and such a title says what to do.
+            c.text(PixelFont.fit(Variants.title(spec, spec.tier()), inner), left, row, Palette.EMBER[1]);
+        } else {
+            c.text(PixelFont.fit(brief(spec), inner), left, row, INK);
+        }
         row += PixelFont.LINE;
         Conditions.Condition condition = Conditions.of(spec);
         if (condition != null) {

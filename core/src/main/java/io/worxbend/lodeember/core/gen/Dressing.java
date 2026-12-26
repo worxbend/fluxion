@@ -5,6 +5,7 @@ import io.worxbend.lodeember.core.cell.CellWorld;
 import io.worxbend.lodeember.core.cell.Kind;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.cell.Materials;
+import io.worxbend.lodeember.core.gen.Variants.Variant;
 import io.worxbend.lodeember.core.util.Rng;
 
 /** What grows, hangs, drips and lies about: the details that tell one layer from the next. */
@@ -14,12 +15,16 @@ final class Dressing {
     private final Rock rock;
     private final Rng rng;
     private final Noise spots;
+    private final boolean dust;
+    private final boolean drowned;
 
     Dressing(Brush brush, Plan plan, Rock rock, long seed) {
         this.brush = brush;
         this.plan = plan;
         this.rock = rock;
         rng = Rng.of(seed, "gen.dressing");
+        dust = Variants.of(plan.spec, 1) == Variant.DUST;
+        drowned = Variants.of(plan.spec, 3) == Variant.DROWNED;
         spots = new Noise(Rng.mix(seed ^ 0xD2E55));
     }
 
@@ -50,7 +55,13 @@ final class Dressing {
         float spot = spots.at(x / 46f, y / 46f);
         switch (tier) {
             case 1 -> {
-                if (spot > 0.02f) {
+                if (dust) {
+                    if (Math.abs(spot) > 0.16f) {
+                        heap(x, y, 0.16f - Math.abs(spot), 5, spot > 0 ? Mat.SAND : Mat.GRAVEL);
+                    } else if (rng.chance(0.006f)) {
+                        spike(x, y, -1, rng.between(5, 14), 0.5f, Mat.SANDSTONE);
+                    }
+                } else if (spot > 0.02f) {
                     skin(x, y, 1, spot > 0.3f ? 3 : 2, Mat.MOSS);
                     if (rng.chance(0.09f)) {
                         // A blade of grass.
@@ -76,7 +87,13 @@ final class Dressing {
                 }
             }
             case 3 -> {
-                if (spot > -0.12f) {
+                if (drowned) {
+                    if (spot > 0.2f) {
+                        heap(x, y, 0.2f - spot, 4, Mat.GRAVEL);
+                    } else if (rng.chance(0.014f)) {
+                        crystals(x, y);
+                    }
+                } else if (spot > -0.12f) {
                     heap(x, y, -0.12f - spot, 4, Mat.SNOW);
                 } else if (rng.chance(0.012f)) {
                     crystals(x, y);
@@ -98,7 +115,11 @@ final class Dressing {
         float spot = spots.at(x / 40f + 50, y / 40f);
         switch (tier) {
             case 1 -> {
-                if (spot > 0.05f && rng.chance(0.075f)) {
+                if (dust) {
+                    if (rng.chance(0.012f)) {
+                        spike(x, y, 1, rng.between(5, 18), 0.5f, Mat.SANDSTONE);
+                    }
+                } else if (spot > 0.05f && rng.chance(0.075f)) {
                     strand(x, y, rng.between(8, 46), rng.chance(0.3f) ? 2 : 1, Mat.ROOT);
                 } else if (spot > -0.1f && rng.chance(0.05f)) {
                     strand(x, y, rng.between(4, 22), 1, Mat.MOSS);
@@ -114,7 +135,12 @@ final class Dressing {
                 }
             }
             case 3 -> {
-                if (rng.chance(spot > 0 ? 0.075f : 0.018f)) {
+                if (drowned) {
+                    // Dripstone, which stays up.
+                    if (rng.chance(spot > 0 ? 0.03f : 0.008f)) {
+                        spike(x, y, 1, rng.between(6, 24), 0.26f, Mat.STONE);
+                    }
+                } else if (rng.chance(spot > 0 ? 0.075f : 0.018f)) {
                     int length = rng.between(8, 26) + (rng.chance(0.18f) ? rng.between(14, 34) : 0);
                     spike(x, y, 1, length, 0.17f, Mat.ICE);
                 }
