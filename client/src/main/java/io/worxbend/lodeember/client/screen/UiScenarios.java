@@ -93,6 +93,9 @@ public final class UiScenarios {
         SCREENS.put("ui-hearth", "Hearth panel");
         SCREENS.put("ui-vault", "Vault panel");
         SCREENS.put("ui-forge", "Forge panel");
+        SCREENS.put("ui-recipe", "Forge panel, a recipe looked at");
+        SCREENS.put("ui-recipe-far", "Forge panel, the mortar before it is open");
+        SCREENS.put("ui-recipe-locked", "Workshop panel, a recipe that is not open yet");
         SCREENS.put("ui-workshop", "Workshop panel");
         SCREENS.put("ui-medbay", "Medbay panel, not built yet");
         SCREENS.put("ui-drafting", "Drafting Hall panel");
@@ -273,6 +276,11 @@ public final class UiScenarios {
         return b;
     }
 
+    private static Screen looking(UiScreen screen, String at) {
+        screen.buttons.focus(at);
+        return screen;
+    }
+
     private static Prop focus(Run run, String type) {
         return run.props().stream().filter(p -> p.type().equals(type)).findFirst().orElseThrow();
     }
@@ -378,6 +386,15 @@ public final class UiScenarios {
             case "ui-leave" -> top = p -> new ConfirmScreen(services, "Leave now?", PauseScreen.loss(p.run()), "Leave", () -> { });
             case "ui-briefing" -> top = p -> new BriefingScreen(services, p.run());
             case "ui-build" -> { }
+            case "ui-recipe" -> top = p -> looking(new BuildingScreen(services, p, "bld.forge"), "wpn.flamer");
+            case "ui-recipe-far" -> {
+                s.with("profile", Profile.fresh(1).withBank(Map.of("res.iron", 90)));
+                top = p -> looking(new BuildingScreen(services, p, "bld.forge"), "wpn.mortar");
+            }
+            case "ui-recipe-locked" -> {
+                s.with("profile", Profile.fresh(1).withBank(Map.of("res.iron", 90)));
+                top = p -> looking(new BuildingScreen(services, p, "bld.workshop"), "tool.siphon");
+            }
             default -> top = p -> new BuildingScreen(services, p, "bld." + name.substring(3));
         }
         PlayScreen play = new PlayScreen(services, s.run(), (_, run) -> new PlayerInput(name.equals("ui-hud") ? PlayerInput.DRILL : 0,

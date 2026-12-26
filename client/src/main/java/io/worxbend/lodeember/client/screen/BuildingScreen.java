@@ -11,6 +11,8 @@ import io.worxbend.lodeember.client.input.InputState;
 import io.worxbend.lodeember.core.api.Bonus;
 import io.worxbend.lodeember.core.api.Command;
 import io.worxbend.lodeember.core.api.Cost;
+import io.worxbend.lodeember.core.api.PlayerView;
+import io.worxbend.lodeember.core.api.Stat;
 import io.worxbend.lodeember.core.api.Unlock;
 import io.worxbend.lodeember.core.build.StructureDef;
 import io.worxbend.lodeember.core.build.StructureTypes;
@@ -32,6 +34,8 @@ final class BuildingScreen extends UiScreen {
     /** Ticks to hold before paying. */
     private static final int HOLD = 24;
     private static final int ROW = 24;
+    /** Height of one bar of the details with its words. */
+    private static final int BAR = 17;
 
     private final PlayScreen play;
     private final BuildingDef def;
@@ -129,9 +133,10 @@ final class BuildingScreen extends UiScreen {
         List<Bonus> before = def.bonuses(level);
         List<Bonus> after = def.bonuses(level + 1);
         for (int i = 0; i < after.size(); i++) {
-            String from = level == 0 ? null : Texts.value(before.get(i));
+            Stat stat = after.get(i).stat();
+            String from = Texts.value(level > 0 ? before.get(i) : after.get(i).op() == Bonus.Op.PERCENT ? Bonus.percent(stat, 0) : Bonus.set(stat, stat.base));
             String to = Texts.value(after.get(i));
-            if (!to.equals(from) && !(level == 0 && to.matches("0%?"))) {
+            if (!to.equals(from)) {
                 change(Texts.stat(after.get(i).stat()), from, to);
             }
         }
@@ -218,10 +223,7 @@ final class BuildingScreen extends UiScreen {
     private void recipe(String id, String name, String about, Unlock unlock, String[] slots) {
         int w = W - 24;
         int y0 = next;
-        boolean owned = unlock == null || profile().unlocked().contains(id);
-        boolean open = owned || profile().level(unlock.buildingId()) >= unlock.level();
-        boolean affordable = owned || open && unlock.cost().coveredBy(profile().bank());
-        if (owned) {
+        if (unlock == null || profile().unlocked().contains(id)) {
             row(id, name, about, true);
             for (int i = 0; i < slots.length; i++) {
                 int slot = slots.length == 1 ? 2 : i;
@@ -235,28 +237,39 @@ final class BuildingScreen extends UiScreen {
                     c.textCentered(text, x + cell / 2f, y + 2, in ? Palette.BONE[5] : Palette.BONE[4], 1);
                 });
             }
-        } else if (!open) {
-            row(id, name, "Needs " + def.name() + " level " + unlock.level(), false);
         } else {
+            boolean open = profile().level(unlock.buildingId()) >= unlock.level();
+            boolean affordable = open && unlock.cost().coveredBy(profile().bank());
+            // Even a locked one can be looked at: what it needs is a goal.
             buttons.add(id, left + 10, y0, w, ROW - 2, () -> play.command(new Command.Craft(id))).enabled(affordable).hold(HOLD)
                     .paint((c, x, y, on) -> {
-                        c.fill(x, y, w, ROW - 2, Palette.INK[2], 0.6f);
+                        c.fill(x, y, w, ROW - 2, Palette.INK[2], open ? 0.6f : 0.4f);
                         if (on) {
                             c.fill(x, y, w * buttons.held01(), ROW - 2, Palette.EMBER[3], 1);
                         }
-                        c.image(services.sprites().icon(id), x + 3, y + 3);
-                        c.text(name, x + 23, y + 2, Palette.BONE[5]);
-                        if (on) {
-                            Rich.cost(c, unlock.cost(), profile().bank(), x + 23, y + 12);
-                        } else {
-                            c.text(PixelFont.fit(about, w - 26), x + 23, y + 12, Palette.BONE[3]);
-                        }
-                        if (!on) {
+                        c.image(services.sprites().icon(id), x + 3, y + 3, 16, 16, 0xffffff, open ? 1 : 0.45f);
+                        c.text(name, x + 23, y + 2, open ? Palette.BONE[5] : Palette.BONE[3]);
+                        price(c, unlock.cost(), x + 23, y + 12);
+                        if (open) {
                             c.textRight("Make", x + w - 4, y + 2, affordable ? Palette.EMBER[5] : Palette.FLESH[5]);
+                        } else {
+                            c.textRight("Level " + unlock.level(), x + w - 14, y + 2, Palette.FLESH[5]);
+                            c.glyph(Glyph.LOCK, x + w - 10, y + 2);
                         }
                     });
         }
         next = y0 + ROW;
+    }
+
+    /** The whole price in a line; what the Vault cannot pay in red. */
+    private void price(Canvas c, Cost cost, float x, float y) {
+        float at = x;
+        for (Map.Entry<String, Integer> e : cost.units().entrySet()) {
+            String units = e.getValue().toString();
+            c.glyph(Glyph.ofResource(e.getKey()), at, y);
+            c.text(units, at + 9, y, profile().banked(e.getKey()) < e.getValue() ? Palette.FLESH[5] : Palette.BONE[4]);
+            at += PixelFont.width(units) + 17;
+        }
     }
 
     private void row(String id, String name, String about, boolean open) {
@@ -270,6 +283,92 @@ final class BuildingScreen extends UiScreen {
                 c.glyph(Glyph.LOCK, x + w - 10, y + 3);
             }
         });
+    }
+
+    /** Damage per second over a whole magazine and the reload after it. */
+    static float perSecond(WeaponDef w) {
+        return w.damage() * w.pellets() * w.magazine() / (w.magazine() / w.rate() + w.reload());
+    }
+
+    /** The weapon in the player's hands, or null. */
+    private WeaponDef inHand() {
+        List<PlayerView.WeaponView> all = play.run().player().weapons();
+        int slot = play.run().player().weaponSlot();
+        PlayerView.WeaponView w = slot < all.size() ? all.get(slot) : null;
+        return w != null && Weapons.ALL.has(w.id()) ? Weapons.ALL.get(w.id()) : null;
+    }
+
+    /** Everything about the recipe with the focus, beside the panel. False if there is none. */
+    private boolean details(Canvas c, int x, int w) {
+        String at = buttons.focus();
+        if (at == null) {
+            return false;
+        }
+        for (WeaponDef d : Weapons.ALL.all()) {
+            if (def.id().equals("bld.forge") && (at.equals(d.id()) || at.startsWith(d.id() + "."))) {
+                WeaponDef hand = inHand();
+                details(c, x, w, d.name(), d.about() + (d.blastRadius() > 0 && w > 100 ? ". Its blast hurts you too" : ""), d.unlock(), d.id(), d, hand == d ? null : hand);
+                return true;
+            }
+        }
+        for (ToolDef d : Tools.ALL.all()) {
+            if (def.id().equals("bld.workshop") && (at.equals(d.id()) || at.startsWith(d.id() + "."))) {
+                details(c, x, w, d.name(), d.about(), d.unlock(), d.id(), null, null);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void details(Canvas c, int x, int w, String name, String about, Unlock unlock, String id, WeaponDef weapon, WeaponDef hand) {
+        List<String> title = PixelFont.wrap(name, w - 12);
+        List<String> text = PixelFont.wrap(about + ".", w - 12);
+        boolean sale = unlock != null && !profile().unlocked().contains(id);
+        List<String> need = !sale || profile().level(unlock.buildingId()) >= unlock.level() ? List.of()
+                : PixelFont.wrap("Needs " + def.name() + " level " + unlock.level(), w - 12);
+        List<String> against = weapon == null || hand == null || w < 100 && !need.isEmpty() ? List.of() : PixelFont.wrap("Pale: " + hand.name() + ", in hand", w - 12);
+        int h = 12 + (title.size() + text.size() + need.size() + against.size()) * PixelFont.LINE + (weapon == null ? 0 : 3 * BAR + 2)
+                + (sale ? unlock.cost().units().size() * PixelFont.LINE + 2 : 0);
+        c.panel(x, top, w, h);
+        int y = lines(c, title, x + 6, top + 6, Palette.EMBER[5]);
+        if (weapon != null) {
+            float factor = play.run().stats().get(Stat.WEAPON_DAMAGE);
+            y = bar(c, x + 6, y, w - 12, "Damage", "/s", perSecond(weapon) * factor, hand == null ? -1 : perSecond(hand) * factor, 60 * factor);
+            y = bar(c, x + 6, y, w - 12, "Reach", " m", weapon.reach(), hand == null ? -1 : hand.reach(), 400);
+            y = bar(c, x + 6, y, w - 12, "Magazine", "", weapon.magazine(), hand == null ? -1 : hand.magazine(), 60) + 2;
+        }
+        y = lines(c, text, x + 6, y, Palette.BONE[4]);
+        y = lines(c, against, x + 6, y, Palette.BONE[3]);
+        y = lines(c, need, x + 6, y, Palette.FLESH[5]) + 2;
+        if (sale) {
+            for (Map.Entry<String, Integer> e : unlock.cost().units().entrySet()) {
+                int have = profile().banked(e.getKey());
+                c.glyph(Glyph.ofResource(e.getKey()), x + 6, y);
+                c.text(have + "/" + e.getValue(), x + 17, y, have < e.getValue() ? Palette.FLESH[5] : Palette.BONE[5]);
+                y += PixelFont.LINE;
+            }
+        }
+    }
+
+    private static int lines(Canvas c, List<String> lines, int x, int y, int rgb) {
+        int row = y;
+        for (String l : lines) {
+            c.text(l, x, row, rgb);
+            row += PixelFont.LINE;
+        }
+        return row;
+    }
+
+    /** A number with its bar and, below it in pale, the one of the weapon in hand. @param hand below 0 for none */
+    private static int bar(Canvas c, int x, int y, int w, String name, String unit, float value, float hand, float full) {
+        c.text(name, x, y, Palette.BONE[3]);
+        c.textRight(Math.round(value) + unit, x + w, y, hand < 0 ? Palette.BONE[5] : value >= hand ? Palette.FUNGUS[5] : Palette.FLESH[5]);
+        c.fill(x, y + 9, w, 3, Palette.INK[0], 1);
+        c.fill(x, y + 9, w * Math.min(1, value / full), 3, Palette.EMBER[4], 1);
+        if (hand >= 0) {
+            c.fill(x, y + 13, w * Math.min(1, hand / full), 1, Palette.BONE[3], 1);
+        }
+        return y + BAR;
     }
 
     private void structure(StructureDef s) {
@@ -313,7 +412,11 @@ final class BuildingScreen extends UiScreen {
         if (def.id().equals("bld.hearth")) {
             c.textRight(profile().seals() + " Seals", left + W - 10, top + height - 16, Palette.BRASS[4]);
         }
-        bank(c, left);
+        // With large text there is room for one of the two: the details name what the Vault has of each price.
+        boolean wide = left > 200;
+        if (!details(c, wide ? 8 : 4, wide ? left - 78 - 14 : left - 8) || wide) {
+            bank(c, left);
+        }
     }
 
     /** What the Vault holds, down the free side of the panel. */

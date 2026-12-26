@@ -24,6 +24,7 @@ import io.worxbend.lodeember.core.meta.Buildings;
 import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.meta.SaveStores;
+import io.worxbend.lodeember.core.player.Weapons;
 import io.worxbend.lodeember.core.run.Expedition;
 import io.worxbend.lodeember.core.run.RunSetup;
 import io.worxbend.lodeember.core.scenario.Arena;
@@ -206,6 +207,13 @@ class PlayTextsTest {
         assertEquals("Needs 2 Seals", BuildingScreen.refusal(Buildings.ALL.get("bld.hearth"), poor.withBuildings(Map.of())));
         assertEquals("Fully upgraded", BuildingScreen.refusal(vault, poor.withBuildings(Map.of("bld.vault", 5))));
         assertNull(BuildingScreen.refusal(Buildings.ALL.get("bld.medbay"), Profile.fresh(1).withBank(Map.of("res.iron", 40, "res.coal", 20))));
+    }
+
+    @Test
+    void damagePerSecondCountsTheReload() {
+        // 24 rivets of 9 in 4 s, then 1.1 s of reloading.
+        assertEquals(24 * 9 / 5.1f, BuildingScreen.perSecond(Weapons.ALL.get("wpn.rivet_gun")), 1e-3);
+        assertEquals(4 * 60 / 5.8f, BuildingScreen.perSecond(Weapons.ALL.get("wpn.mortar")), 1e-3);
     }
 
     @Test
