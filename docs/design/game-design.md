@@ -575,3 +575,85 @@ Small goals besides the contracts, each done once (`Commissions`). Three are act
 - **4 done**: one more reroll in every expedition. **8 done**: a free card when leaving the base, every time.
 - The profile keeps them in `records`, together with the conditions won under (`won.*`) and the best time in seconds of every contract, tier and Hazard (`best.*`). The first expedition has no best time, because its quota is smaller. A save without records loads with none; the version stays 1.
 - Shown on the contract board (a tab with the three active ones), in "Upgrades and records" (all of them, and best times), as a notice with `sfx.commission`, in the pause menu with how far they are, and on the summary.
+
+## 20. Feats and tasks
+
+There is always a small goal that is nearly done, and a career that grows after a lost run too. Nothing here is daily, counts in a row over days, runs out, or scolds.
+
+### Feats
+
+Earned once and kept for ever (`Feats`, 35 of them). `FeatTracker` counts from events and state and changes nothing but the profile and the Vault.
+
+| Group | Id (`feat.`) | Name | For | Grade | Counted as |
+|---|---|---|---|---|---|
+| First steps | `dig` | Breaking ground | Dig 200 cells of rock | bronze | `sum.cells` |
+| First steps | `bank` | Money in the Vault | Bank 40 units | bronze | `sum.banked` |
+| First steps | `gate` | Let there be light | Bring power to a gate | bronze | `sum.gates` |
+| First steps | `building` | Home improvement | Buy a building level | bronze | `levels` |
+| First steps | `win` | Signed and sealed | Complete a contract | bronze | `wins` |
+| First steps | `level` | Growing into it | Reach level 5 in one expedition | bronze | `top.level` |
+| Miner | `cells` | Mole | Dig 100,000 cells in all | silver | `sum.cells` |
+| Miner | `hoard` | Mountain mover | Bank 2,000 units in all | silver | `sum.banked` |
+| Miner | `full_bag` | Not one pebble more | Bank a full bag | bronze | `sum.full_bags` |
+| Miner | `veins` | Clean sweep | Clear 5 veins in one expedition | silver | `top.veins` |
+| Miner | `ores` | The whole collection | Bank all six ores | gold | `ores` |
+| Miner | `melt` | Liquid assets | Melt 200 units of gold in all | silver | `melted` |
+| Fighter | `hundred` | Hundred | Kill 100 in one expedition | bronze | `top.kills` |
+| Fighter | `exterminator` | Exterminator | Kill 2,500 in all | gold | `sum.kills` |
+| Fighter | `lodebacks` | Big game | Kill 10 lodebacks in all | silver | `sum.lodebacks` |
+| Fighter | `chain` | On a roll | Kill 20 in a row | silver | `top.chain` |
+| Fighter | `multi` | Five at a stroke | Kill 5 at once | silver | `top.multi` |
+| Fighter | `burnt` | Well done | Kill 40 burning enemies in all | bronze | `sum.burnt` |
+| Fighter | `clean` | Hardly a scratch | Complete tier 2 or deeper, losing 40 health at most | silver | `sum.clean` |
+| Builder | `structures` | Master builder | Set up 30 structures in all | silver | `sum.built` |
+| Builder | `turrets` | Crossfire | Have 4 of your turrets standing at once | silver | `top.turrets` |
+| Builder | `hearth_3` | Warm home | Raise the Hearth to level 3 | silver | `hearth` |
+| Builder | `hearth_5` | Heart of the mountain | Raise the Hearth to level 5 | gold | `hearth` |
+| Builder | `base` | Nothing left to patch | Raise every building to level 3 | gold | `base` |
+| Explorer | `layers` | All the way down | Set foot in all four layers | silver | `layers` |
+| Explorer | `gates` | Lamplighter | Bring power to 5 gates in one expedition | silver | `top.gates` |
+| Explorer | `chests` | Finders keepers | Open 15 caches in all | silver | `sum.chests` |
+| Explorer | `shrines` | Pilgrim | Use 5 shrines in all | silver | `sum.shrines` |
+| Explorer | `cards` | Full hand | Pick 10 cards in one expedition | silver | `top.cards` |
+| Master | `tiers` | Four floors | Complete a contract in every tier | gold | `tiers` |
+| Master | `hazard` | Danger money | Complete a contract at Hazard 3 | gold | `sum.hazard_3` |
+| Master | `queen` | The fire is out | Kill the Mother Furnace | gold | `sum.queens` |
+| Master | `shifts` | Overtime | Work 5 overtime shifts in one expedition | gold | `top.shifts` |
+| Secret | `close` | By a hair | Board the Ascender with less than 5 health | gold | `sum.close` |
+| Secret | `pacifist` | Not a shot | Complete a contract without firing a weapon | gold | `sum.no_shots` |
+
+- **Pay**, into the Vault at once: bronze 20 Fe 10 Co, silver 40 Fe 20 Co, gold 60 Fe and from Hearth 3 also 20 Au. No Seals and no stats.
+- **Records** live in the open map `records` of the profile, so the format of the save stays at version 1: `feat.*` = 1 once earned, `sum.*` for totals over all expeditions, `top.*` for the best single one, `seen.*` for kinds of enemies killed. During a run the profile holds the records of before and the tracker what came on top. Both are added up when the run ends, however it ends. The profile is written when a feat is earned and at the end.
+- An older save is paid at its next start for what it already has: contracts completed, building levels, the Hearth.
+- Structures and turrets of the Ramparts do not count, only what the player builds. A shot is a shot when the ammunition of a weapon goes down.
+- A secret feat shows `???` and a clue until it is earned.
+- Kill chains, kills at once, veins cleared and overtime shifts are read from the cues `vfx.chain`, `vfx.multi`, `vfx.vein_done` and `vfx.shift_done`; their strength is the number.
+- **Shown** as a plate above the item slots (8 ticks to slide in, 150 to stay, one after another, no sliding with "Less motion", never under a banner) with `sfx.feat`, the commission bells and one more; in a list opened from the title and the pause menu, the three nearest to done on top; and on the summary.
+
+Measured, bot, first two expeditions, seeds 501 to 504: 6, 7, 8 and 9 feats, before "Hardly a scratch" was moved to tier 2, which takes one off three of the four. Those runs had no chains, veins or shifts to count.
+
+### Short tasks
+
+`TaskTypes` and `Tasks`. Two at a time while the contract is open, one on the first expedition, where they begin with the first ore banked. At most 6 come up in a run, never the same twice in a row; the next one 8 s after one is done. Drawn from the stream `tasks`. No timer, and nothing happens to those left alone.
+
+| Id (`task.`) | Text | Tier 1 / 2 / 3 / 4 | Drawn only |
+|---|---|---|---|
+| `ore` | Mine n ore | 30 / 35 / 40 / 45 | |
+| `coal` | Mine n coal | 10 | in the two upper layers, where coal is |
+| `kills` | Kill n | 10 / 14 / 18 / 22 | also in surge and siege |
+| `depth` | Go n m deeper | 100 | if that is not below the layer of the contract |
+| `blast` | Blow something up | 1 | with a Satchel Charge or a mortar |
+| `cache` | Open a cache | 1 | with an unopened one within 600 px |
+| `vein` | Clear a vein | 1 | |
+| `unhurt` | Fight n s unhurt | 30 | also in surge and siege; counts while an enemy is within 200 px, a hit starts it again |
+
+One that is done drops 3 + tier glimmer at the player's feet with `sfx.task_done`, and shows a check mark for a second. Once the Deep is awake only fights are asked for; others leave without a word. The HUD lists them below the side job: two lines, one beside the guide or with large text.
+
+### Bounties
+
+- The first 2 lodebacks killed in an expedition each carry a hand of cards of at least rare. That is the reason to choose Hunted. Measured on tier 2 hauls, seeds 511 to 513: plain 0, 1 and 0 rare hands of 7, 12 and 10 cards; hunted 0, 1 and 1 of 3, 9 and 12. All six runs ended normally, plain 2 won, hunted 2.
+- The first kill of each kind in a career drops 8 glimmer and says that it is new in the handbook.
+
+### Records on the summary
+
+Best chain, veins cleared and overtime shifts are listed when there were any. A number above the record of all earlier expeditions gets the stamp "Best": kills, units brought home, chain, veins, shifts. Below the commissions stand up to 3 feats of the run and the nearest unfinished feat that the run moved, from 60% on. The next purchase has a bar, after a defeat too. With large text the cause of death and the next purchase come first.

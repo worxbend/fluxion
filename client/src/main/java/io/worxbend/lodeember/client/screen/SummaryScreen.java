@@ -296,7 +296,9 @@ public final class SummaryScreen extends UiScreen {
     private static List<Note> notes(Outcome out) {
         List<Note> all = new ArrayList<>();
         out.goals().stream().limit(3).forEach(g -> all.add(new Note(Glyph.CHECK, "Commission: " + g, Palette.FUNGUS[2], 0)));
-        out.feats().stream().filter(FeatView::fresh).limit(3)
+        out.feats().stream().filter(FeatView::fresh)
+                // The proudest first: there may be more than there is room for.
+                .sorted(Comparator.comparing((FeatView v) -> Feats.ALL.get(v.id()).grade()).reversed()).limit(3)
                 .forEach(v -> all.add(new Note(Glyph.SEAL, "Feat: " + Feats.ALL.get(v.id()).name(), Palette.FUNGUS[2], 0)));
         FeatView near = nearly(out.feats());
         if (near != null) {
