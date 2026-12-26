@@ -65,7 +65,7 @@ class ContractsTest {
                 healthy(run, 30);
                 // The water that reaches it runs in, and up to a second of condensing may have come on top.
                 assertEquals(130 / 200f, props(run, "prop.boiler").get(i).value01(), 0.08f);
-                // No more water anywhere: it condenses the rest, 10 cells a second.
+                // It condenses the rest by itself, faster with no water left around it.
                 healthy(run, 60 * 10);
                 assertEquals("Light the boiler", run.mission().task());
                 press(run);

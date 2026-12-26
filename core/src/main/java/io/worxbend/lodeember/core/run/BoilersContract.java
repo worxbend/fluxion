@@ -27,7 +27,9 @@ final class BoilersContract implements Contract {
     private static final float HEALTH = 300;
     private static final int STAY = 100;
     private static final int CONDENSE_REACH = 60;
-    private static final float CONDENSE = 10;
+    /** Cells per second it wins from the air: always a little, so that puddles out of reach never block the contract. */
+    private static final float CONDENSE = 4;
+    private static final float CONDENSE_DRY = 10;
     private static final float REPAIR = 3;
     private static final int DRILL_REACH = 28;
     private static final float BITE = 0.8f;
@@ -137,8 +139,8 @@ final class BoilersContract implements Contract {
         if (run.tick() % 60 == 0) {
             b.dry = waterNear(b) < needs.waterCells() - b.water;
         }
-        if (b.dry && distance(b) <= CONDENSE_REACH) {
-            b.condensed += CONDENSE * RunContext.DT;
+        if (distance(b) <= CONDENSE_REACH) {
+            b.condensed += (b.dry ? CONDENSE_DRY : CONDENSE) * RunContext.DT;
             if (b.condensed >= 1) {
                 b.condensed--;
                 b.water++;
