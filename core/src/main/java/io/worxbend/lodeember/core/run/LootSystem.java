@@ -105,6 +105,7 @@ final class LootSystem implements Loot, BagView {
 
     @Override
     public void mined(Yield yield, Method method, float x, float y) {
+        run.veins().mined(yield, x, y);
         float bonus = run.stats().get(Stat.ORE_YIELD);
         for (int m = 0; m < yield.cells.length; m++) {
             int cells = yield.cells[m];

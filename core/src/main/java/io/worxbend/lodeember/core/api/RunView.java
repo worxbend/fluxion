@@ -79,6 +79,16 @@ public interface RunView {
 
     int rerollsLeft();
 
+    /** Kills in a row, 0 when the last one is too long ago. */
+    default int chain() {
+        return 0;
+    }
+
+    /** What is left of the time for the next kill of the chain, 1 to 0. */
+    default float chainLeft01() {
+        return 0;
+    }
+
     /** What is banked, built and unlocked right now, purchases of this run included. */
     Profile profile();
 
