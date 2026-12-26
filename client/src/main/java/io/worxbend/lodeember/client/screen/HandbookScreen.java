@@ -76,7 +76,9 @@ final class HandbookScreen extends UiScreen {
                 new Entry(Glyph.BURNING, "Conditions", "Some contracts have one: more gas, more water, richer veins, a broken network. The card says what "
                         + "changes, and the pay follows."),
                 new Entry(Glyph.CHECK, "Commissions", "The guild has three wishes at a time, on a tab of the contract board. Each pays once. The pause "
-                        + "menu shows how far you are."))),
+                        + "menu shows how far you are."),
+                new Entry(Glyph.SEAL, "Feats and tasks", "Feats are earned once and count over all expeditions, lost ones too. Below the contract stands "
+                        + "a short task or two: they pay glimmer, and nothing happens if you leave them."))),
         TOOLS("Tools and building", List.of(
                 new Entry(Glyph.CLOCK, "tool.drill", "Drill", "{DRILL}. Needs no fuel. Harder rock takes longer; the Workshop makes it stronger."),
                 new Entry(Glyph.CLOCK, "tool.satchel", "Satchel Charge", "{UTILITY} throws a charge that sticks, once more sets it off. Get behind rock first."),

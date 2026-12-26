@@ -9,9 +9,11 @@ import io.worxbend.lodeember.client.gfx.Palette;
 import io.worxbend.lodeember.client.gfx.PixelFont;
 import io.worxbend.lodeember.client.input.InputState;
 import io.worxbend.lodeember.client.render.GameRenderer;
+import io.worxbend.lodeember.core.api.FeatView;
 import io.worxbend.lodeember.core.api.PlayerInput;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.meta.ContractBoard;
+import io.worxbend.lodeember.core.meta.Feats;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.meta.SaveStore;
 import io.worxbend.lodeember.core.meta.SaveStores;
@@ -25,7 +27,10 @@ public final class TitleScreen extends UiScreen {
     private final GameRenderer renderer;
     private final Logo logo = new Logo();
     private final String warning;
+    private final Profile profile;
+    private final List<FeatView> feats;
     private TextureRegion picture;
+    private int row;
 
     public TitleScreen(Services services) {
         super(services);
@@ -35,6 +40,8 @@ public final class TitleScreen extends UiScreen {
         renderer = GameRenderer.create(services.sprites(), services.settings());
         services.saves().retry();
         warning = warning(services.saves());
+        profile = services.saves().load().profile();
+        feats = Feats.all(profile);
         // Let the falls reach the ground before anyone looks.
         for (int i = 0; i < 90; i++) {
             step(TitleCave.X + 90, TitleCave.FLOOR - 40);
@@ -82,16 +89,20 @@ public final class TitleScreen extends UiScreen {
     @Override
     void layout(int w, int h) {
         int x = w * 40 / Canvas.W;
-        int y = Math.round(h * 0.52f);
+        // With large text the rows begin right below the name and stand closer.
+        boolean compact = w < 400;
+        int y = compact ? Math.round(h * 0.2f) + 52 : Math.round(h * 0.52f);
+        row = compact ? 14 : 16;
         item(x, y, 0, "Play", () -> services.screens().show(play(services)));
-        item(x, y, 1, "Upgrades and records", () -> services.screens().push(new RecordsScreen(services, services.saves().load().profile())));
-        item(x, y, 2, "How to play", () -> services.screens().push(new HandbookScreen(services, true)));
-        item(x, y, 3, "Settings", () -> services.screens().push(new SettingsScreen(services)));
-        item(x, y, 4, "Quit", () -> Gdx.app.exit());
+        item(x, y, 1, "Upgrades and records", () -> services.screens().push(new RecordsScreen(services, profile)));
+        item(x, y, 2, FeatsScreen.title(feats), () -> services.screens().push(new FeatsScreen(services, feats)));
+        item(x, y, 3, "How to play", () -> services.screens().push(new HandbookScreen(services, true)));
+        item(x, y, 4, "Settings", () -> services.screens().push(new SettingsScreen(services)));
+        item(x, y, 5, "Quit", () -> Gdx.app.exit());
     }
 
-    private void item(int x, int y, int row, String text, Runnable action) {
-        buttons.text(text, text, x, y + row * 16, action);
+    private void item(int x, int y, int place, String text, Runnable action) {
+        buttons.text(text, text, x, y + place * row, action);
     }
 
     @Override

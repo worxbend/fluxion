@@ -41,9 +41,10 @@ final class Bounties {
         while (owed > 0) {
             owed--;
             Body b = run.player().body();
+            // The cards lie on the table before anybody hears of them.
+            run.levels().freeChoice(UpgradeDef.Rarity.RARE);
             run.notice("msg.joy.lodeback");
             run.events().cue("sfx.feat", b.centerX(), b.centerY());
-            run.levels().freeChoice(UpgradeDef.Rarity.RARE);
         }
     }
 

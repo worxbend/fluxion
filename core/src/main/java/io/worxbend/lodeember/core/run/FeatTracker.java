@@ -23,6 +23,7 @@ import java.util.TreeMap;
  * records of before, and this what came on top; then both become one, however the run ended.
  */
 final class FeatTracker {
+    /** Only from tier 2 on: at the start everybody gets away with little. */
     private static final float SCRATCH = 40;
     private static final float A_HAIR = 5;
     /** What the summary may show, and the record each is measured against. */
@@ -144,7 +145,7 @@ final class FeatTracker {
         look();
         if (won) {
             add(Feats.TIER + run.spec().tier(), 1);
-            add("sum.clean", hurt <= SCRATCH ? 1 : 0);
+            add("sum.clean", hurt <= SCRATCH && run.spec().tier() >= 2 ? 1 : 0);
             add("sum.hazard_3", run.spec().hazard() >= 3 ? 1 : 0);
             add("sum.close", run.player().health() < A_HAIR ? 1 : 0);
             add("sum.no_shots", shot ? 0 : 1);

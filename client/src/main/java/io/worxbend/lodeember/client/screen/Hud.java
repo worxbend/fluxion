@@ -13,6 +13,7 @@ import io.worxbend.lodeember.client.render.MaterialColors;
 import io.worxbend.lodeember.core.api.BagView;
 import io.worxbend.lodeember.core.api.Channel;
 import io.worxbend.lodeember.core.api.Command;
+import io.worxbend.lodeember.core.api.CommissionView;
 import io.worxbend.lodeember.core.api.DirectorView;
 import io.worxbend.lodeember.core.api.EnemyView;
 import io.worxbend.lodeember.core.api.GameEvent;
@@ -104,6 +105,7 @@ final class Hud {
     private int taskAge;
     private int offerAge;
     private final Waypoint waypoint = new Waypoint();
+    private final FeatPlate plate;
     private int fullAge = 1000;
     private String task = "";
     private float ghost = 1;
@@ -121,6 +123,7 @@ final class Hud {
         hints = new Hints(run, id -> run.command(new Command.HintDone(id)));
         guide = run.spec().firstRun() ? new Guide(run) : null;
         side = SideJob.of(run.spec());
+        plate = new FeatPlate(services);
     }
 
     void event(GameEvent event) {
@@ -156,6 +159,9 @@ final class Hud {
     }
 
     private void notice(String id) {
+        if (plate.take(id)) {
+            return;
+        }
         if (id.equals("msg.bag_full")) {
             fullAge = 0;
         }
@@ -282,6 +288,7 @@ final class Hud {
         captions(c, Math.min(h - 42, compact ? above - 14 : h));
         Body b = run.player().body();
         dangers.draw(c, b, screenX(c, b.centerX()), screenY(c, b.centerY()), services.settings().reduceFlashes);
+        plate.draw(c, run.profile(), tick, announcing(), compact ? Math.min(above + (build.on() ? 0 : 13), h - 32) : h - 33, texts);
         reticle(c);
     }
 
@@ -386,6 +393,7 @@ final class Hud {
             c.textRight(text, x + w, y, done ? Palette.FUNGUS[4] : Palette.BRASS[4]);
             y += 12;
         }
+        y = tasks(c, x + w, y);
         if (guiding() && !announcing()) {
             return steps(c, x, y, w);
         }
@@ -396,6 +404,34 @@ final class Hud {
                 c.textRight(line, x + w, y, Palette.BONE[4]);
                 y += 10;
             }
+        }
+        return y;
+    }
+
+    /** The short tasks of the moment, ending at x. One line where there is little room. Returns where it ends. */
+    private int tasks(Canvas c, int right, int top) {
+        List<CommissionView> all = run.tasks();
+        boolean narrow = c.w() < 400;
+        if (narrow && (announcing() || !notices.isEmpty())) {
+            // News would be pushed down onto the player.
+            return top;
+        }
+        int y = top;
+        for (CommissionView t : all.subList(0, Math.min(all.size(), guiding() || narrow ? 1 : 2))) {
+            String count = t.finished() || t.target() == 1 ? "" : "  " + t.done() + "/" + t.target();
+            int wide = PixelFont.width(t.name() + count) + 11;
+            c.fill(right - wide - 3, y - 2, wide + 6, 12, Palette.INK[0], 0.55f);
+            if (t.finished()) {
+                c.glyph(Glyph.CHECK, right - wide, y);
+            } else {
+                c.fill(right - wide + 2, y + 2, 3, 3, Palette.BONE[3], 1);
+            }
+            c.text(t.name(), right - wide + 11, y, t.finished() ? Palette.FUNGUS[4] : Palette.BONE[4]);
+            c.textRight(count, right, y, Palette.EMBER[5]);
+            if (t.target() > 1) {
+                c.bar(right - wide + 11, y + 9, wide - 11, 1, t.done() / (float) t.target(), t.finished() ? Palette.FUNGUS : Palette.EMBER);
+            }
+            y += 13;
         }
         return y;
     }

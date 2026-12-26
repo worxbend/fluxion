@@ -9,7 +9,9 @@ import io.worxbend.lodeember.core.enemy.EnemyTypes;
 import io.worxbend.lodeember.core.gen.Biomes;
 import io.worxbend.lodeember.core.meta.Buildings;
 import io.worxbend.lodeember.core.meta.ContractTypes;
+import io.worxbend.lodeember.core.meta.Feats;
 import io.worxbend.lodeember.core.meta.Resources;
+import io.worxbend.lodeember.core.meta.TaskTypes;
 import io.worxbend.lodeember.core.meta.Upgrades;
 import io.worxbend.lodeember.core.player.Tools;
 import io.worxbend.lodeember.core.player.Weapons;
@@ -43,6 +45,8 @@ class LettersTest {
         Resources.ALL.all().forEach(d -> assertDrawable(d.name()));
         EnemyTypes.ALL.all().forEach(d -> assertDrawable(d.name()));
         Biomes.BY_TIER.forEach(b -> assertDrawable(b.name()));
+        Feats.ALL.all().forEach(f -> assertDrawable(f.group() + f.name() + f.about() + (f.secret() ? f.clue() : "")));
+        TaskTypes.ALL.all().forEach(t -> assertDrawable(t.text(1)));
     }
 
     /** Reads the sources: a text with a letter the font lacks would only show up on the one screen that uses it. */

@@ -59,7 +59,7 @@ public final class Feats {
         add("chain", group, "On a roll", "Kill 20 in a row", 20, Grade.SILVER, "top.chain");
         add("multi", group, "Five at a stroke", "Kill 5 at once", 5, Grade.SILVER, "top.multi");
         add("burnt", group, "Well done", "Kill 40 burning enemies in all", 40, Grade.BRONZE, "sum.burnt");
-        add("clean", group, "Hardly a scratch", "Complete a contract and lose no more than 40 health", 1, Grade.SILVER, "sum.clean");
+        add("clean", group, "Hardly a scratch", "Complete tier 2 or deeper, losing 40 health at most", 1, Grade.SILVER, "sum.clean");
         group = "Builder";
         add("structures", group, "Master builder", "Set up 30 structures in all", 30, Grade.SILVER, "sum.built");
         add("turrets", group, "Crossfire", "Have 4 of your turrets standing at once", 4, Grade.SILVER, "top.turrets");
