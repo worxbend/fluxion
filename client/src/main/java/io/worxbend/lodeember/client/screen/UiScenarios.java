@@ -73,6 +73,7 @@ public final class UiScenarios {
         SCREENS.put("ui-travel", "Choosing where a gate leads");
         SCREENS.put("ui-build", "Build mode");
         SCREENS.put("ui-levelup", "Three cards");
+        SCREENS.put("ui-levelup-guns", "Three cards, two of them for the gun in hand");
         SCREENS.put("ui-pause", "The pause menu");
         SCREENS.put("ui-leave", "What leaving costs");
         SCREENS.put("ui-briefing", "The board at the base");
@@ -205,6 +206,11 @@ public final class UiScenarios {
         public int rank(String id) {
             return ranks.getOrDefault(id, 0);
         }
+
+        @Override
+        public Stats with(String id) {
+            return base.with(id);
+        }
     }
 
     private static Bag bag() {
@@ -269,7 +275,10 @@ public final class UiScenarios {
                 s.with("focus", new Prop(1, "prop.gate", "gate.t1_b", x, y, 58, 60, "open", 1, "Travel"));
                 top = p -> new MapScreen(services, p, true);
             }
-            case "ui-levelup" -> s.with("offer", List.of(new Card("up.blood_iron", 2), new Card("up.conductor", 1), new Card("up.rock_shield", 1)));
+            case "ui-levelup" -> s.with("offer", List.of(new Card("up.demolitionist", 1), new Card("up.blood_iron", 1), new Card("up.thick_hide", 2)))
+                    .with("stats", new Ranks(real.stats(), Map.of("up.hot_loads", 2, "up.conductor", 1, "up.thick_hide", 1, "up.quick_hands", 1)));
+            case "ui-levelup-guns" -> s.with("offer", List.of(new Card("up.combustor", 1), new Card("up.quick_hands", 2), new Card("up.rock_shield", 1)))
+                    .with("stats", new Ranks(real.stats(), Map.of("up.hot_loads", 2, "up.conductor", 1, "up.thick_hide", 1, "up.quick_hands", 1)));
             case "ui-pause" -> top = p -> new PauseScreen(services, p);
             case "ui-leave" -> top = p -> new ConfirmScreen(services, "Leave now?", PauseScreen.loss(p.run()), "Leave", () -> { });
             case "ui-briefing" -> top = p -> new BriefingScreen(services, p.run());

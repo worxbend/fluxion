@@ -51,7 +51,7 @@ public final class Upgrades {
         card("up.foreman", "Foreman", "Structures: +40% health, work 30% faster", RARE, 2,
                 Needs.built("bld.drafting", "bld.ramparts"),
                 percent(Stat.STRUCTURE_HEALTH, 0.40f), percent(Stat.STRUCTURE_SPEED, 0.30f));
-        card("up.blood_iron", "Blood Iron", "Mining 10 units heals 2", EPIC, 1);
+        card("up.blood_iron", "Blood Iron", "Every 10 units mined heal 2", EPIC, 1);
         card("up.ember_heart", "Ember Heart", "While burning: +40% damage, and burning cannot kill", EPIC, 1);
         card("up.exhaust_burn", "Exhaust Burn", "The jetpack burns what is below it", EPIC, 1);
         card("up.rock_shield", "Rock Shield", "Digging builds a shield, up to 25", EPIC, 1);

@@ -104,6 +104,8 @@ class ContentTest {
         s.addRank("up.hot_loads");
         assertEquals(1.35f, s.get(Stat.WEAPON_DAMAGE), 0.001f);
         assertEquals(2, s.rank("up.diamond_bit"));
+        assertEquals(1.5f, s.with("up.hot_loads").get(Stat.WEAPON_DAMAGE), 0.001f);
+        assertEquals(1.35f, s.get(Stat.WEAPON_DAMAGE), 0.001f, "only a look ahead");
     }
 
     @Test

@@ -32,6 +32,14 @@ public final class StatSheet implements Stats {
         return ranks.getOrDefault(upgradeId, 0);
     }
 
+    @Override
+    public Stats with(String upgradeId) {
+        StatSheet next = new StatSheet(profile);
+        next.ranks.putAll(ranks);
+        next.addRank(upgradeId);
+        return next;
+    }
+
     /** Call after a building was upgraded. */
     public void use(Profile newProfile) {
         profile = newProfile;

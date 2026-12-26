@@ -415,7 +415,7 @@ The game pauses and offers 3 different upgrades. Rarity weights: common 60, rare
 | `up.prospector` | Prospector's Eye | rare | 1 | ore veins within 220 px glow through rock |
 | `up.rich_seam` | Rich Seam | rare | 2 | +12% ore yield |
 | `up.foreman` | Foreman | rare | 2 | structures +40% health; turrets, rigs and smelters work 30% faster |
-| `up.blood_iron` | Blood Iron | epic | 1 | mining 10 units heals 2 |
+| `up.blood_iron` | Blood Iron | epic | 1 | every 10 units mined heal 2 |
 | `up.ember_heart` | Ember Heart | epic | 1 | while burning: +40% damage, and burning cannot take you below 15 health |
 | `up.exhaust_burn` | Exhaust Burn | epic | 1 | the jetpack fires flames downward: 40 damage/s, lights and melts |
 | `up.rock_shield` | Rock Shield | epic | 1 | every 200 cells dug grant 1 shield point, up to 25 |
