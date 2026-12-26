@@ -14,6 +14,7 @@ import io.worxbend.lodeember.core.meta.UpgradeDef;
 import io.worxbend.lodeember.core.meta.Upgrades;
 import io.worxbend.lodeember.core.scenario.Arena;
 import io.worxbend.lodeember.core.scenario.Scenario;
+import io.worxbend.lodeember.core.scenario.Scenarios;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -197,6 +198,24 @@ class CardsTest {
                 then = run.tick();
                 run.command(new Command.SkipCards());
             }
+        }
+    }
+
+    /** The bot of the benches gives input only: a hand it does not take would stop its run for ever. */
+    @Test
+    void theBotTakesAHandThatTheSiegeHeldBack() {
+        Scenario bot = Scenarios.all().get("play_first");
+        try (Expedition run = siege()) {
+            bot.setup().accept(run);
+            int level = run.level();
+            run.levels().gain(LevelSystem.glimmerFor(level) + LevelSystem.glimmerFor(level + 1));
+            assertFalse(run.paused(), "the first is taken at once");
+            long then = run.tick();
+            for (int i = 0; i < LevelSystem.SIEGE_BREAK + 30; i++) {
+                run.player().heal(100);
+                RunRules.idle(run, 1);
+            }
+            assertEquals(LevelSystem.SIEGE_BREAK + 30, run.tick() - then, "it stands still");
         }
     }
 

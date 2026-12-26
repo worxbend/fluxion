@@ -362,6 +362,30 @@ class BehaviourTest {
     }
 
     @Test
+    void glutton_digs_itself_into_the_ground_and_not_into_the_air() {
+        try (Cave c = new Cave()) {
+            Enemy e = c.spawn("enm.glutton", Cave.RIGHT - 12, Cave.FLOOR);
+            c.run.player().teleport(Cave.RIGHT - 60, Cave.FLOOR);
+            assertTrue(c.until(5 * 60, e::goingUnder));
+            assertTrue(e.body.onGround, "at " + e.body.footY() + ", the floor is at " + Cave.FLOOR);
+        }
+    }
+
+    @Test
+    void glutton_beside_the_player_does_no_harm() {
+        try (Cave c = new Cave()) {
+            c.run.events().on(GameEvent.PlayerHurt.class, e -> {
+                throw new AssertionError("hurt by " + e.by());
+            });
+            Enemy e = c.spawn("enm.glutton", 600, Cave.FLOOR);
+            for (int i = 0; i < 300 && !e.gone; i++) {
+                c.run.player().teleport((int) e.body.centerX(), Cave.FLOOR);
+                c.tick();
+            }
+        }
+    }
+
+    @Test
     void glutton_in_a_corner_digs_itself_in_early() {
         try (Cave c = new Cave()) {
             Enemy e = c.spawn("enm.glutton", Cave.RIGHT - 12, Cave.FLOOR);

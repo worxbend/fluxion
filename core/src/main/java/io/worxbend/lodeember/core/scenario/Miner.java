@@ -81,7 +81,11 @@ final class Miner implements Scenario.Script {
 
     /** A setup for scenarios: takes a card at every level-up, since scripts only press buttons. */
     static void pickCards(RunContext run) {
-        run.events().on(GameEvent.LevelUp.class, _ -> {
+        // Heard for every hand, also for one that the siege held back until long after its level.
+        run.events().on(GameEvent.Cue.class, c -> {
+            if (!c.id().equals("sfx.level_up")) {
+                return;
+            }
             int best = 0;
             int rank = CARDS.size();
             List<Card> offer = ((Run) run).offer();

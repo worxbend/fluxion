@@ -14,6 +14,8 @@ import io.worxbend.lodeember.core.phys.Body;
 final class Glutton extends Walker {
     /** Seconds from its first bite to the hole it leaves by. */
     static final float STAY = 28;
+    /** Seconds more, if it is in the air all that time. */
+    private static final float LATEST = 2;
     private static final float CHEW = 6;
     private static final float SHY = 60;
     private static final float RUN = 2.8f;
@@ -83,7 +85,7 @@ final class Glutton extends Walker {
             called = true;
             ctx.events().emit(new GameEvent.Notice("msg.joy.glutton"));
         }
-        if (age >= STAY) {
+        if (age >= STAY && (rests() || age >= STAY + LATEST)) {
             goUnder();
         } else if (fleeing) {
             flee(prey);
@@ -114,6 +116,11 @@ final class Glutton extends Walker {
         }
     }
 
+    /** Not in the middle of a leap: nobody digs a hole into the air. */
+    private boolean rests() {
+        return body.onGround || body.submerged > 0.35f;
+    }
+
     private void anchor() {
         anchorX = body.centerX();
         anchorY = body.centerY();
@@ -123,11 +130,12 @@ final class Glutton extends Walker {
     private void flee(Body prey) {
         anchored += DT;
         if (anchored >= CORNERED_AFTER) {
-            if (distance(anchorX, anchorY) < CORNERED) {
+            if (distance(anchorX, anchorY) >= CORNERED) {
+                anchor();
+            } else if (rests()) {
                 goUnder();
                 return;
             }
-            anchor();
         }
         stride = (stride + DT) % (RUN + PANT);
         if (stride >= RUN) {
