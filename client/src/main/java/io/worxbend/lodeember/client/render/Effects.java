@@ -301,10 +301,10 @@ final class Effects {
         for (int tries = 0; tries < 6; tries++) {
             float free = at;
             for (Number n : numbers) {
-                // It will rise past a haul, so it starts above it.
-                int room = n == haul ? 24 : 10;
+                // It will rise past a haul, so it starts above it. An older word has slowed down: this one gains on it.
+                int room = n == haul ? 24 : 14;
                 if ((n.word != null || n == haul) && Math.abs(n.x - x) < 60 && Math.abs(n.y - at) < room) {
-                    free = Math.min(free, n.y - 10);
+                    free = Math.min(free, n.y - (n == haul ? 10 : 14));
                 }
             }
             if (free == at) {

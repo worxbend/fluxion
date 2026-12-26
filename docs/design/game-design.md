@@ -256,7 +256,7 @@ The extra rooms are placed last and shrink or are left out where a layer is full
 
 ## 8. Enemies
 
-Final health = base x (1 + 0.05 x threat minute) x tier factor (1 / 1.1 / 1.2 / 1.35) x Hazard factor. Damage = base x (1 / 1.05 / 1.15 / 1.25) by tier. These follow what the Forge and the Medbay give by then; steeper factors (measured: 1.25 / 1.5 / 1.8) made an upgraded player weaker than a new one. Cost is the director price, and also the glimmer dropped.
+Final health = base x (1 + 0.05 x threat minute) x tier factor (1 / 1.2 / 1.3 / 1.4) x Hazard factor. Damage = base x (1 / 1.25 / 1.3 / 1.35) by tier. They were lower until chains, veins, tasks and feats brought more level-ups: the bot then won 27 of 28 contracts in tiers 1 to 3. These follow what the Forge and the Medbay give by then; steeper factors (measured: 1.25 / 1.5 / 1.8) made an upgraded player weaker than a new one. Cost is the director price, and also the glimmer dropped.
 
 ### 8.1 Roster
 
