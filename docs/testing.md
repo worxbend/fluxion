@@ -45,6 +45,28 @@ the same load, and repeat with `LODE_LIMIT=` on an idle machine before drawing c
 
 Files are in `captures/play/NAME`: `shots/`, `orders.jsonl` (what replay repeats), `game.log`, `desktop.log`.
 
+### Reference
+
+December 2026, everything of the second round merged, no aid, seeds 141 to 144, never used before. Compare with this one.
+
+| Contract | Won | Minutes | Level at the end | Largest causes of damage |
+|---|---|---|---|---|
+| first contract | 4 of 4 | 2.4 to 3.1 | 7 to 8 | melee, fire; never below 87% health |
+| tier 1 boilers | 4 of 4 | 4.0 to 5.5 | 10 to 11 | melee |
+| tier 1 haul | 4 of 4 | 5.0 to 8.0 | 12 to 14 | melee, fire |
+| tier 2 boilers | 2 of 4 | 4.7 to 8.4 | 11 to 14 | acid, melee |
+| tier 2 crucible | 4 of 4 | 4.1 to 6.1 | 10 to 12 | melee, acid |
+| tier 2 haul | 4 of 4 | 4.5 to 6.7 | 11 to 13 | melee, acid |
+| tier 3 boilers | 3 of 4 | 4.4 to 6.5 | 9 to 13 | melee, acid |
+| tier 3 haul | 3 of 4 | 4.4 to 9.2 | 10 to 15 | melee, acid |
+| tier 4 haul | 3 of 4 | 10.9 to 17.4 | 14 to 22 | fire, melee |
+| queen | 0 of 4 | 3.1 to 8.5 | 9 to 15 | fire, melee |
+
+- Tiers 1 to 3 together: 24 of 28. The goal is 60 to 90% for the bot in each; tier 1 is above it, tier 2 boilers just below.
+- The queen on the same code, seeds 161 to 166 and 171 to 173: 5 of 9. With the four above that is 5 of 13, by a bot that hardly dodges.
+- Conditions and other contracts, seeds 141 and 142: hunted, broken network and flooded (tier 2 haul), gassy (tier 1 haul), crucible of
+  tiers 3 and 4: 2 of 2 each. Tier 4 boilers 1 of 2, the lost one after 19.5 minutes.
+
 ### Lessons from the bench
 
 - Judge on worlds that were not used for tuning. Seeds 31 to 34 gave 4 of 4 while fresh ones gave 2 of 6.
@@ -72,7 +94,7 @@ Files are in `captures/play/NAME`: `shots/`, `orders.jsonl` (what replay repeats
   gave 0 of 3 after 23 to 26 minutes; with both mended 2 of 3 after 9 to 12. Queen results from before are not comparable.
 - A bot run that never ends is usually the bot out of the besieged base, where the charge stands still, or a hand of
   cards nobody takes. `Miner.pickCards` hears every hand; use it for every new scripted run.
-- Reference before that, December 2026, seeds 81 to 84 (not used for tuning), no aid, wins of 4: first contract 4; tier 1 boilers 3,
+- An older reference, December 2026, seeds 81 to 84 (not used for tuning), no aid, wins of 4: first contract 4; tier 1 boilers 3,
   haul 2; tier 2 boilers 4, crucible 4, haul 3; tier 3 boilers 3, haul 2; tier 4 haul 1, queen 0. The bot hardly dodges,
   wades through fire and stands inside the queen, so tier 4 needs a judgement by a person. Four worlds are few: a
   difference of one win means nothing.

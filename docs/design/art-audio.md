@@ -331,7 +331,7 @@ Effects are started by typed events (`Exploded`, `EnemyHurt`...) or by `Cue` eve
 | Vein cleared (`vfx.vein_done`, strength = veins so far) | two brass rings (26 px in 10 ticks, 44 in 18), 24 coins, soft light of 80 px, "Vein cleared" for 45 ticks |
 | Level-up | brass rings of 40 and 90 px, 8 rays of cinders, coins, "Level 3" above the head. The run stands still for 14 ticks (4 with "Less motion") before the cards cover it |
 | Bank loot | up to 90 coins fly from the bag to the Vault while it is counted; a brass ring on the Vault when the last one lands |
-| Contract fulfilled | 100 ticks before the summary, any key ends it after 15: one warm light that only fades, steam at the Ascender, embers from above (a quarter of them with "Less motion"), "Contract fulfilled" |
+| Contract fulfilled | 100 ticks before the summary, up to 280 while plates of feats wait, any key ends it after 15: one warm light that only fades, steam at the Ascender, embers from above (a quarter of them with "Less motion"), "Contract fulfilled" |
 | Teleport | body dissolves into 120 teal pixels that spiral into the gate |
 
 Damage numbers: small font, EMBER 6, rise 10 px in 30 ticks, merged per enemy within 6 ticks. Can be turned off, and the total of a haul with them; words about something achieved stay. A word starts above any other word or total near it, and with large text keeps left of the panels at the top right. The lights of these rewards are dimmed to 40% by "Fewer flashes"; none of them blinks.

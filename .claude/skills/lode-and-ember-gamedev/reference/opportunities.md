@@ -13,6 +13,14 @@ Measured for this file: `scripts/bench.sh 201 2 "msn.first 1 0" "msn.haul 2 0" "
 
 Two seeds each: enough to raise questions, not to tune by.
 
+Still open after the second round (December 2026):
+
+- **The Mother Furnace** is a coin toss for the bot at best (see `docs/testing.md`), mostly fire and touch. It hardly dodges, so
+  a person must play her before her numbers move again.
+- **Overtime pays well**: ten shifts bring about 5.9 reward tables. What that does to the building prices is not measured, and in
+  one world of tier 1 the enemies of late shifts hardly reached the player (`docs/design/game-design.md` 15).
+- **Skitterlings at the first gate** (seen once, up to 18 of them): each bite breaks the 1.5 s jump home.
+
 ## Builds
 
 - **Cards ignore the gear** (read). `LevelSystem.deal` filters by rank only, although `game-design.md` 13 says cards can
@@ -30,10 +38,6 @@ Two seeds each: enough to raise questions, not to tune by.
 
 ## Fairness
 
-- **A loss does not say what killed you** (read). `PlayerDied` has no cause, `SummaryScreen.advice` speaks only about banking.
-  Keep the last few hurts by kind and source, and show "Killed by: a cindertick's blast" with one line of counterplay.
-- **Being hit has no direction** (read). `PlayerHurt` carries amount and kind; nothing points to where it came from.
-  Idea: a short arc at the edge of the picture, with a place added to the event.
 - Warnings for things off screen exist as sounds, and as captions that are off by default. A borer about to lunge or a
   lit fuse beside the picture deserves a mark for everybody.
 - Death by one's own fire, blast or acid is the main complaint about Noita. Show the reach of the own blast on the
@@ -47,8 +51,6 @@ Two seeds each: enough to raise questions, not to tune by.
 - Tar Hollows is brown on brown, with loud strata lines on solid rock that compete with creatures. Lower that contrast first.
 - Hints linger 4 s after their reason (read, `Hints.LINGER`), so a falling player reads about a gate already out of sight.
   Scenario profiles have no hints done, so a tier 3 scene teaches walking: judge hints on a real first run.
-- **"Surge" means two things** (read): the 25 s wave of each cycle, and the phase after the objective. New players meet
-  both words in the same panel. Rename one, for example "Wave in 0:42".
 - Rare (brass) and epic (ember) frames look nearly alike; corners and the word help. Let the whole card differ.
 
 ## Pace and content
@@ -66,8 +68,6 @@ Two seeds each: enough to raise questions, not to tune by.
 
 - No gamepad (read). libGDX needs an extra library for it, which the rules exclude for now: say so openly, or solve it with
   what LWJGL's GLFW already offers.
-- No assist options: no game speed, no damage taken, no slower tide. Difficulty is only the tier and Hazard. Two or three
-  gentle sliders, set per run and shown on the summary, open the game to more people.
 - No high-contrast mode; text grows by 1.5, guidelines ask for 2. Captions are off by default and not asked about at first start.
 
 ## Do not "fix"
