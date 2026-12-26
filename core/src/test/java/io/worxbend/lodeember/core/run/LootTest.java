@@ -11,6 +11,7 @@ import io.worxbend.lodeember.core.api.Damage;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.Loot.Method;
 import io.worxbend.lodeember.core.api.Nugget;
+import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.cell.CellEvents;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.meta.Profile;
@@ -221,5 +222,37 @@ class LootTest {
             run.loot().mined(y, Method.DRILLED, 100, 300);
             assertEquals(before + 4, run.player().health(), 0.01f);
         }
+    }
+
+    @Test
+    void theFirstTwoLevelsAreCheap() {
+        assertEquals(6, LevelSystem.glimmerFor(1));
+        assertEquals(16, LevelSystem.glimmerFor(1) + LevelSystem.glimmerFor(2));
+        assertEquals(20, LevelSystem.glimmerFor(3));
+    }
+
+    /** Where glimmer and iron are, 200 px from someone who stands still, three seconds after they fell. */
+    private static int[] lyingAfterThreeSeconds(boolean siege) {
+        try (Expedition run = RunRules.scenario(siege ? "finale" : "nuggets")) {
+            RunRules.idle(run, 2);
+            if (siege) {
+                RunRules.stand(run, -100);
+            }
+            assertEquals(siege, run.phase() == RunPhase.SIEGE);
+            float x = run.player().body().centerX();
+            int[] before = {units(run, "res.glimmer"), units(run, "res.iron")};
+            run.loot().drop("res.glimmer", 5, x + 200, run.player().body().centerY());
+            run.loot().drop("res.iron", 5, x + 200, run.player().body().centerY());
+            RunRules.idle(run, 180);
+            return new int[] {units(run, "res.glimmer") - before[0], units(run, "res.iron") - before[1]};
+        }
+    }
+
+    @Test
+    void inTheSiegeGlimmerComesAndOreDoesNot() {
+        int[] siege = lyingAfterThreeSeconds(true);
+        assertTrue(siege[0] <= 0, "glimmer left: " + siege[0]);
+        assertEquals(5, siege[1]);
+        assertEquals(5, lyingAfterThreeSeconds(false)[0]);
     }
 }

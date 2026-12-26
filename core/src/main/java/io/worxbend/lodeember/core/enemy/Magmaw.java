@@ -15,6 +15,8 @@ final class Magmaw extends Walker {
     private float leap;
     private float leapWait;
     private float drip;
+    /** Drops since the last flame, on the floor of the base. */
+    private int drops;
 
     Magmaw(Swarm swarm, int id, EnemyDef def, float health, float power) {
         super(swarm, id, def, "swim", health, power);
@@ -127,8 +129,17 @@ final class Magmaw extends Walker {
         if (drip >= 1) {
             drip--;
             float tail = body.centerX() - Math.signum(body.vx) * (body.w / 2f - 1);
-            ctx.debris().spray(Mat.LAVA, tail, body.centerY(), swarm.rng.range(-15, 15), swarm.rng.range(-30, 0));
+            // Lava would lie on the bedrock of the base for good and take the ground from whoever has to hold it.
+            boolean home = atBase();
+            if (home && ++drops % 3 != 0) {
+                return;
+            }
+            ctx.debris().spray(home ? Mat.FIRE : Mat.LAVA, tail, body.centerY(), swarm.rng.range(-15, 15), swarm.rng.range(-30, 0));
         }
+    }
+
+    private boolean atBase() {
+        return ctx.layout().inBase(body.centerX(), body.footY());
     }
 
     private void harden() {
@@ -163,9 +174,19 @@ final class Magmaw extends Walker {
 
     @Override
     void onDeath() {
-        for (int i = 0; i < 14 && hardened == 0; i++) {
-            ctx.debris().spray(Mat.LAVA, body.centerX(), body.centerY(), swarm.rng.range(-70, 70), swarm.rng.range(-120, 0));
+        boolean home = atBase();
+        if (home) {
+            cue("vfx.steam");
+            cue("sfx.sizzle");
         }
+        for (int i = 0; i < (home ? 4 : 14) && hardened == 0; i++) {
+            ctx.debris().spray(home ? Mat.FIRE : Mat.LAVA, body.centerX(), body.centerY(), swarm.rng.range(-70, 70), swarm.rng.range(-120, 0));
+        }
+    }
+
+    @Override
+    int hiddenState() {
+        return drops * 31 + Float.floatToIntBits(drip);
     }
 
     @Override

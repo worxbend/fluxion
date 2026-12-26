@@ -170,6 +170,7 @@ public final class Expedition implements Run, RunContext {
         heat.clear();
         report(cells.events());
         loot.tick();
+        levels.tick();
         base.tick();
         pois.tick();
         gates.tick();

@@ -30,6 +30,11 @@ final class BoilersContract implements Contract {
     /** Cells per second it wins from the air: always a little, so that puddles out of reach never block the contract. */
     private static final float CONDENSE = 4;
     private static final float CONDENSE_DRY = 10;
+    /** And this much wherever the player is, so that a trip for coal is no lost time. */
+    private static final float CONDENSE_AWAY = CONDENSE / 4;
+    /** For a boiler that holds. */
+    private static final int HOLDS_HEAL = 20;
+    private static final int HOLDS_GLIMMER = 10;
     private static final float REPAIR = 3;
     private static final int DRILL_REACH = 28;
     private static final float BITE = 0.8f;
@@ -87,6 +92,9 @@ final class BoilersContract implements Contract {
         repairing = null;
         boolean defending = false;
         for (Boiler b : boilers) {
+            if (!b.done && !b.lit) {
+                condense(b);
+            }
             if (b.done || !run.near(b.at.x(), b.at.y())) {
                 continue;
             }
@@ -103,6 +111,9 @@ final class BoilersContract implements Contract {
                     if (b.held >= needs.holdSeconds()) {
                         b.done = true;
                         run.events().cue("sfx.gate_power", b.at.x(), b.at.y());
+                        run.player().heal(HOLDS_HEAL);
+                        run.events().cue("vfx.heal", run.player().body().centerX(), run.player().body().centerY());
+                        run.loot().drop(LootSystem.GLIMMER, HOLDS_GLIMMER, b.at.x(), b.at.y() - H);
                     }
                 }
             }
@@ -145,12 +156,16 @@ final class BoilersContract implements Contract {
         if (run.tick() % 60 == 0) {
             b.dry = waterNear(b) < needs.waterCells() - b.water;
         }
-        if (distance(b) <= CONDENSE_REACH) {
-            b.condensed += (b.dry ? CONDENSE_DRY : CONDENSE) * RunContext.DT;
-            if (b.condensed >= 1) {
-                b.condensed--;
-                b.water++;
-            }
+    }
+
+    private void condense(Boiler b) {
+        if (b.water >= needs.waterCells()) {
+            return;
+        }
+        b.condensed += (distance(b) > CONDENSE_REACH ? CONDENSE_AWAY : b.dry ? CONDENSE_DRY : CONDENSE) * RunContext.DT;
+        if (b.condensed >= 1) {
+            b.condensed--;
+            b.water++;
         }
     }
 

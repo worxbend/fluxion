@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.worxbend.lodeember.core.api.Damage;
+import io.worxbend.lodeember.core.api.Director;
+import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.Status;
 import io.worxbend.lodeember.core.api.TargetGroup;
 import io.worxbend.lodeember.core.cell.Mat;
@@ -269,5 +271,157 @@ class BehaviourTest {
             assertTrue(c.until(240, () -> e.anim().equals("charge")));
             assertTrue(c.until(240, () -> c.run.player().health() < 100));
         }
+    }
+
+    private static int lava(Cave c) {
+        int n = 0;
+        for (int y = 0; y < c.world.h; y++) {
+            for (int x = 0; x < c.world.w; x++) {
+                n += c.world.mat(x, y) == Mat.LAVA ? 1 : 0;
+            }
+        }
+        return n;
+    }
+
+    @Test
+    void magmaw_leaves_lava_in_a_cave_but_none_on_the_floor_of_the_base() {
+        for (boolean home : new boolean[] {false, true}) {
+            try (Cave c = new Cave(4, Mat.OBSIDIAN)) {
+                int x = home ? c.run.layout().baseX() : 560;
+                int y = home ? c.run.layout().groundY() : Cave.FLOOR;
+                assertEquals(home, c.run.layout().inBase(x, y));
+                c.run.player().teleport(x + 100, y);
+                int[] steam = {0};
+                c.run.events().on(GameEvent.Cue.class, e -> steam[0] += e.id().equals("vfx.steam") ? 1 : 0);
+                if (home) {
+                    // Only in a siege may it come here at all.
+                    c.director.mode(Director.Mode.SIEGE);
+                }
+                Enemy e = c.spawn("enm.magmaw", x, y);
+                int most = 0;
+                for (int i = 0; i < 60; i++) {
+                    c.safeTicks(1);
+                    most = Math.max(most, lava(c));
+                }
+                assertEquals(!home, most > 0, "drips");
+                c.hit(e, 100_000, Damage.Kind.BULLET);
+                for (int i = 0; i < 60; i++) {
+                    c.safeTicks(1);
+                    most = Math.max(most, lava(c));
+                }
+                assertEquals(!home, most > 5, "lava at most " + most + (home ? " at home" : ""));
+                assertEquals(home ? 1 : 0, steam[0]);
+            }
+        }
+    }
+
+    // ---- glutton
+
+    private static int lying(Cave c, String id) {
+        return c.run.bag().count(id) + c.run.nuggets().stream().filter(n -> n.resourceId().equals(id)).mapToInt(n -> n.units()).sum();
+    }
+
+    @Test
+    void glutton_never_hurts_calls_once_and_leaves_after_28_seconds() {
+        try (Cave c = new Cave()) {
+            int[] called = {0};
+            c.run.events().on(GameEvent.Notice.class, e -> called[0] += e.id().equals("msg.joy.glutton") ? 1 : 0);
+            c.run.events().on(GameEvent.PlayerHurt.class, e -> {
+                throw new AssertionError("hurt by " + e.by());
+            });
+            // Room to run in, so that it is not cornered before its time.
+            c.fill(60, Cave.FLOOR - 40, 240, 40, Mat.AIR);
+            c.fill(740, Cave.FLOOR - 40, 240, 40, Mat.AIR);
+            c.tick();
+            c.director.mode(Director.Mode.OFF);
+            Enemy e = c.spawn("enm.glutton", 480, Cave.FLOOR);
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            int ticks = 0;
+            int to = 1;
+            float far = 0;
+            while (!e.gone) {
+                assertTrue(++ticks < 31 * 60, "still here");
+                c.tick();
+                seen.add(e.anim());
+                far = Math.max(far, e.body.centerX() - 480);
+                // It is driven back and forth.
+                float x = e.body.centerX();
+                to = x > 900 ? -1 : x < 140 ? 1 : to;
+                if (e.anim().equals("run")) {
+                    c.run.player().teleport((int) Math.clamp(x - 150 * to, 80, 960), Cave.FLOOR);
+                }
+            }
+            assertEquals(28 + 0.8f, ticks / 60f, 0.3f);
+            assertTrue(e.left && !e.slain);
+            assertTrue(far > 200, "ran " + far);
+            assertEquals(java.util.Set.of("chew", "run", "pant"), seen);
+            assertEquals(1, called[0]);
+            assertEquals(0, c.swarm.living().size());
+            assertEquals(0, c.units(), "it owes nothing");
+        }
+    }
+
+    @Test
+    void glutton_digs_itself_into_the_ground_and_not_into_the_air() {
+        try (Cave c = new Cave()) {
+            Enemy e = c.spawn("enm.glutton", Cave.RIGHT - 12, Cave.FLOOR);
+            c.run.player().teleport(Cave.RIGHT - 60, Cave.FLOOR);
+            assertTrue(c.until(5 * 60, e::goingUnder));
+            assertTrue(e.body.onGround, "at " + e.body.footY() + ", the floor is at " + Cave.FLOOR);
+        }
+    }
+
+    @Test
+    void glutton_beside_the_player_does_no_harm() {
+        try (Cave c = new Cave()) {
+            c.run.events().on(GameEvent.PlayerHurt.class, e -> {
+                throw new AssertionError("hurt by " + e.by());
+            });
+            Enemy e = c.spawn("enm.glutton", 600, Cave.FLOOR);
+            for (int i = 0; i < 300 && !e.gone; i++) {
+                c.run.player().teleport((int) e.body.centerX(), Cave.FLOOR);
+                c.tick();
+            }
+        }
+    }
+
+    @Test
+    void glutton_in_a_corner_digs_itself_in_early() {
+        try (Cave c = new Cave()) {
+            Enemy e = c.spawn("enm.glutton", Cave.RIGHT - 12, Cave.FLOOR);
+            c.run.player().teleport(Cave.RIGHT - 60, Cave.FLOOR);
+            assertTrue(c.until(5 * 60, () -> e.gone));
+            assertTrue(e.left);
+        }
+    }
+
+    /** @return ore and glimmer in all, after three small hits and a last one */
+    private static int[] robbed(int tier, boolean burning, String ore) {
+        try (Cave c = new Cave(tier, Mat.STONE)) {
+            Enemy e = c.spawn("enm.glutton", 600, Cave.FLOOR);
+            for (int i = 0; i < 3; i++) {
+                c.hit(e, 10, Damage.Kind.BULLET);
+            }
+            assertEquals(4, lying(c, ore), "two for each 15 damage of 30");
+            if (burning) {
+                e.effects.apply(Status.BURNING);
+            }
+            c.hit(e, 100_000, Damage.Kind.BULLET);
+            assertTrue(e.slain);
+            int shaken = Glutton.SHAKE_UNITS * (int) (e.maxHealth / Glutton.SHAKE_DAMAGE);
+            int gold = 0;
+            for (int i = 0; i < c.run.debris().count(); i++) {
+                gold += io.worxbend.lodeember.core.cell.Cell.mat(c.run.debris().cell(i)) == Mat.MOLTEN_GOLD ? 1 : 0;
+            }
+            return new int[] {lying(c, ore) - shaken, lying(c, "res.glimmer"), gold};
+        }
+    }
+
+    @Test
+    void glutton_pays_what_is_written() {
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new int[] {18, 15, 0}, robbed(1, false, "res.iron"));
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new int[] {9, 30, 0}, robbed(1, true, "res.iron"));
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new int[] {9, 30, 60}, robbed(2, true, "res.gold"));
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new int[] {12, 15, 0}, robbed(4, false, "res.ember"));
     }
 }

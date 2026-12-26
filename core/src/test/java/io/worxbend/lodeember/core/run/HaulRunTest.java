@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.worxbend.lodeember.core.api.Command;
+import io.worxbend.lodeember.core.api.Damage;
+import io.worxbend.lodeember.core.api.EnemyView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.PlayerInput;
 import io.worxbend.lodeember.core.api.RunPhase;
@@ -61,6 +63,9 @@ class HaulRunTest {
     private static void step(Expedition run, PlayerInput in) {
         run.tick(in);
         run.player().heal(100);
+        // A hit would break off the journey by gate.
+        run.enemies().stream().map(EnemyView::id).toList()
+                .forEach(id -> run.swarm().damage(id, Damage.of(100_000, Damage.Kind.BULLET, 0)));
     }
 
     @Test

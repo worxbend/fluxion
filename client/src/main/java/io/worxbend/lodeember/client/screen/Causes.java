@@ -41,7 +41,7 @@ final class Causes {
             new Cause("enm.rimeback", "rimebacks", "Killed by a rimeback", "Rimeback", "Armoured in front.",
                     "Hit it from behind, or with fire. Fly up when it rears."),
             new Cause("enm.magmaw", "magmaws", "Killed by a magmaw", "Magmaw", "Swims in lava and leaps out of it.",
-                    "Stay off the shore. Water turns it to stone for a moment."),
+                    "Stay off the shore. Cold hardens it: then it takes double damage and leaves no lava."),
             new Cause("enm.lodeback", "lodebacks", "Killed by an angry lodeback", "Lodeback", "Eats ore and leaves you alone until you shoot. Drops all it ate.",
                     "Fly over its charge, or keep a hole between you."),
             new Cause("boss.mother_furnace", "the Mother Furnace", "Killed by the Mother Furnace", "Mother Furnace", "Waits at the bottom, armoured in heat.",

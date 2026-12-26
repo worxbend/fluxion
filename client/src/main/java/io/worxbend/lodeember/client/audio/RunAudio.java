@@ -143,6 +143,7 @@ public final class RunAudio {
         String means = switch (id) {
             case "sfx.borer_rumble" -> "Something digs";
             case "sfx.tick_fuse" -> "A fuse burns";
+            case "sfx.glutton_chew" -> "Something chews";
             case "sfx.blastspar_fizz" -> "Blastspar fizzes";
             case "sfx.boss_inhale" -> "The Furnace breathes in";
             default -> null;
@@ -204,6 +205,7 @@ public final class RunAudio {
             case "enm.gasbag" -> "sfx.gasbag_pop";
             case "enm.lodeback" -> "sfx.lodeback_die";
             case "boss.mother_furnace" -> "sfx.boss_die";
+            case "enm.glutton" -> "sfx.glutton_die";
             default -> "sfx.skitter_die";
         };
     }

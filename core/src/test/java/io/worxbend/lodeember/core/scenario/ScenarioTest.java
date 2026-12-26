@@ -28,7 +28,7 @@ class ScenarioTest {
 
     @Test
     void sameSeedAndInputGiveTheSameRun() {
-        for (String name : List.of("sandbox", "skitterlings", "jetpack")) {
+        for (String name : List.of("sandbox", "skitterlings", "jetpack", "glutton", "boss")) {
             try (Expedition a = play(name, 3, 240); Expedition b = play(name, 3, 240)) {
                 assertEquals(a.hash(), b.hash(), name);
             }

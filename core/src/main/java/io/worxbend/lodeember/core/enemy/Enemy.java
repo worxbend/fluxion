@@ -140,6 +140,16 @@ abstract class Enemy implements EnemyView {
         return true;
     }
 
+    /** Does it come out of the ground again after {@link #goUnder}? */
+    boolean comesBack() {
+        return true;
+    }
+
+    /** What decides its future and is neither seen nor hashed otherwise. */
+    int hiddenState() {
+        return 0;
+    }
+
     boolean solidGhost() {
         return false;
     }
@@ -503,6 +513,10 @@ abstract class Enemy implements EnemyView {
         }
         digging = Math.max(0, digging - DT);
         if (digging > 0) {
+            return;
+        }
+        if (!comesBack()) {
+            lose();
             return;
         }
         Burrows.Spot spot = swarm.burrows.find(def, mode());

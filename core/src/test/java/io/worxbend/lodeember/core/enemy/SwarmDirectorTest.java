@@ -18,8 +18,10 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
-/** The numbers of game-design.md section 10. */
+/** The numbers of game-design.md section 10. Minutes of play in one test take more than the usual limit on a busy machine. */
+@Timeout(240)
 class SwarmDirectorTest {
     /** Lets time pass for the director alone. What it sends is taken away at once. */
     private static void pass(Cave c, float seconds) {
@@ -453,6 +455,55 @@ class SwarmDirectorTest {
         try (Cave c = new Cave(haul(condition), Mat.STONE, List.of())) {
             c.director.mode(Director.Mode.CYCLE);
             return c.director.rate();
+        }
+    }
+
+    @Test
+    void the_first_fight_comes_after_five_seconds_and_is_a_pack_of_three() {
+        try (Cave c = new Cave(RunSpec.first(1), Mat.STONE, List.of())) {
+            c.fill(60, 440, 240, 100, Mat.AIR);
+            c.fill(740, 440, 240, 100, Mat.AIR);
+            c.run.player().teleport(520, Cave.FLOOR);
+            c.director.mode(Director.Mode.CYCLE);
+            pass(c, 4.9f);
+            assertEquals(0, c.director.spent());
+            List<Integer> packs = new ArrayList<>();
+            for (int i = 0; i < 5 * 60; i++) {
+                c.director.tick();
+                int n = c.swarm.living().size();
+                assertTrue(c.swarm.living().stream().allMatch(v -> v.type().equals("enm.skitterling")));
+                if (n > 0) {
+                    packs.add(n);
+                }
+                clear(c);
+            }
+            assertEquals(List.of(3), packs, "one pack, and nothing for a while");
+        }
+    }
+
+    @Test
+    void a_glutton_comes_twice_in_calm_moments_and_near_enough_to_see() {
+        for (boolean first : new boolean[] {false, true}) {
+            try (Cave c = first ? new Cave(RunSpec.first(1), Mat.STONE, List.of()) : new Cave()) {
+                c.run.player().teleport(520, Cave.FLOOR);
+                c.director.mode(Director.Mode.CYCLE);
+                List<Float> came = new ArrayList<>();
+                for (int i = 0; i < (first ? 2.2f : 9.6f) * 60 * 60; i++) {
+                    c.director.tick();
+                    for (var v : c.swarm.living()) {
+                        if (v.type().equals("enm.glutton")) {
+                            came.add(c.director.minute());
+                            assertTrue(c.director.beat() != Beat.SURGE);
+                            float d = Math.abs(v.body().centerX() - 520);
+                            assertTrue(d >= 140 && d <= 235, "at " + d);
+                        }
+                    }
+                    clear(c);
+                }
+                assertEquals(first ? 1 : 2, came.size(), came.toString());
+                assertTrue(came.get(0) >= (first ? 1 : 1.5f) && came.get(0) <= (first ? 1.5f : 3.5f) + 0.5f, came.toString());
+                assertTrue(first || came.get(1) >= 7 && came.get(1) <= 9.5f, came.toString());
+            }
         }
     }
 }

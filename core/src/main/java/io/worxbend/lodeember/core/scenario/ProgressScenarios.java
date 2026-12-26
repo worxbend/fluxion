@@ -19,6 +19,7 @@ import io.worxbend.lodeember.core.meta.Conditions;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.phys.Body;
 import io.worxbend.lodeember.core.util.Registry;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.DoubleConsumer;
@@ -39,6 +40,12 @@ final class ProgressScenarios {
         all.add(Scenario.named("crank", "Cranking the first gate").withSetup(run -> {
             Place gate = run.layout().places(Place.Type.GATE).getFirst();
             run.player().teleport(gate.x(), gate.y());
+        }));
+        all.add(Scenario.named("first_chest", "The first expedition, beside its first chest").withSpec(RunSpec.first(1)).withSetup(run -> {
+            Place gate = run.layout().places(Place.Type.GATE).stream().filter(g -> g.ref().equals("gate.t1_a")).findFirst().orElseThrow();
+            Place chest = run.layout().places(Place.Type.CACHE).stream()
+                    .min(Comparator.comparingInt(c -> Math.abs(c.x() - gate.x()) + Math.abs(c.y() - gate.y()))).orElseThrow();
+            run.player().teleport(chest.x() - 16, chest.y());
         }));
         all.add(Scenario.named("tide", "The ember tide climbs the gallery of the yard").withWorld(new Yard()).withSpec(SHORT)
                 .withSetup(run -> {
@@ -83,7 +90,12 @@ final class ProgressScenarios {
 
     /** Scripts give input only, and a run waits for ever for its card. */
     private static void pickFirstCard(RunContext run) {
-        run.events().on(GameEvent.LevelUp.class, _ -> ((Run) run).command(new Command.PickCard(0)));
+        // Heard for every hand, also for one that the siege held back.
+        run.events().on(GameEvent.Cue.class, c -> {
+            if (c.id().equals("sfx.level_up")) {
+                ((Run) run).command(new Command.PickCard(0));
+            }
+        });
     }
 
     private static void spill(RunContext run) {

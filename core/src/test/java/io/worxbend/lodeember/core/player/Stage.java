@@ -1,5 +1,6 @@
 package io.worxbend.lodeember.core.player;
 
+import io.worxbend.lodeember.core.api.Command;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.PlayerInput;
 import io.worxbend.lodeember.core.api.RunContext;
@@ -64,6 +65,10 @@ public final class Stage implements AutoCloseable {
 
     public Stage ticks(int n) {
         for (int i = 0; i < n; i++) {
+            // Ore and kills bring levels, and the run waits for its card.
+            while (run.paused()) {
+                run.command(new Command.SkipCards());
+            }
             run.tick(new PlayerInput(buttons, body().centerX() + aimDx, body().centerY() + aimDy));
             run.drain(events::add);
         }

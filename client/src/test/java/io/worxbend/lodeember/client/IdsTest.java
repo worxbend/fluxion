@@ -96,7 +96,7 @@ class IdsTest {
     void everyEnemyAnimationIsDrawn() throws IOException {
         Map<String, String> ids = Map.of("Skitterling", "enm.skitterling", "Cindertick", "enm.cindertick", "Gasbag", "enm.gasbag",
                 "Borer", "enm.borer", "Spitter", "enm.spitter", "Rimeback", "enm.rimeback", "Magmaw", "enm.magmaw", "Lodeback",
-                "enm.lodeback", "MotherFurnace", "boss.mother_furnace");
+                "enm.lodeback", "MotherFurnace", "boss.mother_furnace", "Glutton", "enm.glutton");
         Pattern call = Pattern.compile("show\\(([^;]*)\\);");
         Pattern word = Pattern.compile("\"([a-z]+)\"");
         Set<String> missing = new TreeSet<>();

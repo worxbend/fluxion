@@ -59,7 +59,7 @@ Feel rules: input acts on the next tick; loose powder up to 6 px deep is walked 
 | Worst blast | one explosion takes at most 30% of maximum health |
 | Hurt invulnerability | 0.75 s against hits; damage from materials ignores it |
 | Air | 8 s with the head cell in liquid, powder, smoke or methane, then 8 damage/s; refills in 1.5 s |
-| Pickup radius | 28 for nuggets and glimmer |
+| Pickup radius | 28 for nuggets, twice that for glimmer; in the siege glimmer comes from 400 px |
 | Headlamp | radius 130 full light, fades out by 200; explored cells stay dimly visible |
 | Bag | 100 units (all resources weigh 1, except Em 2 and Hs 0) |
 | Healing | base (section 9), glow-cap plants (+20 each, 14 placed per biome), upgrades |
@@ -214,7 +214,7 @@ The board at the Hearth shows 3 contracts, rerolled after every expedition. High
 | Haul: guaranteed supply in the biome | 3x quota | 3x | 3x | 3x |
 | Crucible: molten gold cells needed | - | 900 | 1200 | 1400 |
 | Crucible: guaranteed gold cells in the biome | - | 2.5x | 2.5x | 2.5x |
-| Boilers: coal each / water cells each / hold time | 8 / 200 / 20 s | 12 / 300 / 24 s | 12 / 300 / 30 s | 14 / 350 / 36 s |
+| Boilers: coal each / water cells each / hold time | 8 / 200 / 20 s | 12 / 300 / 24 s | 12 / 300 / 26 s | 14 / 350 / 30 s |
 | Reward | 40 Fe, 20 Co | 40 Fe, 25 Au, 15 Bs | 50 Fe, 30 Au, 25 Rg | 60 Fe, 30 Au, 25 Em |
 
 The table is what a haul pays, whose ore the player keeps. The contracts that take something and are held under attack pay more: **boilers x2.5, The Pour x2.0** of the table (measured with the bot, boilers at tier 3 were lost three times in four, hauls at tier 2 once in four). Haul and queen pay the table. The card shows the final numbers.
@@ -234,7 +234,7 @@ The extra rooms are placed last and shrink or are left out where a layer is full
 
 - **Haul.** The quota is more than a bag holds, so it takes a trip home or two (measured: the first quotas of 45 to 90 units were met within a minute). On reaching the quota, that amount is sealed into a mission crate in the bag: weightless, cannot be spent, lost only by death. Boarding the Ascender puts it in the bank: the guild pays for the work and lets you keep the ore. Anything already banked counts, and is not taken from the bank.
 - **Crucible.** A 48 x 36 vessel with an open top, placed in the lower half of the biome in a hall at least 160 wide, with 2 gold veins within 300 px. It keeps gold molten within 40 px. A loaner siphon is issued if the player has none. Carried solid gold may be thrown in at 8 cells per unit (half value), so it is always finishable, but pays nothing extra. Every cell that arrives molten does: up to +50% of the pay, in proportion to its share of the goal, before the side job is added. The task line shows the bonus as it grows. It is fixed once the crucible is full.
-- **Boilers.** Three sites, 350 to 900 px apart, each with a water pocket of at least 900 cells within 120 px. Water may be siphoned or simply dug a channel for: any water reaching the tank counts. A loaner siphon is issued as in The Pour. A press puts in coal and nothing else. If coal is still missing, the prompt then offers twice as much of another ore by name, the cheapest first (iron, blastspar, rimeglass, gold, ember), and the next press burns that one. When only water is missing the prompt says how much. While the player is within 60 px the boiler also condenses 4 cells/s by itself, 10 when too little water is left around it. During the hold the director runs a surge (section 10) and the player must stay within 100 px; leaving pauses progress, never resets it. The boiler has 300 health and loses the melee damage of every enemy that touches it; at 0 it stalls and needs 3 s of drill contact to repair.
+- **Boilers.** Three sites, 350 to 900 px apart, each with a water pocket of at least 900 cells within 120 px. Water may be siphoned or simply dug a channel for: any water reaching the tank counts. A loaner siphon is issued as in The Pour. A press puts in coal and nothing else. If coal is still missing, the prompt then offers twice as much of another ore by name, the cheapest first (iron, blastspar, rimeglass, gold, ember), and the next press burns that one. When only water is missing the prompt says how much. While the player is within 60 px the boiler also condenses 4 cells/s by itself, 10 when too little water is left around it, and 1 cell/s wherever else the player is. A boiler that holds heals 20 and drops 10 glimmer. During the hold the director runs a surge (section 10) and the player must stay within 100 px; leaving pauses progress, never resets it. The boiler has 300 health and loses the melee damage of every enemy that touches it; at 0 it stalls and needs 3 s of drill contact to repair.
 - **Queen.** See section 8.2. Drops 1 Hs and 40 Em.
 
 **Side job.** Every contract but the first also names a little of another ore of its layer (T1 90 Fe or 60 Co; T2 110 Fe, 50 Au or 50 Bs; T3 60 Au, 60 Rg or 120 Fe; T4 60 Au or 35 Em). Carried and banked both count; it adds 75% of the reward table of the tier (times Hazard, whatever the contract itself or its condition pays), only on extraction. It exists so that the length of a run is the player's choice: whoever is strong stays longer.
@@ -259,6 +259,7 @@ Final health = base x (1 + 0.05 x threat minute) x tier factor (1 / 1.1 / 1.2 / 
 | `enm.rimeback` | Rimeback | T3 | 100 | 40 | 16 slam | 8 | 20 x 14 |
 | `enm.magmaw` | Magmaw | T4 | 90 | 70, 130 in lava | 14 + burning | 8 | 24 x 10 |
 | `enm.lodeback` | Lodeback (elite) | T1 to T4 | 240 | 35 | 18 charge | 15 | 28 x 22 |
+| `enm.glutton` | Glutton (a prize) | T1 to T4 | 90 | 72, on the run | none | 0 | 14 x 12 |
 
 | Id | Behaviour | Terrain interaction | Counterplay |
 |---|---|---|---|
@@ -268,14 +269,17 @@ Final health = base x (1 + 0.05 x threat minute) x tier factor (1 / 1.1 / 1.2 / 
 | `enm.gasbag` | drifts to a point 50 px above the player, leaks 20 methane cells/s | turns any room into a bomb; when lit, explodes: 35 damage, radius 24 | drill a chimney; ignite it early |
 | `enm.spitter` | keeps 90 to 160 px away, lobs a blob every 2.2 s | each blob is 30 acid cells that eat floors, bridges and structures (15 damage/s) | break line of sight; quartz cover; freeze it |
 | `enm.rimeback` | front armour takes 30% damage, slams at 20 px | freezes water within 16 px and walks over lakes; heat removes its armour for 6 s | fire; attack from behind; drop the ceiling on it |
-| `enm.magmaw` | swims in lava, leaps out in arcs, burrows only through basalt | drips 12 lava cells/s; when touched by water or cryo it hardens: speed x0.3, takes x2 damage for 4 s | flood the room |
+| `enm.magmaw` | swims in lava, leaps out in arcs, burrows only through basalt | drips 12 lava cells/s and leaves 14 when it dies; on the floor of the base only 4 flames each, because lava would lie on the bedrock for good (measured: 156 and 214 health lost to it in two lost sieges); when touched by water or cryo it hardens: speed x0.3, takes x2 damage for 4 s | cold or water: hardened it takes double damage and leaves no lava |
 | `enm.lodeback` | wanders to the nearest ore vein and eats it at 60 cells/s; ignores the player until shot or within 60 px | carries what it eats and drops all of it plus 10 units of local ore. +1 health per 4 cells eaten, up to +200 | hunt it early, or let it do the mining |
+| `enm.glutton` | chews for up to 6 s, until hurt, or until the player is within 60 px; then runs away from him, pants 1.2 s every 4 s, and digs itself in after 28 s, or once it made less than 30 px in 2 s. Never hurts | every 15 damage shake out 2 units of the best ore of the layer; its death leaves 18 more (12 in tier 4) and 15 glimmer. Burning: half of that ore, double the glimmer, and in the Tar Hollows 60 cells of molten gold | follow it and shoot while it pants; fire for cards, bullets for ore |
 
 Movement fallback: any enemy that makes less than 16 px of progress towards the player in 6 s burrows (0.8 s) and re-emerges at a valid spawn point; more than 700 px away it is removed and its cost refunded to the director. A falling solid or powder mass of 30 or more cells deals 20 damage and buries any walker. Enemies also damage each other through materials.
 
 ### 8.2 Boss: `boss.mother_furnace`, the Mother Furnace
 
-A brood engine of slag, 64 x 48, 6000 health (tier factor included; +0% per minute; Hazard factor applies). Arena: a 380 x 200 dome centred near y = 5700, lava floor pools, 6 ice reservoirs of 500 cells above the ceiling, 4 basalt pillars. The door seals with slag that can still be drilled, so the player can always leave; she heals 1%/s once the player is more than 400 px away.
+A brood engine of slag, 64 x 48, 6000 health (tier factor included; +0% per minute; Hazard factor applies). Arena: a 380 x 200 dome centred near y = 5700, lava floor pools, 6 ice reservoirs of 500 cells above the ceiling, 4 basalt pillars. The door seals with slag that can still be drilled, so the player can always leave; she heals 0.2%/s once the player is more than 400 px away, never above the last phase border she has crossed.
+
+Her touch does 15 damage, at most twice in 3 s: after two she walks away from the player for 1.5 s without attacking, at most once in 6 s, so nobody is ground down at a wall. **Breaking a phase** (65%, 30%; notches on her bar) stops her for 1.2 s, in which she takes 150%, drops 25 glimmer and heals the player for 40.
 
 **Core rule.** Hot plates take 35% damage. 200 cells of water or 3 s of cryo in total **quenches** her for 8 s: plates crack, she takes 150%. A 12 s immunity to quenching follows. Without liquids she still vents every 25 s and is exposed for 5 s, so any loadout can win.
 
@@ -325,7 +329,7 @@ Hearth also needs total Seals earned: **level 2: 2, level 3: 6, level 4: 12, lev
 The threat clock starts when the player first leaves the safe zone and runs until the end, paused only by menus.
 
 - **Budget** per minute m (from 0): `28 + 3.5 x m` points up to minute 15, then x1.15 compounding per further minute. Multiplied by the Hazard factor.
-- **Cycle of 90 s**: Lull 35 s (30% of the budget), Build 30 s (30%), **Surge** 25 s (40%, with a horn, screen-edge pulse and drums). The first 20 s of a run are free of spawns. (Measured with 30 + 8 x m: a player without luck met a wall at minute 4 to 5 in every tier. (Measured with the first values, 20 + 7 x m and 45 s: a first contract had 16 to 38 kills before the siege and nobody in view more than half of the time.)
+- **Cycle of 90 s**: Lull 35 s (30% of the budget), Build 30 s (30%), **Surge** 25 s (40%, with a horn, screen-edge pulse and drums). The first 20 s of a run are free of spawns. On the first expedition the clock starts with 15 ore in the bag, is quiet for 5 s, and then brings exactly one pack of 3 skitterlings: a first fight that can be won. (Measured: first kill at 40 to 53 s before, 22 to 32 s now.) (Measured with 30 + 8 x m: a player without luck met a wall at minute 4 to 5 in every tier. (Measured with the first values, 20 + 7 x m and 45 s: a first contract had 16 to 38 kills before the siege and nobody in view more than half of the time.)
 - **Spawn mix** by the player's current biome, as weights:
 
 | Tier | skitterling | borer | cindertick | gasbag | spitter | rimeback | magmaw |
@@ -340,6 +344,7 @@ The threat clock starts when the player first leaves the safe zone and runs unti
 - Borers from minute 2, gasbags and spitters from minute 3, rimebacks and magmaws from minute 5, **or** after 45 s in a layer they live in (in T1 not before minute 1). Their weight goes to skitterlings before that. On the first expedition only the minutes count.
 - **Waves with a theme.** The first wave after minute 2 and every second one from there is about one kind, chosen by the layer the player is in: T1 three borers, or a flood of 18 skitterlings; T2 two spitters with 5 skitterlings, or four cinderticks; T3 two rimebacks with 4 skitterlings; T4 two magmaws, or five cinderticks. A line says so 5 s ahead, and nothing new comes in those 5 s. The theme is bought first and from the same points; what finds no room is left out, and a kind that has no room at all is never announced. Never on the first expedition, nor while the player is at home. If a boiler starts its own wave in between, the announced one is put off and announced again.
 - A `enm.lodeback` arrives outside the budget at minutes 4, 8 and 12, and guards each shrine.
+- A `enm.glutton` comes twice, for free: once between minutes 1.5 and 3.5 (first expedition: 1.0 to 1.5) and once between 7 and 9, only in a Lull or Build and not while the player is at home. It digs itself out of the ground 150 to 230 px away; if there is no such place for 8 s, it comes from outside the view. A line and its chewing tell of it. Nothing is said when it gets away.
 - **Placement**: 40 to 120 px outside the view, in open cells connected to the player, or as a burrow emergence if none exist. Never within 140 px of the player.
 - **Limits**: 60 living enemies; unspent budget carries over, at most 50 points.
 - **Mercy**: below 25% health, spawning is halved for 10 s, at most once every 90 s. Not during the siege.
@@ -404,7 +409,13 @@ Paid from the bag. They persist until the expedition ends. A bore rig drops what
 
 ## 13. In-run level-ups
 
-Glimmer needed for level n to n+1: `12 + 4 x (n - 1)`. A level also heals 15. Kills give their cost; every 4 units mined give 1. (Measured with 14 + 5 x (n - 1): a run of the bot ended at level 4 to 12, too few choices for a build.)
+Glimmer needed for the next level:
+
+| Level | 1 | 2 | 3 | 4 | 5 | n |
+|---|---|---|---|---|---|---|
+| Glimmer | 6 | 10 | 20 | 24 | 28 | `12 + 4 x (n - 1)` |
+
+The first two are cheap, so that a card comes within seconds of the first ore. Every fifth level (5, 10, 15) deals rare or better. **Glimmer comes by itself, ore does not**: glimmer flies from twice the pickup radius, and in the siege from 400 px once it has lain for 40 ticks. Sweeping up ore stays a decision. (Measured before: 40 to 65 of 130 to 165 glimmer picked up on a first contract, now 95% and more; the bot ends it at level 7 or 8 instead of 3 or 4.) In the siege a further hand of cards opens 4 s after the last one at the earliest, so that cards do not chop up the fight; none is lost, and all that wait open when the siege is over. A level also heals 15. Kills give their cost; every 4 units mined give 1. (Measured with 14 + 5 x (n - 1): a run of the bot ended at level 4 to 12, too few choices for a build.)
 
 The game pauses and offers 3 different upgrades. Rarity weights: common 60, rare 30, epic 10. Picks last until the expedition ends. If fewer than 3 are left, the gap is filled with `up.field_ration`.
 
@@ -503,7 +514,7 @@ Expeditions are not resumable in the first build. The save is written on every b
 
 ### 17.1 The guide
 
-On the first expedition a panel under the contract shows one step at a time, with a bar where progress can be counted and one arrow to where it is done; all other arrows are hidden. Steps: legs, shaft, drill, 40 ore, gate, bank, purchase, quota, flight, Ascender, siege, boarding. If the Vault can pay for something at the start (after a first death), the purchase comes first. "Defend yourself" interrupts them while an enemy is near and fewer than 3 have died. The guide only looks on: steps that are already done, or no longer matter, are skipped, and doing a later step proves all before it (who has dug 150 cells or is 50 px down needs no word about walking). Hints about single ores wait until "Fill your pockets". Switching hints off switches it off. Before the first drop the loading screen shows four lines and waits for a key. After a loss the summary names the cause, what helps against it and what hurt most. Every wound carries its cause and direction (`GameEvent.PlayerHurt`), and the amounts add up to the health and shield lost. The handbook (`HandbookScreen`) is on the title and in the pause menu.
+On the first expedition a panel under the contract shows one step at a time, with a bar where progress can be counted and one arrow to where it is done; all other arrows are hidden. Steps: legs, shaft, drill, 40 ore, gate, bank, purchase, quota, flight, Ascender, siege, boarding. If the Vault can pay for something at the start (after a first death), the purchase comes first. "Defend yourself" interrupts them while an enemy is near and fewer than 3 have died. "A chest" does the same while a closed cache is within 200 px, until it is 260 px away, open, or enemies are near. The world of a first expedition has a cache within 330 px of its first gate (measured: 40 of 40 worlds, 10 of 40 before). The guide only looks on: steps that are already done, or no longer matter, are skipped, and doing a later step proves all before it (who has dug 150 cells or is 50 px down needs no word about walking). Hints about single ores wait until "Fill your pockets". Switching hints off switches it off. Before the first drop the loading screen shows four lines and waits for a key. After a loss the summary names the cause, what helps against it and what hurt most. Every wound carries its cause and direction (`GameEvent.PlayerHurt`), and the amounts add up to the health and shield lost. The handbook (`HandbookScreen`) is on the title and in the pause menu.
 
 ### 17.2 What to buy
 

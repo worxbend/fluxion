@@ -7,9 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.worxbend.lodeember.core.api.Card;
 import io.worxbend.lodeember.core.api.Command;
 import io.worxbend.lodeember.core.api.Damage;
+import io.worxbend.lodeember.core.api.RunPhase;
+import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.meta.UpgradeDef;
 import io.worxbend.lodeember.core.meta.Upgrades;
+import io.worxbend.lodeember.core.scenario.Arena;
+import io.worxbend.lodeember.core.scenario.Scenario;
+import io.worxbend.lodeember.core.scenario.Scenarios;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -131,6 +136,110 @@ class CardsTest {
                 assertTrue(run.offer().stream().noneMatch(c -> Upgrades.ALL.get(c.upgradeId()).rarity() == UpgradeDef.Rarity.COMMON));
                 run.levels().dealAgain();
             }
+        }
+    }
+
+    @Test
+    void everyFifthLevelDealsNoCommonCard() {
+        try (Expedition run = RunRules.arena(Profile.fresh(1))) {
+            for (int level = 2; level <= 10; level++) {
+                run.levels().gain(LevelSystem.glimmerFor(run.level()));
+                assertEquals(level, run.level());
+                boolean common = false;
+                for (int i = 0; i < 20; i++) {
+                    common |= run.offer().stream().anyMatch(c -> Upgrades.ALL.get(c.upgradeId()).rarity() == UpgradeDef.Rarity.COMMON);
+                    run.levels().dealAgain();
+                }
+                assertEquals(level % 5 != 0, common, "level " + level);
+                run.command(new Command.SkipCards());
+            }
+        }
+    }
+
+    /** At home with the contract done: the siege has begun and nobody picks cards. */
+    private static Expedition siege() {
+        Expedition run = Scenario.named("siege", "").withWorld(new Arena()).withSpec(new RunSpec(1, "msn.haul", 1, "res.iron", 60, 1, true)).start(1);
+        RunRules.stand(run, 0);
+        run.loot().stow("res.iron", 60);
+        while (run.phase() != RunPhase.SIEGE) {
+            assertTrue(run.tick() < 60);
+            RunRules.idle(run, 1);
+            skipAll(run);
+        }
+        // The hands above may have started a wait.
+        RunRules.idle(run, 1);
+        return run;
+    }
+
+    private static void skipAll(Expedition run) {
+        while (run.paused()) {
+            run.command(new Command.SkipCards());
+        }
+    }
+
+    @Test
+    void inTheSiegeTwoHandsLieApartAndNoneIsLost() {
+        try (Expedition run = siege()) {
+            int level = run.level();
+            run.levels().gain(LevelSystem.glimmerFor(level) + LevelSystem.glimmerFor(level + 1));
+            assertEquals(level + 2, run.level());
+            assertTrue(run.paused(), "the first at once");
+            run.command(new Command.PickCard(0));
+            assertFalse(run.paused());
+            run.levels().freeChoice();
+            long then = run.tick();
+            for (int hand = 0; hand < 2; hand++) {
+                for (int i = 0; i < 400 && !run.paused(); i++) {
+                    run.player().heal(100);
+                    RunRules.idle(run, 1);
+                }
+                assertTrue(run.paused(), "hand " + hand);
+                assertTrue(run.tick() - then >= LevelSystem.SIEGE_BREAK, "after " + (run.tick() - then));
+                then = run.tick();
+                run.command(new Command.SkipCards());
+            }
+        }
+    }
+
+    /** The bot of the benches gives input only: a hand it does not take would stop its run for ever. */
+    @Test
+    void theBotTakesAHandThatTheSiegeHeldBack() {
+        Scenario bot = Scenarios.all().get("play_first");
+        try (Expedition run = siege()) {
+            bot.setup().accept(run);
+            int level = run.level();
+            run.levels().gain(LevelSystem.glimmerFor(level) + LevelSystem.glimmerFor(level + 1));
+            assertFalse(run.paused(), "the first is taken at once");
+            long then = run.tick();
+            for (int i = 0; i < LevelSystem.SIEGE_BREAK + 30; i++) {
+                run.player().heal(100);
+                RunRules.idle(run, 1);
+            }
+            assertEquals(LevelSystem.SIEGE_BREAK + 30, run.tick() - then, "it stands still");
+        }
+    }
+
+    @Test
+    void whenTheSiegeIsOverNoHandWaits() {
+        try (Expedition run = siege()) {
+            while (run.siegeLeft() > 1) {
+                run.player().heal(100);
+                run.player().shield(1);
+                skipAll(run);
+                RunRules.idle(run, 1);
+            }
+            skipAll(run);
+            run.levels().freeChoice();
+            run.levels().freeChoice();
+            run.command(new Command.SkipCards());
+            int hands = 0;
+            for (int i = 0; i < 70; i++) {
+                run.player().heal(100);
+                RunRules.idle(run, 1);
+                hands += run.paused() ? 1 : 0;
+                run.command(new Command.SkipCards());
+            }
+            assertTrue(hands >= 1, "well before the time is up");
         }
     }
 }
