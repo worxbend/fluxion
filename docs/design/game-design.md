@@ -488,13 +488,19 @@ One line at a time, bottom centre, never pausing. Each is shown until done, then
 | `hint.bag` | bag at 70% | Bag filling up. Loot is only safe at the Vault: take the gate home | loot banked |
 | `hint.coal` | first coal within 80 px | Coal burns. One spark sets the vein alight | 5 Co carried or 40 coal cells burnt |
 | `hint.build` | first structure recipe | B to build. Structures cost ore from your bag | first placement |
-| `hint.gold` | first gold within 80 px | Gold melts. Molten gold pays half again if you siphon it | 5 Au carried |
+| `hint.gold` | first gold within 80 px | Gold melts. It pays double if you siphon it | 5 Au carried |
 | `hint.blastspar` | first blastspar within 80 px | Heat sets it off. Wet it, or tap the drill | 5 Bs carried or first detonation |
 | `hint.rimeglass` | first rimeglass within 80 px | Fire ruins it. Explosives do not | 5 Rg carried |
 | `hint.ember` | first ember within 80 px | Too hot to drill. Quench it first | 5 Em carried |
 | `hint.wake` | objective at 80%, first time | Finishing this will wake the Deep. Know your nearest gate | surge starts |
 | `hint.siege` | first arrival at base in surge | Start the Ascender and hold the base | extraction |
-| `hint.recall` | 20 s without 40 px of movement, outside the base | Stuck? Hold H to recall. It costs half your bag | recalled or moved |
+| `hint.recall` | 20 s without 40 px of movement, outside the base | Stuck? Hold H to recall. It costs half your bag (a quarter from Gatehouse 4) | recalled or moved |
+| `hint.siphon` | siphon in hand, water or molten gold within 80 px | Hold F at water to fill the siphon, elsewhere to pour | poured something |
+| `hint.boiler_coal` | boiler within 170 px without coal | A boiler wants coal first. E puts it in | coal is in |
+| `hint.boiler_water` | boiler with coal, without water | Now water: pour it in, or dig it a channel | tank is full |
+| `hint.boiler_hold` | boiler lit or stalled | Stay close until it holds. Drill it if it stalls | it holds |
+| `hint.pour` | crucible within 170 px | Molten gold pays more here than thrown nuggets | poured from the siphon there |
+| `hint.satchel` | satchel in hand, outside the base | F throws a charge, once more sets it off | set one off |
 
 ## 18. First-build cut line
 

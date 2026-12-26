@@ -13,6 +13,7 @@ import io.worxbend.lodeember.core.api.Bonus;
 import io.worxbend.lodeember.core.api.DirectorView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.Marker;
+import io.worxbend.lodeember.core.api.Prop;
 import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunSpec;
@@ -327,6 +328,62 @@ class PlayTextsTest {
         ticks(h, 20);
         assertEquals(List.of("hint.drill"), learned);
         assertNotEquals("Hold {DRILL} to drill", h.current());
+    }
+
+    private Hints wise(Staged s, List<String> learned) {
+        // Everything else is known.
+        Set<String> all = Set.of("hint.move", "hint.wake", "hint.siege", "hint.shoot", "hint.drill", "hint.ore", "hint.gate", "hint.bag", "hint.coal",
+                "hint.gold", "hint.recall", "hint.build");
+        return new Hints(s.with("phase", RunPhase.OBJECTIVE).with("profile", Profile.fresh(1).withHints(all)).run(), learned::add);
+    }
+
+    @Test
+    void aBoilerIsExplainedOneThingAtATime() {
+        real.player().teleport(arena.baseX() + 300, arena.groundY());
+        real.player().equip(2, "tool.siphon");
+        int x = arena.baseX() + 330;
+        Staged s = new Staged(real);
+        List<String> learned = new ArrayList<>();
+        Hints h = wise(s, learned);
+        s.with("props", List.of(new Prop(5000, "prop.boiler", null, x, arena.groundY(), 40, 40, "idle", 0, "Put in coal, 20 missing")));
+        ticks(h, 20);
+        assertEquals("A boiler wants coal first. {INTERACT} puts it in", h.current());
+        s.with("props", List.of(new Prop(5000, "prop.boiler", null, x, arena.groundY(), 40, 40, "idle", 0, null)));
+        ticks(h, 20);
+        assertEquals("Now water: pour it in, or dig it a channel", h.current());
+        s.with("props", List.of(new Prop(5000, "prop.boiler", null, x, arena.groundY(), 40, 40, "work", 0.2f, null)));
+        ticks(h, 20);
+        assertEquals("Stay close until it holds. Drill it if it stalls", h.current());
+        s.with("props", List.of(new Prop(5000, "prop.boiler", null, x, arena.groundY(), 40, 40, "open", 1, null)));
+        ticks(h, 20);
+        assertNull(h.current());
+        assertEquals(List.of("hint.boiler_coal", "hint.boiler_water", "hint.boiler_hold"), learned);
+    }
+
+    @Test
+    void theSiphonIsExplainedBesideWaterUntilItHasPoured() {
+        real.player().teleport(arena.baseX() + 300, arena.groundY());
+        real.player().equip(2, "tool.siphon");
+        List<String> learned = new ArrayList<>();
+        Staged s = new Staged(real);
+        Hints h = wise(s, learned);
+        ticks(h, 20);
+        assertNull(h.current(), "nothing to suck");
+        // The tip looks at every fifth cell.
+        for (int i = 0; i < 6; i++) {
+            for (int j = 0; j < 6; j++) {
+                real.world().put(arena.baseX() + 340 + i, arena.groundY() + 5 + j, Mat.WATER);
+            }
+        }
+        ticks(h, 20);
+        assertEquals("Hold {UTILITY} at water to fill the siphon, elsewhere to pour", h.current());
+        assertEquals(List.of(), learned);
+    }
+
+    @Test
+    void aRecallCostsWhatTheGatehouseSays() {
+        assertEquals("half", Hints.recallCost(0.5f));
+        assertEquals("a quarter of", Hints.recallCost(0.25f));
     }
 
     @Test

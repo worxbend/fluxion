@@ -5,6 +5,10 @@ import io.worxbend.lodeember.client.gfx.Canvas;
 import io.worxbend.lodeember.client.gfx.Glyph;
 import io.worxbend.lodeember.client.gfx.Palette;
 import io.worxbend.lodeember.client.gfx.PixelFont;
+import io.worxbend.lodeember.core.api.Bonus;
+import io.worxbend.lodeember.core.api.Stat;
+import io.worxbend.lodeember.core.meta.BuildingDef;
+import io.worxbend.lodeember.core.meta.Buildings;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,6 +18,9 @@ import java.util.Set;
 final class HandbookScreen extends UiScreen {
     /** @param text may name keys as {@code {ACTION}} */
     record Entry(Glyph glyph, String title, String text) {}
+
+    /** Stands for the share a recall costs, which the Gatehouse lowers. */
+    private static final String RECALL = "[share]";
 
     enum Page {
         JOB("The job", List.of(
@@ -37,11 +44,11 @@ final class HandbookScreen extends UiScreen {
                 new Entry(Glyph.CLOCK, "Listen for the horn", "The swarm comes in waves. Top right shows when. Be in a tunnel, not in the "
                         + "middle of a cave: they can only come from two sides."),
                 new Entry(Glyph.FUEL, "Fly less", "Fuel returns quickly on the ground and slowly in the air."),
-                new Entry(Glyph.ARROW_UP, "Stuck?", "Hold {RECALL} to be pulled home. It costs half the bag.")), Causes.HAZARDS),
+                new Entry(Glyph.ARROW_UP, "Stuck?", "Hold {RECALL} to be pulled home. It costs " + RECALL + " the bag.")), Causes.HAZARDS),
         ORES("Ores", List.of(
                 new Entry(Glyph.IRON, "Iron", "Harmless. Everything is built from it."),
                 new Entry(Glyph.COAL, "Coal", "Burns, and so does everything beside it. Counts double as gate fuel."),
-                new Entry(Glyph.GOLD, "Gold", "Melts in heat. Molten gold pays half again if you catch it with a siphon."),
+                new Entry(Glyph.GOLD, "Gold", "Melts in heat. It pays double if you siphon it while it runs."),
                 new Entry(Glyph.BLASTSPAR, "Blastspar", "Explodes when the drill gets it hot. Tap, wait, tap again, or wet it first."),
                 new Entry(Glyph.RIMEGLASS, "Rimeglass", "Shatters in fire. Blast it or drill it."),
                 new Entry(Glyph.EMBER, "Ember", "Too hot to touch. Pour water on it, then drill."))),
@@ -76,6 +83,7 @@ final class HandbookScreen extends UiScreen {
     private final boolean fromTitle;
     private Page page;
     private boolean forgotten;
+    private final String recall;
     private int left;
     private int width;
 
@@ -87,7 +95,14 @@ final class HandbookScreen extends UiScreen {
         super(services);
         this.fromTitle = fromTitle;
         this.page = page;
+        recall = Hints.recallCost(recallLoss());
         buttons.focus("page." + page);
+    }
+
+    private float recallLoss() {
+        BuildingDef gatehouse = Buildings.ALL.get("bld.gatehouse");
+        return gatehouse.bonuses(services.saves().load().profile().level(gatehouse.id())).stream().filter(b -> b.stat() == Stat.RECALL_LOSS)
+                .findFirst().map(Bonus::amount).orElse(Stat.RECALL_LOSS.base);
     }
 
     @Override
@@ -110,7 +125,7 @@ final class HandbookScreen extends UiScreen {
         int y = 2;
         int column = width - 22;
         for (Entry e : page.entries) {
-            List<String> lines = Rich.wrap(services.bindings(), e.text(), column - 26);
+            List<String> lines = Rich.wrap(services.bindings(), e.text().replace(RECALL, recall), column - 26);
             int tall = 16 + lines.size() * 12;
             buttons.add("entry." + e.title(), left + 8, y, column, tall, () -> { }).plain().paint((c, bx, by, on) -> {
                 c.fill(bx, by, column, tall, on ? Palette.INK[3] : Palette.INK[2], on ? 1 : 0.4f);
