@@ -292,7 +292,7 @@ A brood engine of slag, 64 x 48, 4800 health (tier factor included; +0% per minu
 
 Her touch does 15 damage, at most twice in 3 s: after two she walks away from the player for 1.5 s without attacking, at most once in 6 s, so nobody is ground down at a wall. **Breaking a phase** (65%, 30%; notches on her bar) stops her for 1.2 s, in which she takes 150%, drops 25 glimmer and heals the player for 40.
 
-**Core rule.** Hot plates take 35% damage. 200 cells of water or 3 s of cryo in total **quenches** her for 8 s: plates crack, she takes 150%. A 12 s immunity to quenching follows. Without liquids she still vents every 22 s and is exposed for 7 s, so any loadout can win. While the player is in her arena or within 400 px of her, the director earns half its points: the fight is about her. (Before, with 6000 health, 5 s every 25 s and the whole swarm, six runs of the bot gave one win, and two went on for 30 minutes with over 1900 kills.)
+**Core rule.** Hot plates take 35% damage. 200 cells of water or 3 s of cryo in total **quenches** her for 8 s: plates crack, she takes 150%. A 12 s immunity to quenching follows. Without liquids she still vents every 22 s and is exposed for 7 s, so any loadout can win. While the player is in her arena or within 400 px of her, the director earns half its points: the fight is about her. Obsidian in her way, which quenched lava leaves behind, turns to basalt at her touch, so a splinter cannot hold her. (Measured, same bot, seeds 161 to 166: with 6000 health, 5 s every 25 s and the whole swarm 2 wins in runs of 7 to 29 minutes; now 3 wins in 4 to 12 minutes. The bot hardly dodges.)
 
 | Phase | Health | Moves |
 |---|---|---|
