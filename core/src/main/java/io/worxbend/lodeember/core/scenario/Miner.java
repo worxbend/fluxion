@@ -458,6 +458,13 @@ final class Miner implements Scenario.Script {
             }
             return;
         }
+        if (!clear(queen.body().centerX(), queen.body().centerY())) {
+            // Rock between them helps nobody: through it, or round to where there is room in her arena.
+            int half = arena.w() / 2 - 30;
+            int at = Math.clamp((int) queen.body().centerX() + side * 80, arena.x() - half, arena.x() + half);
+            go(at, arena.y() - 10, 10);
+            return;
+        }
         boolean wall = Math.abs(me().centerX() + side * 40 - arena.x()) > arena.w() / 2f - 20;
         if (wall && away < 90) {
             // Over her head to the other side.

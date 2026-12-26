@@ -312,12 +312,25 @@ final class MotherFurnace extends Enemy {
         move(to * speed);
         if (to < 0 ? body.hitLeft : to > 0 && body.hitRight) {
             // A pillar in her way holds for a moment only.
+            melt(to);
             dig(to, 0, 6, 20, 90);
         }
         if (to == 0 || speed == 0) {
             rest();
         } else if ((ctx.tick() + id) % 48 == 0) {
             cue("sfx.boss_step");
+        }
+    }
+
+    /** Quenched lava is obsidian, which nobody bites through: her heat makes basalt of it, or a splinter would hold her for ever. */
+    private void melt(int to) {
+        int x0 = to < 0 ? (int) Math.floor(body.x) - 2 : (int) Math.floor(body.x) + body.w;
+        for (int y = (int) Math.floor(body.y); y <= (int) Math.floor(body.footY()); y++) {
+            for (int x = x0; x < x0 + 3; x++) {
+                if (ctx.world().mat(x, y) == Mat.OBSIDIAN) {
+                    ctx.world().put(x, y, Mat.BASALT);
+                }
+            }
         }
     }
 
@@ -466,6 +479,7 @@ final class MotherFurnace extends Enemy {
         show("charge");
         move(dir * CHARGE_SPEED);
         // Pillars do not stop her.
+        melt(dir);
         dig(dir, 0, 6, 20, 6000);
         if (!landed && strike(2, def.damage(), Damage.Kind.MELEE, dir * 260, -160, 0)) {
             landed = true;

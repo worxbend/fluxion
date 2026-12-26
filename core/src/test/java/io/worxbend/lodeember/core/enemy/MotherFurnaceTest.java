@@ -240,4 +240,15 @@ class MotherFurnaceTest {
     private static int glimmer(Cave c) {
         return c.run.nuggets().stream().filter(n -> n.resourceId().equals("res.glimmer")).mapToInt(n -> n.units()).sum();
     }
+
+    @Test
+    void a_wall_of_obsidian_does_not_hold_her() {
+        try (Cave c = cave()) {
+            MotherFurnace m = wake(c);
+            m.body.placeFeet(640, Cave.FLOOR);
+            c.fill(560, Cave.FLOOR - 100, 3, 100, Mat.OBSIDIAN);
+            c.safeTicks(20 * 60);
+            assertTrue(m.body.centerX() < 560, "still at " + m.body.centerX());
+        }
+    }
 }
