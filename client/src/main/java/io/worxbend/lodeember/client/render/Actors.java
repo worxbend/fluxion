@@ -27,6 +27,8 @@ import java.util.Arrays;
 /** Draws everything that is not a cell, and says which lights it carries. */
 final class Actors {
     private static final int LINKS = 7;
+    /** What enemies and loot shine by themselves: nobody should be bitten by something that cannot be seen. */
+    private static final float LIFT = 0.45f;
     /** Vertex alpha that asks the shader for the picture with its own glow. */
     private static final float PICTURE = 1;
     private static final int BUILD_IN = 8;
@@ -268,17 +270,25 @@ final class Actors {
         for (StructureView s : run.structures()) {
             structure(run, s);
         }
+        lift(LIFT);
         for (Nugget n : run.nuggets()) {
             nugget(run, n);
         }
         for (EnemyView e : run.enemies()) {
             enemy(e);
         }
+        lift(0);
         player(run);
         shots(run);
         debris(run.debris());
         effects.particles.draw(this::fill);
         flourishes(run);
+    }
+
+    /** Least glow of the pictures drawn from now on. */
+    private void lift(float glow) {
+        batch.flush();
+        batch.getShader().setUniformf("u_lift", glow);
     }
 
     /** A plain rectangle in world px. */

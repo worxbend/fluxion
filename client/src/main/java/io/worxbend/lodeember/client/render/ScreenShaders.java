@@ -11,6 +11,8 @@ final class ScreenShaders {
             in vec4 v_color;
             in vec2 v_uv;
             uniform sampler2D u_texture;
+            // Glow that every pixel of a picture has at least, so that it can be made out in the dark.
+            uniform float u_lift;
             out vec4 o_color;
             void main() {
                 vec4 t = texture(u_texture, v_uv);
@@ -21,7 +23,7 @@ final class ScreenShaders {
                     o_color = vec4(v_color.rgb, v_color.a * 2.0);
                 } else {
                     float own = t.a < 0.998 ? 1.0 : 0.0;
-                    o_color = vec4(t.rgb * v_color.rgb, own * (v_color.a - 0.5) * 2.0);
+                    o_color = vec4(t.rgb * v_color.rgb, max(u_lift, own * (v_color.a - 0.5) * 2.0));
                 }
             }
             """;

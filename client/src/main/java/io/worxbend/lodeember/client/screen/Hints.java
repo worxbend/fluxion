@@ -77,7 +77,7 @@ final class Hints {
         add("hint.wake", "Finishing this will wake the Deep. Know your nearest gate",
                 () -> run.phase() == RunPhase.OBJECTIVE && run.mission().progress01() >= 0.8f, () -> run.phase() == RunPhase.SURGE);
         add("hint.siege", "Start the Ascender with {INTERACT} and hold the base", () -> run.phase() == RunPhase.SURGE && home(),
-                () -> run.phase() == RunPhase.EXTRACTED);
+                () -> run.phase() == RunPhase.SIEGE || run.phase() == RunPhase.EXTRACTED);
         add("hint.shoot", "{FIRE} to fire", () -> enemyNear(), () -> killed);
         add("hint.drill", "Hold {DRILL} to drill", () -> run.phase() != RunPhase.BRIEF && depth() > -60 && !home() || dug > 0, () -> dug >= 100);
         add("hint.ore", "Ore glints. Drill it, then walk over the nuggets", () -> oreNear.contains(Mat.IRON),
