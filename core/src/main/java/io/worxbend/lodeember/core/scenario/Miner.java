@@ -688,7 +688,9 @@ final class Miner implements Scenario.Script {
             }
         }
         // Not for ever: a swarm that never ends would keep it from its work.
-        if (close == 0 || now % 360 > 220 || (buttons & PlayerInput.INTERACT) != 0) {
+        // Out of the besieged base the charge stands still, so there the way back comes first.
+        int hops = run.phase() == RunPhase.SIEGE && !atBase() ? 40 : 220;
+        if (close == 0 || now % 360 > hops || (buttons & PlayerInput.INTERACT) != 0) {
             return;
         }
         if (close > 1 || run.player().health() < 60) {
@@ -712,6 +714,10 @@ final class Miner implements Scenario.Script {
         buttons |= PlayerInput.JUMP;
         for (int d = 10; d < 90; d += 6) {
             for (int side = -1; side <= 1; side += 2) {
+                // Not over the edge of the base while it is held.
+                if (holdX > 0 && atBase() && Math.abs(b.centerX() + side * d - holdX) > 50) {
+                    continue;
+                }
                 if (!hot(b.centerX() + side * d, b.footY() + 2) && !hot(b.centerX() + side * d, b.footY() + 24)) {
                     buttons = buttons & ~(PlayerInput.LEFT | PlayerInput.RIGHT) | (side < 0 ? PlayerInput.LEFT : PlayerInput.RIGHT);
                     return;
@@ -834,6 +840,8 @@ final class Miner implements Scenario.Script {
     private void wriggle() {
         double turn = now * 0.16 + nudges;
         look(me().centerX() + 30 * (float) StrictMath.cos(turn), me().centerY() + 30 * (float) StrictMath.sin(turn));
-        buttons |= PlayerInput.DRILL | (now % 40 < 20 ? PlayerInput.JUMP : 0) | (nudges % 2 == 0 ? PlayerInput.LEFT : PlayerInput.RIGHT);
+        // While it holds the base, back to its post: a second to the other side would carry it over the edge.
+        boolean left = holdX > 0 && atBase() ? me().centerX() > holdX : nudges % 2 == 0;
+        buttons |= PlayerInput.DRILL | (now % 40 < 20 ? PlayerInput.JUMP : 0) | (left ? PlayerInput.LEFT : PlayerInput.RIGHT);
     }
 }
