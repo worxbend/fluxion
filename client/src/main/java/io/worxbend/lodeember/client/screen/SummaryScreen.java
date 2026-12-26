@@ -234,7 +234,7 @@ public final class SummaryScreen extends UiScreen {
         if (!won) {
             floor = next(c, right, row, floor, x + w - 8 - right);
         }
-        notes(c, right, row + (compact ? 0 : 5), x + w - 8 - right, floor);
+        boolean noted = notes(c, right, row + (compact ? 0 : 5), x + w - 8 - right, floor);
         int y1 = y + 25 + (counted() ? table.size() : 0) * step;
         if (counted() && dead) {
             y1 = cause(c, x + 8, y1, column);
@@ -247,7 +247,12 @@ public final class SummaryScreen extends UiScreen {
             List<String> lines = advised(column);
             int line = y + h - 18 - lines.size() * 10;
             // A cause of death says more than general advice.
-            for (String l : line >= y1 ? lines : List.<String>of()) {
+            boolean advise = line >= y1 && !lines.isEmpty();
+            if (!noted && !won && !advise) {
+                // Large text after a loss: the right side is full, but something may fit below the cause.
+                notes(c, x + 8, y1 + 2, column, y + h - 15);
+            }
+            for (String l : advise ? lines : List.<String>of()) {
                 c.text(l, x + 8, line, Palette.EMBER[2]);
                 line += 10;
             }
@@ -272,12 +277,12 @@ public final class SummaryScreen extends UiScreen {
         return top - 2;
     }
 
-    /** Commissions and feats of this run, then the feat that is nearly done, as far as there is room. */
-    private void notes(Canvas c, int x, int top, int width, int bottom) {
+    /** Commissions and feats of this run, then the feat that is nearly done, as far as there is room. True if there was any. */
+    private boolean notes(Canvas c, int x, int top, int width, int bottom) {
         int y = top;
         for (Note n : notes(out)) {
             if (y + (n.share() > 0 ? LINE + 1 : 9) > bottom) {
-                return;
+                break;
             }
             if (n.glyph() != null) {
                 c.glyph(n.glyph(), x, y);
@@ -291,6 +296,7 @@ public final class SummaryScreen extends UiScreen {
             }
             y += LINE;
         }
+        return y > top;
     }
 
     private static List<Note> notes(Outcome out) {
