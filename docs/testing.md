@@ -50,6 +50,10 @@ Files are in `captures/play/NAME`: `shots/`, `orders.jsonl` (what replay repeats
 - Judge on worlds that were not used for tuning. Seeds 31 to 34 gave 4 of 4 while fresh ones gave 2 of 6.
 - Look at the end of failed runs (sixth argument of `MinerBench`) before changing numbers. The wall in tier 2 was acid that
   could not drain from the bedrock of the base, not the enemies.
+- After the first-minute package, seeds 921 to 924 (not used for tuning), the build before it (9eba2c6) in brackets. First contract, seconds of the
+  first card 9 to 12 (13 to 21), first kill 19 to 35 (38 to 47), second card 20 to 29 (53 to 86); wins 4 (4). Hauls: tier 2 4 (3),
+  tier 3 3 (4), tier 4 4 (2). In tier 1 the bot is never below 82% health there: that tier is soft for whoever knows the game.
+- In a unit test ore and kills can bring a level, and a run with open cards stands still: `Cave` and `Stage` skip the cards.
 - After themed waves, the siege in three acts, overclocks and commissions, seeds 101 to 104, old game in brackets: first
   contract 4 (3); tier 1 boilers 4 (4), haul 3 (4); tier 2 boilers 3 (2), crucible 4 (4), haul 3 (4); tier 3 boilers 3 (2),
   haul 2 (2); tier 4 haul 1 (1), queen 0 (0). In all 27 of 40 against 26.

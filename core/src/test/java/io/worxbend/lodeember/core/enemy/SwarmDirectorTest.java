@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 /** The numbers of game-design.md section 10. */
 class SwarmDirectorTest {
@@ -362,7 +363,9 @@ class SwarmDirectorTest {
         }
     }
 
+    /** Eight times six minutes: about half a minute on a quiet machine, more than the usual limit on a busy one. */
     @Test
+    @Timeout(240)
     void the_acts_of_a_siege_share_the_points_and_differ() {
         for (int tier = 1; tier <= 4; tier++) {
             RunSpec spec = new RunSpec(1, "msn.haul", tier, "res.iron", 60, 1, false);

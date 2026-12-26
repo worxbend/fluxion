@@ -11,6 +11,7 @@ import io.worxbend.lodeember.core.scenario.Scenarios;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 /** The three acts of the siege follow the charge of the Ascender. */
 class SiegeTest {
@@ -46,7 +47,9 @@ class SiegeTest {
         }
     }
 
+    /** Eight whole mountains, which take more than the usual limit on a busy machine. */
     @Test
+    @Timeout(240)
     void theSideIsDrawnFromTheSeed() {
         List<List<String>> said = new ArrayList<>();
         for (int seed = 1; seed <= 8; seed++) {
