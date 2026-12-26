@@ -1,0 +1,13 @@
+Lode & Ember is shipped together with these works of others:
+
+Eclipse Temurin (OpenJDK)  GPL-2.0 with Classpath Exception; texts in runtime/legal   https://adoptium.net
+libGDX, gdx-jnigen-loader  Apache-2.0      https://github.com/libgdx/libgdx
+LWJGL 3                    BSD-3-Clause    https://www.lwjgl.org/license
+GLFW                       Zlib            https://www.glfw.org/license.html
+OpenAL Soft                LGPL-2.0-or-later   https://github.com/kcat/openal-soft
+jemalloc                   BSD-2-Clause    https://github.com/jemalloc/jemalloc
+stb                        MIT or public domain   https://github.com/nothings/stb
+JLayer                     LGPL-2.1-or-later   https://github.com/libgdx/libgdx
+JOrbis                     LGPL-2.0-or-later   http://www.jcraft.com/jorbis
+
+The LGPL parts are separate files in lib/ and can be replaced with your own builds.

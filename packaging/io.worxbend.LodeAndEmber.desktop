@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Lode & Ember
+GenericName=Mining game
+Comment=Dig, fight and get out of a mountain where every cell is simulated
+Exec=lode-and-ember
+Icon=io.worxbend.LodeAndEmber
+Categories=Game;ActionGame;
+Keywords=mining;digging;roguelite;pixel;sand;
+StartupWMClass=Lode & Ember
