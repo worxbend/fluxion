@@ -74,7 +74,8 @@ final class Miner implements Scenario.Script {
     private int holdX;
 
     /** What it wants most, best first. */
-    private static final List<String> CARDS = List.of("up.hot_loads", "up.thick_hide", "up.quick_hands", "up.rock_shield", "up.fireproof",
+    private static final List<String> CARDS = List.of("up.oc_rivet", "up.oc_scatter", "up.oc_cryo", "up.oc_arc", "up.oc_flamer",
+            "up.oc_mortar", "up.hot_loads", "up.thick_hide", "up.quick_hands", "up.rock_shield", "up.fireproof",
             "up.blood_iron", "up.conductor", "up.big_tank", "up.combustor", "up.deep_mags", "up.light_boots", "up.deep_pockets");
 
     /** A setup for scenarios: takes a card at every level-up, since scripts only press buttons. */

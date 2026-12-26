@@ -42,6 +42,15 @@ final class Firing {
     private static final float CHAIN_RADIUS = 70;
     private static final float CHAIN_FADE = 0.7f;
     private static final int GLASS_CELLS = 10;
+    // Overclocks: one card per weapon that changes what it does.
+    private static final int CONDUCTIVE_JUMPS = 6;
+    /** Shrapnel: loose cells blown away that make one more pellet, and how many pellets at most. */
+    private static final int CELLS_PER_PELLET = 20;
+    private static final int MORE_PELLETS = 6;
+    private static final int CLUSTER = 3;
+    private static final float CLUSTER_ANGLE = 0.12f;
+    private static final float CLUSTER_RADIUS = 11;
+    private static final float CLUSTER_DAMAGE = 0.45f;
 
     private final RunContext ctx;
     private final Body body;
@@ -79,9 +88,10 @@ final class Firing {
     }
 
     private void scatter(WeaponDef gun, Aim aim) {
-        gust(aim);
-        for (int i = 0; i < gun.pellets(); i++) {
-            float even = gun.pellets() == 1 ? 0 : 2f * i / (gun.pellets() - 1) - 1;
+        int blown = gust(aim);
+        int pellets = gun.pellets() + (has("up.oc_scatter") ? Math.min(MORE_PELLETS, blown / CELLS_PER_PELLET) : 0);
+        for (int i = 0; i < pellets; i++) {
+            float even = pellets == 1 ? 0 : 2f * i / (pellets - 1) - 1;
             launch("shot.pellet", gun, aim, even * SCATTER + rng.range(-0.03f, 0.03f), false);
         }
         kick(aim, SCATTER_KICK);
@@ -97,8 +107,8 @@ final class Firing {
                 aim.atX(start), aim.atY(start), aim.turnedX(angle) * gun.speed(), aim.turnedY(angle) * gun.speed());
     }
 
-    /** The blast of air in front of the scattergun: loose powder and liquid fly away, nearest first. */
-    private void gust(Aim aim) {
+    /** The blast of air in front of the scattergun: loose powder and liquid fly away, nearest first. Returns how much. */
+    private int gust(Aim aim) {
         CellWorld world = ctx.world();
         int[] found = new int[(2 * GUST_REACH + 1) * (2 * GUST_REACH + 1)];
         int n = 0;
@@ -133,6 +143,11 @@ final class Firing {
             ctx.debris().eject(x, y, aim.dx() * speed * 0.7f + rng.range(-60, 60), -lift);
             blown++;
         }
+        return blown;
+    }
+
+    private boolean has(String card) {
+        return ctx.stats().rank(card) > 0;
     }
 
     /** True if rock stands between the hands and a cell. Unlike a ray for shots, this passes through loose powder. */
@@ -157,10 +172,18 @@ final class Firing {
     private void shell(WeaponDef gun, Aim aim) {
         float[] v = lob(aim.targetX() - aim.atX(MUZZLE), aim.targetY() - aim.atY(MUZZLE), gun.speed(), aim);
         float start = Foes.muzzle(ctx, aim.x(), aim.y(), aim.dx(), aim.dy(), MUZZLE);
-        int radius = Math.round(gun.blastRadius() * ctx.stats().get(Stat.BLAST_RADIUS));
-        ctx.projectiles().fire(new Projectiles.Spec("shot.shell", SHELL_WEIGHT, 2, 240, damage, Damage.Kind.BLAST, 0, 0,
-                false, 0, radius, gun.digEnergy(), Mat.AIR, 0), Team.FRIENDLY, TargetGroup.PLAYER, aim.atX(start),
-                aim.atY(start), v[0], v[1]);
+        boolean cluster = has("up.oc_mortar");
+        int radius = Math.round((cluster ? CLUSTER_RADIUS : gun.blastRadius()) * ctx.stats().get(Stat.BLAST_RADIUS));
+        int shells = cluster ? CLUSTER : 1;
+        for (int i = 0; i < shells; i++) {
+            float turn = (i - (shells - 1) / 2f) * CLUSTER_ANGLE;
+            float cos = (float) StrictMath.cos(turn);
+            float sin = (float) StrictMath.sin(turn);
+            int status = rollStatus();
+            ctx.projectiles().fire(new Projectiles.Spec("shot.shell", SHELL_WEIGHT, 2, 240, damage * (cluster ? CLUSTER_DAMAGE : 1),
+                    Damage.Kind.BLAST, status, seconds(status), false, 0, radius, gun.digEnergy(), Mat.AIR, 0), Team.FRIENDLY,
+                    TargetGroup.PLAYER, aim.atX(start), aim.atY(start), v[0] * cos - v[1] * sin, v[0] * sin + v[1] * cos);
+        }
         kick(aim, MORTAR_KICK);
         ctx.events().cue("sfx.mortar_shot", aim.x(), aim.y());
     }
@@ -256,7 +279,9 @@ final class Firing {
             lightning.bolt(aim.atX(MUZZLE), aim.atY(MUZZLE), x, y);
             int status = rollStatus();
             ctx.targets().damage(first.id(), new Damage(amount, Damage.Kind.ARC, TargetGroup.PLAYER, 0, 0, status, seconds(status)));
-            lightning.chain(x, y, CHAIN_JUMPS, CHAIN_RADIUS, amount * CHAIN_FADE, CHAIN_FADE, TargetGroup.PLAYER, struck);
+            boolean conductive = has("up.oc_arc");
+            lightning.chain(x, y, conductive ? CONDUCTIVE_JUMPS : CHAIN_JUMPS, CHAIN_RADIUS, amount, CHAIN_FADE, conductive,
+                    TargetGroup.PLAYER, struck);
             int foot = (int) Math.floor(first.body().footY());
             if (lightning.electrify((int) Math.floor(x), foot, amount, TargetGroup.PLAYER, struck) == 0) {
                 lightning.electrify((int) Math.floor(x), (int) Math.floor(y), amount, TargetGroup.PLAYER, struck);

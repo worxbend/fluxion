@@ -407,9 +407,9 @@ The game pauses and offers 3 different upgrades. Rarity weights: common 60, rare
 | `up.deep_pockets` | Deep Pockets | common | 2 | +30 bag |
 | `up.magnet` | Lodestone | common | 2 | +20 pickup radius |
 | `up.fireproof` | Asbestos Weave | rare | 2 | -40% damage from fire, lava and burning |
-| `up.combustor` | Combustor | rare | 2 | hits have a 15% chance to ignite |
-| `up.cold_snap` | Cold Snap | rare | 2 | hits have a 15% chance to chill for 1 s |
-| `up.conductor` | Conductor | rare | 1 | kills arc 15 damage to 2 enemies within 60 |
+| `up.combustor` | Combustor | rare | 2 | hits have a 25% chance to ignite |
+| `up.cold_snap` | Cold Snap | rare | 2 | hits have a 25% chance to chill for 1 s |
+| `up.conductor` | Conductor | rare | 1 | kills arc 15 damage to 2 enemies within 60; what an arc kills arcs once more at half damage, then it ends; at most 6 arcs from one kill; wet enemies always take the full 15 |
 | `up.demolitionist` | Demolitionist | rare | 2 | +25% explosion radius, -50% self-damage from explosions |
 | `up.clean_break` | Clean Break | rare | 1 | explosions recover 85% of ore; blastspar 60% |
 | `up.prospector` | Prospector's Eye | rare | 1 | ore veins within 220 px glow through rock |
@@ -420,7 +420,20 @@ The game pauses and offers 3 different upgrades. Rarity weights: common 60, rare
 | `up.exhaust_burn` | Exhaust Burn | epic | 1 | the jetpack fires flames downward: 40 damage/s, lights and melts |
 | `up.rock_shield` | Rock Shield | epic | 1 | every 200 cells dug grant 1 shield point, up to 25 |
 
-`up.field_ration` (filler, not counted in the 24): heals 30 and gives 10 Fe.
+**Overclocks** change how one weapon works. Epic, one rank, offered only with that weapon equipped and from run level 3.
+
+| Id | Name | Weapon | Rule |
+|---|---|---|---|
+| `up.oc_rivet` | Live Rivets | Rivet Gun | a rivet stuck in rock stays charged for 3 s and strikes the nearest enemy within 28 px for 8 arc every 0.5 s; at most 12 charged, the oldest goes out first; lights methane |
+| `up.oc_scatter` | Shrapnel | Scattergun | one more pellet for every 20 cells of powder or liquid blown away, at most 6 |
+| `up.oc_mortar` | Cluster Shell | Mortar | three shells 0.12 rad apart, each with radius 11 and 45% of the damage |
+| `up.oc_flamer` | Slow Burn | Flamer | what dies burning spills 14 cells of burning oil, which splash 3 fire damage and set light to those within 20 px; at most 5 splashes from one kill |
+| `up.oc_cryo` | Shatter | Cryo Lance | a frozen enemy that dies bursts: 40 cold damage and chill within 30 px; the next burst comes a tick later, at most 5 from one kill |
+| `up.oc_arc` | Conductive | Arc Coil | chains to 6 instead of 3 and does not weaken on wet enemies |
+
+Measured with `OverclockBench` (20 skitterlings and 3 borers in the arena, one in four wet, hazard 1 to 3, no other cards): how much faster the crowd is gone than with the same weapon alone. Live Rivets 50/34/24%, Shrapnel 22/14/14%, Cluster Shell -1/8/22%, Slow Burn 21/21/35%, Shatter 7/47/69%, Conductive 33/42/11%. A scripted player aims at the nearest enemy, so these are orders of magnitude, not a judgement of feel.
+
+`up.field_ration` (filler, not counted in the 31): heals 30 and gives 10 Fe.
 
 ## 14. Teleporters
 

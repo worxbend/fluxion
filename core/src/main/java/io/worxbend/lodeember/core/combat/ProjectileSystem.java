@@ -1,6 +1,7 @@
 package io.worxbend.lodeember.core.combat;
 
 import io.worxbend.lodeember.core.api.Damage;
+import io.worxbend.lodeember.core.api.EnemyView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.Loot;
 import io.worxbend.lodeember.core.api.Projectiles;
@@ -27,6 +28,12 @@ public final class ProjectileSystem implements Projectiles {
     /** How long a spent rivet stays in the rock. */
     private static final int STUCK_TICKS = 240;
     private static final int DIG_RADIUS = 3;
+    /** Live Rivets: how long one stays charged, how often it strikes, how far and how hard. */
+    private static final int CHARGE_TICKS = 180;
+    private static final int STRIKE_EVERY = 30;
+    private static final float STRIKE_RADIUS = 28;
+    private static final float STRIKE_DAMAGE = 8;
+    private static final int CHARGED = 12;
 
     private static final class Shot {
         Spec spec;
@@ -41,12 +48,15 @@ public final class ProjectileSystem implements Projectiles {
         /** The cell a stuck shot holds on to. */
         int holdX;
         int holdY;
+        /** Ticks a stuck rivet stays live. */
+        int charge;
         boolean spent;
     }
 
     private final RunContext ctx;
     private final Rng rng;
     private final Icicles icicles;
+    private final Lightning lightning;
     private final List<Shot> shots = new ArrayList<>();
     private final Terrain.Hit targetHit = new Terrain.Hit();
     private final Terrain.Hit wallHit = new Terrain.Hit();
@@ -56,6 +66,7 @@ public final class ProjectileSystem implements Projectiles {
         this.ctx = ctx;
         rng = ctx.rng("projectiles");
         icicles = new Icicles(ctx);
+        lightning = new Lightning(ctx);
         ctx.events().on(GameEvent.Exploded.class, e -> icicles.shake(e.x(), e.y(), e.radius()));
     }
 
@@ -103,7 +114,39 @@ public final class ProjectileSystem implements Projectiles {
             s.stuck = false;
             return s.spec.blastRadius() == 0;
         }
+        if (s.charge > 0 && --s.charge % STRIKE_EVERY == 0) {
+            shock(s);
+        }
         return --s.life <= 0;
+    }
+
+    /** A live rivet reaches for the nearest enemy it can see. */
+    private void shock(Shot s) {
+        for (EnemyView e : Foes.near(ctx, s.x, s.y, STRIKE_RADIUS)) {
+            if (Foes.sees(ctx, s.x, s.y, e.body())) {
+                lightning.bolt(s.x, s.y, e.body().centerX(), e.body().centerY());
+                ctx.events().emit(new GameEvent.Cue("sfx.arc_zap", s.x, s.y, 0.4f));
+                ctx.targets().damage(e.id(), Damage.of(STRIKE_DAMAGE, Damage.Kind.ARC, s.source));
+                return;
+            }
+        }
+        // Something to see, so that the player knows where the trap lies.
+        ctx.events().cue("vfx.spark", s.x, s.y);
+    }
+
+    /** The oldest makes way: shots are in the order they were fired. */
+    private void charge(Shot s) {
+        s.charge = CHARGE_TICKS;
+        int live = 0;
+        for (Shot o : shots) {
+            live += o.charge > 0 ? 1 : 0;
+        }
+        for (int i = 0; live > CHARGED; i++) {
+            if (shots.get(i).charge > 0) {
+                shots.get(i).charge = 0;
+                live--;
+            }
+        }
     }
 
     /** True when the shot is spent. */
@@ -180,6 +223,9 @@ public final class ProjectileSystem implements Projectiles {
                 ctx.events().cue("sfx.satchel_stick", x, y);
             } else {
                 s.life = STUCK_TICKS;
+                if (s.source == TargetGroup.PLAYER && ctx.stats().rank("up.oc_rivet") > 0) {
+                    charge(s);
+                }
             }
             return false;
         }
@@ -215,7 +261,24 @@ public final class ProjectileSystem implements Projectiles {
     }
 
     private void explode(Shot s, int x, int y) {
-        ctx.blast(new Blast(x, y, s.spec.blastRadius(), s.spec.blastPower(), s.spec.damage(), s.source, true));
+        Blast b = new Blast(x, y, s.spec.blastRadius(), s.spec.blastPower(), s.spec.damage(), s.source, true);
+        if (s.spec.status() != 0) {
+            // A blast has no effects of its own, so they go ahead of it.
+            Damage mark = new Damage(0, s.spec.kind(), s.source, 0, 0, s.spec.status(), s.spec.statusSeconds());
+            for (EnemyView e : Foes.near(ctx, x, y, b.radius())) {
+                ctx.targets().damage(e.id(), mark);
+            }
+        }
+        ctx.blast(b);
+    }
+
+    /** What the public view does not show but decides the future. */
+    public int hiddenState() {
+        int h = 1;
+        for (Shot s : shots) {
+            h = h * 31 + s.charge;
+        }
+        return h;
     }
 
     @Override

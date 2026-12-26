@@ -74,6 +74,7 @@ public final class UiScenarios {
         SCREENS.put("ui-build", "Build mode");
         SCREENS.put("ui-levelup", "Three cards");
         SCREENS.put("ui-levelup-guns", "Three cards, two of them for the gun in hand");
+        SCREENS.put("ui-levelup-overclocks", "Cards that change a weapon");
         SCREENS.put("ui-pause", "The pause menu");
         SCREENS.put("ui-leave", "What leaving costs");
         SCREENS.put("ui-briefing", "The board at the base");
@@ -279,6 +280,9 @@ public final class UiScenarios {
                     .with("stats", new Ranks(real.stats(), Map.of("up.hot_loads", 2, "up.conductor", 1, "up.thick_hide", 1, "up.quick_hands", 1)));
             case "ui-levelup-guns" -> s.with("offer", List.of(new Card("up.combustor", 1), new Card("up.quick_hands", 2), new Card("up.rock_shield", 1)))
                     .with("stats", new Ranks(real.stats(), Map.of("up.hot_loads", 2, "up.conductor", 1, "up.thick_hide", 1, "up.quick_hands", 1)));
+            case "ui-levelup-overclocks" -> s.with("offer", List.of(new Card("up.oc_rivet", 1), new Card("up.oc_scatter", 1), new Card("up.combustor", 2)))
+                    .with("stats", new Ranks(real.stats(), Map.of("up.oc_mortar", 1, "up.oc_flamer", 1, "up.oc_cryo", 1, "up.oc_arc", 1, "up.oc_rivet", 1,
+                            "up.combustor", 1)));
             case "ui-pause" -> top = p -> new PauseScreen(services, p);
             case "ui-leave" -> top = p -> new ConfirmScreen(services, "Leave now?", PauseScreen.loss(p.run()), "Leave", () -> { });
             case "ui-briefing" -> top = p -> new BriefingScreen(services, p.run());

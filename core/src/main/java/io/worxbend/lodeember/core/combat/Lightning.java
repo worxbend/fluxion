@@ -4,6 +4,7 @@ import io.worxbend.lodeember.core.api.Damage;
 import io.worxbend.lodeember.core.api.EnemyView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.RunContext;
+import io.worxbend.lodeember.core.api.Status;
 import io.worxbend.lodeember.core.api.TargetGroup;
 import io.worxbend.lodeember.core.cell.CellWorld;
 import io.worxbend.lodeember.core.cell.Mat;
@@ -53,9 +54,11 @@ public final class Lightning {
      * Jumps from a point to the nearest bodies not struck yet, each jump starting from the last body.
      *
      * @param struck ids to leave out; those hit are added
-     * @param fade factor on the damage per jump
+     * @param damage of the shot itself; every jump multiplies it by {@code fade}
+     * @param wetKeeps a jump to somebody wet loses nothing
      */
-    public void chain(float x, float y, int jumps, float radius, float damage, float fade, int source, Set<Integer> struck) {
+    public void chain(float x, float y, int jumps, float radius, float damage, float fade, boolean wetKeeps, int source,
+            Set<Integer> struck) {
         float fromX = x;
         float fromY = y;
         float amount = damage;
@@ -74,10 +77,10 @@ public final class Lightning {
             float toX = next.body().centerX();
             float toY = next.body().centerY();
             bolt(fromX, fromY, toX, toY);
+            amount *= wetKeeps && (next.status() & Status.WET) != 0 ? 1 : fade;
             ctx.targets().damage(next.id(), Damage.of(amount, Damage.Kind.ARC, source));
             fromX = toX;
             fromY = toY;
-            amount *= fade;
         }
     }
 

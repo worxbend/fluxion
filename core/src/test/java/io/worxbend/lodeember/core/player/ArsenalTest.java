@@ -4,15 +4,22 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.worxbend.lodeember.core.api.Director;
 import io.worxbend.lodeember.core.api.Damage;
+import io.worxbend.lodeember.core.api.Director;
 import io.worxbend.lodeember.core.api.EnemyView;
+import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.PlayerInput;
 import io.worxbend.lodeember.core.api.PlayerView.WeaponView;
+import io.worxbend.lodeember.core.api.Status;
 import io.worxbend.lodeember.core.api.TargetGroup;
 import io.worxbend.lodeember.core.cell.Cell;
 import io.worxbend.lodeember.core.cell.Mat;
+import io.worxbend.lodeember.core.meta.Profile;
+import io.worxbend.lodeember.core.meta.Upgrades;
 import io.worxbend.lodeember.core.phys.Terrain;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 class ArsenalTest {
@@ -162,7 +169,7 @@ class ArsenalTest {
                 int ty = (int) y + to[1];
                 s.fill(tx - 4, ty + 1, tx + 4, ty + 5, Mat.QUARTZ);
                 s.aim(to[0], to[1]).hold(FIRE).ticks(1).hold(0).ticks(90);
-                assertEquals(1, s.events.stream().filter(e -> e instanceof io.worxbend.lodeember.core.api.GameEvent.Exploded b
+                assertEquals(1, s.events.stream().filter(e -> e instanceof GameEvent.Exploded b
                         && Math.abs(b.x() - tx) < 10 && Math.abs(b.y() - ty) < 10).count(), "aimed at " + tx + ", " + ty);
                 assertTrue(to[1] < 0 || s.count(Mat.STONE) < stone - 200, "crater");
             }
@@ -288,8 +295,8 @@ class ArsenalTest {
             }
         }
         int all = seen[0] + seen[1] + seen[2];
-        assertEquals(0.15, seen[1] / (double) all, 0.08, "of " + all);
-        assertEquals(0.13, seen[2] / (double) all, 0.08, "of " + all);
+        assertEquals(0.25, seen[1] / (double) all, 0.08, "of " + all);
+        assertEquals(0.19, seen[2] / (double) all, 0.08, "of " + all);
     }
 
     @Test
@@ -306,5 +313,203 @@ class ArsenalTest {
             }
             assertTrue(burning > 0);
         }
+    }
+
+    // ---- overclocks and what kills set off
+
+    private static int spawn(Stage s, String type, int x) {
+        return s.run.swarm().spawn(type, x, Stage.FLOOR);
+    }
+
+    /** Until all chains have ended; nobody comes near in that time. */
+    private static int killsOfOne(Stage s, int victim) {
+        s.run.targets().damage(victim, Damage.of(1000, Damage.Kind.BULLET, TargetGroup.PLAYER));
+        s.ticks(12);
+        return s.run.summary().kills();
+    }
+
+    @Test
+    void aRowOfFortyDoesNotDieFromOneShot() {
+        for (boolean wet : new boolean[] {false, true}) {
+            try (Stage s = with("wpn.rivet_gun").rank("up.conductor")) {
+                int middle = 0;
+                for (int i = 0; i < 40; i++) {
+                    int id = spawn(s, "enm.skitterling", 10 + i * 7);
+                    middle = i == 20 ? id : middle;
+                    if (wet) {
+                        s.run.targets().damage(id, new Damage(0, Damage.Kind.COLD, 0, 0, 0, Status.WET, 0));
+                    }
+                }
+                assertEquals(40, s.run.enemies().size());
+                int dead = killsOfOne(s, middle);
+                assertTrue(dead >= 2 && dead <= 7, dead + " dead, wet " + wet);
+                assertTrue(s.beams("vfx.arc") <= 6);
+            }
+        }
+    }
+
+    @Test
+    void liveRivetsShockWhatComesNearAndTheOldestGoOut() {
+        try (Stage s = with("wpn.rivet_gun").rank("up.oc_rivet")) {
+            s.fill(200, 200, 260, 320, Mat.STONE).hold(FIRE).ticks(2).hold(0).ticks(15);
+            int id = spawn(s, "enm.rimeback", 180);
+            s.events.clear();
+            s.ticks(31);
+            assertEquals(1, s.beams("vfx.arc"));
+            assertTrue(s.run.enemies().getFirst().id() == id && s.run.enemies().getFirst().health01() < 1);
+        }
+        try (Stage s = with("wpn.rivet_gun").rank("up.oc_rivet")) {
+            s.fill(200, 200, 260, 320, Mat.BEDROCK).hold(FIRE).ticks(10 * 16).hold(0).ticks(12);
+            assertTrue(s.run.projectiles().count() >= 15, "they all stick");
+            for (int i = 0; i < 3; i++) {
+                spawn(s, "enm.lodeback", 184);
+            }
+            s.events.clear();
+            s.ticks(30);
+            assertTrue(s.beams("vfx.arc") <= 12, "arcs " + s.beams("vfx.arc"));
+            assertTrue(s.beams("vfx.arc") >= 8, "arcs " + s.beams("vfx.arc"));
+            s.ticks(180);
+            s.events.clear();
+            s.ticks(60);
+            assertEquals(0, s.beams("vfx.arc"), "out after 3 s");
+        }
+    }
+
+    @Test
+    void liveRivetsLightMethane() {
+        try (Stage s = with("wpn.rivet_gun").rank("up.oc_rivet")) {
+            s.fill(200, 200, 260, 320, Mat.STONE).hold(FIRE).ticks(2).hold(0).ticks(15);
+            spawn(s, "enm.rimeback", 180);
+            s.ticks(10).fill(186, 306, 200, 318, Mat.METHANE).ticks(22);
+            assertTrue(s.count(Mat.FIRE) > 0 || s.events.stream().anyMatch(e -> e instanceof GameEvent.Exploded));
+        }
+    }
+
+    @Test
+    void shrapnelTurnsLooseSandIntoPellets() {
+        int[] pellets = new int[3];
+        for (int i = 0; i < 3; i++) {
+            try (Stage s = with("wpn.scattergun")) {
+                if (i > 0) {
+                    s.rank("up.oc_scatter");
+                }
+                if (i < 2) {
+                    s.fill(162, 306, 200, 320, Mat.SAND);
+                }
+                s.aim(40, -2).hold(FIRE).ticks(1).hold(0);
+                pellets[i] = (int) IntStream.range(0, s.run.projectiles().count())
+                        .filter(n -> s.run.projectiles().spec(n).sprite().equals("shot.pellet")).count();
+            }
+        }
+        assertTrue(pellets[1] > 7 && pellets[1] <= 13, "with sand " + pellets[1]);
+        assertTrue(pellets[0] <= 7 && pellets[2] == 7);
+    }
+
+    @Test
+    void theClusterShellMakesThreeSmallCraters() {
+        try (Stage s = with("wpn.mortar").rank("up.oc_mortar").rank("up.demolitionist")) {
+            s.aim(110, 5).hold(FIRE).ticks(1).hold(0);
+            assertEquals(3, s.run.projectiles().count());
+            assertEquals(27, s.run.projectiles().spec(0).damage(), 0.01f);
+            s.ticks(90);
+            List<GameEvent.Exploded> blasts = s.events.stream()
+                    .filter(e -> e instanceof GameEvent.Exploded)
+                    .map(e -> (GameEvent.Exploded) e).toList();
+            assertEquals(3, blasts.size());
+            assertEquals(14, blasts.getFirst().radius(), "11 x 1.25");
+        }
+    }
+
+    @Test
+    void theMortarRollsForEffectsToo() {
+        try (Stage s = with("wpn.mortar").rank("up.cold_snap").rank("up.cold_snap").rank("up.demolitionist")) {
+            for (int i = 0; i < 6; i++) {
+                spawn(s, "enm.lodeback", 250 + i % 2 * 30);
+            }
+            boolean chilled = false;
+            for (int i = 0; i < 600 && !chilled; i++) {
+                s.aim(105, 5).hold(FIRE).ticks(1);
+                chilled = s.run.enemies().stream().anyMatch(e -> (e.status() & Status.CHILLED) != 0);
+            }
+            assertTrue(chilled);
+        }
+    }
+
+    @Test
+    void whatDiesBurningSpillsBurningOil() {
+        for (boolean burning : new boolean[] {true, false}) {
+            try (Stage s = with("wpn.flamer").rank("up.oc_flamer")) {
+                int id = spawn(s, "enm.skitterling", 250);
+                s.run.targets().damage(id, new Damage(1000, Damage.Kind.FIRE, TargetGroup.PLAYER, 0, 0,
+                        burning ? Status.BURNING : 0, 0));
+                s.ticks(2);
+                int oil = 0;
+                for (int i = 0; i < s.run.debris().count(); i++) {
+                    oil += Cell.mat(s.run.debris().cell(i)) == Mat.OIL ? 1 : 0;
+                }
+                assertEquals(burning ? 14 : 0, oil);
+            }
+        }
+    }
+
+    @Test
+    void whatDiesFrozenBurstsButNotForEver() {
+        try (Stage s = with("wpn.cryo_lance").rank("up.oc_cryo")) {
+            int first = 0;
+            for (int i = 0; i < 20; i++) {
+                int id = spawn(s, "enm.skitterling", 20 + i * 14);
+                first = i == 0 ? id : first;
+                s.run.targets().damage(id, new Damage(0, Damage.Kind.COLD, 0, 0, 0, Status.FROZEN, 5));
+            }
+            s.run.targets().damage(first, Damage.of(1000, Damage.Kind.BULLET, TargetGroup.PLAYER));
+            s.ticks(1);
+            int early = s.run.summary().kills();
+            s.ticks(12);
+            assertEquals(5, s.cues("vfx.cold_burst"));
+            assertTrue(early < s.run.summary().kills() && s.run.summary().kills() < 20, "a wave, not all at once: " + early);
+        }
+        try (Stage s = with("wpn.cryo_lance").rank("up.oc_cryo")) {
+            killsOfOne(s, spawn(s, "enm.skitterling", 250));
+            assertEquals(0, s.cues("vfx.cold_burst"), "only frozen ones");
+        }
+    }
+
+    @Test
+    void conductiveArcsReachSixMoreAndKeepTheirStrengthInTheWet() {
+        try (Stage s = with("wpn.arc_coil").rank("up.oc_arc")) {
+            for (int i = 0; i < 9; i++) {
+                int id = spawn(s, "enm.rimeback", 190 + i * 25);
+                s.run.targets().damage(id, new Damage(0, Damage.Kind.COLD, 0, 0, 0, Status.WET, 0));
+            }
+            s.hold(FIRE).ticks(1);
+            List<Float> lost = s.run.enemies().stream().map(e -> 1 - e.health01()).filter(x -> x > 0).toList();
+            assertEquals(lost.getFirst(), lost.getLast(), 0.001f, "no weaker at the end: " + lost);
+            assertTrue(lost.size() >= 4, lost.toString());
+        }
+    }
+
+    @Test
+    void anOverclockIsOfferedOnlyWithItsWeaponAndFromLevelThree() {
+        OverclockBench.GUNS.forEach((card, gun) -> {
+            var needs = Upgrades.ALL.get(card).needs();
+            var with = Profile.fresh(1).withLoadout(Map.of("slot.1", gun));
+            assertTrue(needs.met(with, 3) && !needs.met(with, 2), card);
+            assertTrue(!needs.met(with.withLoadout(Map.of("slot.2", "tool.satchel")), 9), card);
+        });
+    }
+
+    /** About 10 to 45 percent faster, over all hazards; see {@link OverclockBench} for the numbers. */
+    @Test
+    void overclocksHelpAgainstACrowdButDoNotReplaceTheGun() {
+        OverclockBench.GUNS.keySet().stream().sorted().forEach(card -> {
+            float without = 0;
+            float with = 0;
+            for (int hazard = 1; hazard <= 3; hazard++) {
+                without += OverclockBench.seconds(card, false, hazard, 5);
+                with += OverclockBench.seconds(card, true, hazard, 5);
+            }
+            float faster = without / with;
+            assertTrue(faster > 1.05f && faster < 1.5f, card + " " + faster);
+        });
     }
 }

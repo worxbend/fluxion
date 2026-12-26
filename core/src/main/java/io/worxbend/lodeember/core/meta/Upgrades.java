@@ -39,8 +39,8 @@ public final class Upgrades {
         card("up.deep_pockets", "Deep Pockets", "+30 bag", COMMON, 2, add(Stat.BAG, 30));
         card("up.magnet", "Lodestone", "+20 pickup radius", COMMON, 2, add(Stat.PICKUP_RADIUS, 20));
         card("up.fireproof", "Asbestos Weave", "-40% damage from fire and lava", RARE, 2, percent(Stat.FIRE_TAKEN, -0.40f));
-        card("up.combustor", "Combustor", "Hits ignite, 15% chance", RARE, 2, SHOTS, add(Stat.IGNITE_CHANCE, 0.15f));
-        card("up.cold_snap", "Cold Snap", "Hits chill for 1 s, 15% chance", RARE, 2, SHOTS, add(Stat.CHILL_CHANCE, 0.15f));
+        card("up.combustor", "Combustor", "Hits ignite, 25% chance", RARE, 2, SHOTS, add(Stat.IGNITE_CHANCE, 0.25f));
+        card("up.cold_snap", "Cold Snap", "Hits chill for 1 s, 25% chance", RARE, 2, SHOTS, add(Stat.CHILL_CHANCE, 0.25f));
         card("up.conductor", "Conductor", "Kills arc 15 damage to 2 enemies nearby", RARE, 1);
         card("up.demolitionist", "Demolitionist", "+25% blast radius, half self-damage", RARE, 2, EXPLOSIVES,
                 percent(Stat.BLAST_RADIUS, 0.25f), percent(Stat.SELF_BLAST, -0.50f));
@@ -55,10 +55,21 @@ public final class Upgrades {
         card("up.ember_heart", "Ember Heart", "While burning: +40% damage, and burning cannot kill", EPIC, 1);
         card("up.exhaust_burn", "Exhaust Burn", "The jetpack burns what is below it", EPIC, 1);
         card("up.rock_shield", "Rock Shield", "Digging builds a shield, up to 25", EPIC, 1);
+        overclock("up.oc_rivet", "Live Rivets", "Rivets in rock shock what comes near for 3 s", "wpn.rivet_gun");
+        overclock("up.oc_scatter", "Shrapnel", "Sand and liquid it blows away fly as extra pellets", "wpn.scattergun");
+        overclock("up.oc_mortar", "Cluster Shell", "Three small shells instead of one", "wpn.mortar");
+        overclock("up.oc_flamer", "Slow Burn", "What dies burning spills burning oil", "wpn.flamer");
+        overclock("up.oc_cryo", "Shatter", "What dies frozen bursts: 40 cold damage nearby", "wpn.cryo_lance");
+        overclock("up.oc_arc", "Conductive", "Jumps to 6, at full strength between the wet", "wpn.arc_coil");
         card(FILLER, "Field Ration", "Heals 30 and gives 10 iron", COMMON, 99);
     }
 
     private Upgrades() {}
+
+    /** Changes what one weapon does. Not among the first cards, so that it is the turn of a run and not its start. */
+    private static void overclock(String id, String name, String about, String weapon) {
+        card(id, name, about, EPIC, 1, Needs.anyOf(weapon).fromLevel(3));
+    }
 
     private static void card(String id, String name, String about, UpgradeDef.Rarity rarity, int ranks, Bonus... bonuses) {
         card(id, name, about, rarity, ranks, Needs.NOTHING, bonuses);
