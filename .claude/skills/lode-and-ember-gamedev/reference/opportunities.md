@@ -22,7 +22,9 @@ Two seeds each: enough to raise questions, not to tune by.
 - **No synergies between cards and weapons** (read). 24 cards, mostly single stats; none changes how a weapon works.
   Ideas: an "overclock" card per weapon offered once it has been used for some kills; pairs that complete each other
   (Conductor and wet enemies, Cold Snap and shattering); tags on cards, so that a build steers later offers.
-- **Fewer picks than planned** (measured): 4 to 12 levels a run, while the design expects 15 in 15 minutes. With 45 ranks
+- **Picks are frequent now** (measured, seeds 121 to 134): level 9 on the first contract, 10 to 15 on later ones, since chains,
+  veins, tasks and first kills pay glimmer. Any new source of glimmer needs a look at the strength of the enemies again.
+  Before, it was 4 to 12 levels a run, while the design expects 15 in 15 minutes. With 45 ranks
   in the pool a build rarely forms. A strong early pick matters more here than in a game with fifty choices.
 - The card screen shows neither the build so far nor the totals after the pick (read, `LevelUpScreen`).
 
