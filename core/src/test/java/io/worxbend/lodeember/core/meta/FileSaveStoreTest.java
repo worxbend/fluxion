@@ -24,7 +24,7 @@ class FileSaveStoreTest {
     private static final Profile OLD = Profile.fresh(1).withBank(Map.of("res.iron", 11));
     private static final Profile NEW = new Profile(Map.of("res.iron", 22, "res.moonrock", 3), Map.of("bld.hearth", 2),
             Set.of("wpn.mortar"), Map.of("slot.0", "wpn.mortar"), 4, 7, 5, 2, Set.of("hint.move", "a \"b\" \\ \u00e9\n"),
-            -8_000_000_000_000_000_001L);
+            -8_000_000_000_000_000_001L, Map.of("com.home", 1, "best.msn.haul.2.1", 341));
 
     private FileSaveStore store() {
         return new FileSaveStore(dir, () -> 42);
@@ -197,5 +197,20 @@ class FileSaveStoreTest {
         } catch (IOException e) {
             throw new java.io.UncheckedIOException(e);
         }
+    }
+
+    @Test
+    void aSaveWithoutRecordsLoadsWithNone() throws Exception {
+        Profile old = new Profile(NEW.bank(), NEW.buildings(), NEW.unlocked(), NEW.loadout(), 4, 7, 5, 2, NEW.hintsDone(), NEW.nextSeed());
+        String text = ProfileCodec.encode(old);
+        assertTrue(text.contains("\"records\":{}"));
+        String body = text.substring(text.indexOf("\"data\":") + 7).replaceAll("\\}\\s*$", "").replace(",\"records\":{}", "");
+        java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+        crc.update(body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Profile read = ProfileCodec.decode("{\"format\":\"" + ProfileCodec.FORMAT + "\",\"version\":1,\"crc32\":\""
+                + String.format("%08x", crc.getValue()) + "\",\"data\":" + body + "}");
+        assertEquals(old, read);
+        assertTrue(read.records().isEmpty());
+        assertEquals(1, ProfileCodec.VERSION);
     }
 }

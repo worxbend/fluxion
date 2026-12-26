@@ -20,16 +20,24 @@ import java.util.TreeSet;
  * @param hazardUnlocked highest Hazard level offered
  * @param hintsDone hint ids
  * @param nextSeed seeds the contract board
+ * @param records commissions done, best times in seconds and the like, by id: see {@link Commissions}
  */
 public record Profile(Map<String, Integer> bank, Map<String, Integer> buildings, Set<String> unlocked,
         Map<String, String> loadout, int seals, int runs, int extractions, int hazardUnlocked, Set<String> hintsDone,
-        long nextSeed) {
+        long nextSeed, Map<String, Integer> records) {
     public Profile {
         bank = Collections.unmodifiableMap(new TreeMap<>(bank));
         buildings = Collections.unmodifiableMap(new TreeMap<>(buildings));
         unlocked = Collections.unmodifiableSet(new TreeSet<>(unlocked));
         loadout = Collections.unmodifiableMap(new TreeMap<>(loadout));
         hintsDone = Collections.unmodifiableSet(new TreeSet<>(hintsDone));
+        records = Collections.unmodifiableMap(new TreeMap<>(records));
+    }
+
+    /** Somebody without records. */
+    public Profile(Map<String, Integer> bank, Map<String, Integer> buildings, Set<String> unlocked, Map<String, String> loadout,
+            int seals, int runs, int extractions, int hazardUnlocked, Set<String> hintsDone, long nextSeed) {
+        this(bank, buildings, unlocked, loadout, seals, runs, extractions, hazardUnlocked, hintsDone, nextSeed, Map.of());
     }
 
     /** A new player's profile. */
@@ -62,42 +70,48 @@ public record Profile(Map<String, Integer> bank, Map<String, Integer> buildings,
     }
 
     public Profile withBank(Map<String, Integer> newBank) {
-        return new Profile(newBank, buildings, unlocked, loadout, seals, runs, extractions, hazardUnlocked, hintsDone, nextSeed);
+        return new Profile(newBank, buildings, unlocked, loadout, seals, runs, extractions, hazardUnlocked, hintsDone, nextSeed, records);
     }
 
     public Profile withBuildings(Map<String, Integer> levels) {
-        return new Profile(bank, levels, unlocked, loadout, seals, runs, extractions, hazardUnlocked, hintsDone, nextSeed);
+        return new Profile(bank, levels, unlocked, loadout, seals, runs, extractions, hazardUnlocked, hintsDone, nextSeed, records);
     }
 
     public Profile withUnlocked(Set<String> recipes) {
-        return new Profile(bank, buildings, recipes, loadout, seals, runs, extractions, hazardUnlocked, hintsDone, nextSeed);
+        return new Profile(bank, buildings, recipes, loadout, seals, runs, extractions, hazardUnlocked, hintsDone, nextSeed, records);
     }
 
     public Profile withLoadout(Map<String, String> items) {
-        return new Profile(bank, buildings, unlocked, items, seals, runs, extractions, hazardUnlocked, hintsDone, nextSeed);
+        return new Profile(bank, buildings, unlocked, items, seals, runs, extractions, hazardUnlocked, hintsDone, nextSeed, records);
     }
 
     public Profile withSeals(int earned) {
-        return new Profile(bank, buildings, unlocked, loadout, earned, runs, extractions, hazardUnlocked, hintsDone, nextSeed);
+        return new Profile(bank, buildings, unlocked, loadout, earned, runs, extractions, hazardUnlocked, hintsDone, nextSeed, records);
     }
 
     /** Opens a Hazard level, never closes one. */
     public Profile withHazard(int level) {
         return new Profile(bank, buildings, unlocked, loadout, seals, runs, extractions, Math.max(level, hazardUnlocked),
-                hintsDone, nextSeed);
+                hintsDone, nextSeed, records);
     }
 
     public Profile withHints(Set<String> done) {
-        return new Profile(bank, buildings, unlocked, loadout, seals, runs, extractions, hazardUnlocked, done, nextSeed);
+        return new Profile(bank, buildings, unlocked, loadout, seals, runs, extractions, hazardUnlocked, done, nextSeed, records);
     }
 
     /** One more expedition set out: it counts from here on, however it ends, and the board is drawn anew. */
     public Profile withRunStarted() {
         return new Profile(bank, buildings, unlocked, loadout, seals, runs + 1, extractions, hazardUnlocked, hintsDone,
-                Rng.mix(nextSeed + 0x9E3779B97F4A7C15L));
+                Rng.mix(nextSeed + 0x9E3779B97F4A7C15L), records);
     }
 
     public Profile withExtraction() {
-        return new Profile(bank, buildings, unlocked, loadout, seals, runs, extractions + 1, hazardUnlocked, hintsDone, nextSeed);
+        return new Profile(bank, buildings, unlocked, loadout, seals, runs, extractions + 1, hazardUnlocked, hintsDone, nextSeed, records);
+    }
+
+    public Profile withRecord(String id, int value) {
+        Map<String, Integer> all = new TreeMap<>(records);
+        all.put(id, value);
+        return new Profile(bank, buildings, unlocked, loadout, seals, runs, extractions, hazardUnlocked, hintsDone, nextSeed, all);
     }
 }

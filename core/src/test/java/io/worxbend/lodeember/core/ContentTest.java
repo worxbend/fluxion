@@ -34,7 +34,7 @@ class ContentTest {
         assertEquals(4, Tools.ALL.size());
         assertEquals(6, StructureTypes.ALL.size());
         assertEquals(9, EnemyTypes.ALL.size());
-        assertEquals(25, Upgrades.ALL.size(), "24 and the filler");
+        assertEquals(31, Upgrades.ALL.size(), "30 and the filler");
         assertEquals(9, Buildings.ALL.size());
         assertEquals(4, ContractTypes.ALL.size());
         assertEquals(5, Biomes.ALL.size());
@@ -104,6 +104,8 @@ class ContentTest {
         s.addRank("up.hot_loads");
         assertEquals(1.35f, s.get(Stat.WEAPON_DAMAGE), 0.001f);
         assertEquals(2, s.rank("up.diamond_bit"));
+        assertEquals(1.5f, s.with("up.hot_loads").get(Stat.WEAPON_DAMAGE), 0.001f);
+        assertEquals(1.35f, s.get(Stat.WEAPON_DAMAGE), 0.001f, "only a look ahead");
     }
 
     @Test

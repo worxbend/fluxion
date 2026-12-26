@@ -11,6 +11,7 @@ import io.worxbend.lodeember.core.api.RunContext;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.api.TargetGroup;
 import io.worxbend.lodeember.core.cell.Mat;
+import io.worxbend.lodeember.core.meta.Conditions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -420,5 +421,38 @@ class SwarmDirectorTest {
             }
         }
         assertEquals(runs.get(0), runs.get(1));
+    }
+
+    @Test
+    void conditions_change_the_budget_and_the_hunters() {
+        assertEquals(1.2f, earnedUnder(Conditions.RICH) / earnedUnder(null), 0.01f);
+        assertEquals(0.75f, earnedUnder(Conditions.QUIET) / earnedUnder(null), 0.01f);
+        try (Cave c = new Cave(haul(Conditions.HUNTED), Mat.STONE, List.of())) {
+            c.fill(60, 440, 240, 100, Mat.AIR);
+            c.fill(740, 440, 240, 100, Mat.AIR);
+            c.run.player().teleport(520, Cave.FLOOR);
+            c.director.mode(Director.Mode.CYCLE);
+            List<Float> elites = new ArrayList<>();
+            for (int i = 0; i < 9.5f * 60 * 60; i++) {
+                c.director.tick();
+                if (c.swarm.living().stream().anyMatch(v -> v.type().equals("enm.lodeback"))) {
+                    elites.add(c.director.minute());
+                }
+                clear(c);
+            }
+            assertEquals(5, elites.size(), elites.toString());
+            assertEquals(1.5f, elites.getFirst(), 0.1f);
+        }
+    }
+
+    private static RunSpec haul(String condition) {
+        return new RunSpec(1, "msn.haul", 1, "res.iron", 300, 1, false, condition);
+    }
+
+    private static float earnedUnder(String condition) {
+        try (Cave c = new Cave(haul(condition), Mat.STONE, List.of())) {
+            c.director.mode(Director.Mode.CYCLE);
+            return c.director.rate();
+        }
     }
 }

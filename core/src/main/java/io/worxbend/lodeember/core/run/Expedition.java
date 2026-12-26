@@ -4,6 +4,7 @@ import io.worxbend.lodeember.core.api.BagView;
 import io.worxbend.lodeember.core.api.Card;
 import io.worxbend.lodeember.core.api.Channel;
 import io.worxbend.lodeember.core.api.Command;
+import io.worxbend.lodeember.core.api.CommissionView;
 import io.worxbend.lodeember.core.api.Director;
 import io.worxbend.lodeember.core.api.Enemies;
 import io.worxbend.lodeember.core.api.EnemyView;
@@ -85,6 +86,7 @@ public final class Expedition implements Run, RunContext {
     private final Base base;
     private final MissionSystem mission;
     private final PhaseSystem phases;
+    private final CommissionTracker commissions;
     private final PropSystem props;
     private final Player player;
     private final Enemies swarm;
@@ -125,6 +127,7 @@ public final class Expedition implements Run, RunContext {
         base = new Base(this);
         mission = new MissionSystem(this);
         phases = new PhaseSystem(this);
+        commissions = new CommissionTracker(this);
         props = new PropSystem(this);
         player = new Prospector(this);
         swarm = new Swarm(this);
@@ -172,6 +175,7 @@ public final class Expedition implements Run, RunContext {
         gates.tick();
         mission.tick();
         props.tick();
+        commissions.tick();
         phases.tick();
         reportFailedSave();
         tick++;
@@ -218,6 +222,7 @@ public final class Expedition implements Run, RunContext {
             case Command.Pause p -> halted = p.on();
             case Command.PickCard c -> levels.pick(c.index());
             case Command.RerollCards _ -> levels.reroll();
+            case Command.SkipCards _ -> levels.skip();
             case Command.UpgradeBuilding u -> base.upgrade(u.buildingId());
             case Command.Craft c -> base.craft(c.itemId());
             case Command.Equip e -> base.equip(e.slot(), e.itemId());
@@ -226,6 +231,7 @@ public final class Expedition implements Run, RunContext {
             case Command.Build b -> notice(structures.build(b.structureId(), b.x(), b.y(), b.rotation()));
             case Command.Dismantle d -> structures.dismantle(d.structureId());
             case Command.FuelGate f -> gates.feed(f.gateId(), f.resourceId());
+            case Command.OpenCache o -> pois.open(o.poiId(), o.choice());
             case Command.Teleport t -> gates.travelTo(t.gateId());
             case Command.HintDone h -> {
                 Set<String> done = new TreeSet<>(profile().hintsDone());
@@ -249,6 +255,15 @@ public final class Expedition implements Run, RunContext {
 
     Base base() {
         return base;
+    }
+
+    CommissionTracker commissionTracker() {
+        return commissions;
+    }
+
+    @Override
+    public List<CommissionView> commissions() {
+        return commissions.all();
     }
 
     Pois pois() {
@@ -317,10 +332,12 @@ public final class Expedition implements Run, RunContext {
 
     private long hiddenState() {
         long h = loot.hiddenState();
-        for (int part : new int[] {levels.offer().hashCode(), levels.rerollsLeft(), gates.hiddenState(), pois.hiddenState(),
+        for (int part : new int[] {levels.offer().hashCode(), levels.rerollsLeft(), levels.hiddenState(), gates.hiddenState(), pois.hiddenState(),
                 contract().hiddenState(), phases.hiddenState(), director.hiddenState(), mission.done(), profile().hashCode()}) {
             h = Rng.mix(h * 31 + part);
         }
+        h = Rng.mix(h * 31 + projectiles.hiddenState());
+        h = Rng.mix(h * 31 + commissions.hiddenState());
         return h;
     }
 

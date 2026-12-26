@@ -3,6 +3,7 @@ package io.worxbend.lodeember.core.gen;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.cell.CellWorld;
 import io.worxbend.lodeember.core.cell.Mat;
+import io.worxbend.lodeember.core.meta.Conditions;
 import io.worxbend.lodeember.core.util.Rng;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -62,6 +63,29 @@ final class Plan {
         }
         for (int tier = 1; tier <= 4; tier++) {
             scenery(Biomes.BY_TIER.get(tier));
+        }
+        // Last, so that everything else is where it would be without the condition.
+        BiomeDef own = Biomes.BY_TIER.get(spec.tier());
+        if (Conditions.is(spec, Conditions.GASSY)) {
+            more(own, Room.Kind.DOME, Mat.METHANE);
+        } else if (Conditions.is(spec, Conditions.FLOODED)) {
+            more(own, Room.Kind.LAKE, Mat.WATER);
+        }
+    }
+
+    /** Three more, smaller each time there is no room; a layer that is full gets fewer. */
+    private void more(BiomeDef b, Room.Kind kind, int inside) {
+        for (int i = 0; i < Conditions.MORE_ROOMS; i++) {
+            for (int shrink = 0; shrink < 3; shrink++) {
+                int w = rng.between(150, 200) - shrink * 30;
+                int h = 90 - shrink * 10;
+                try {
+                    place(b, 0.05f, 0.95f, "more of " + kind, (x, y) -> new Room(kind, "", b.tier(), x, y, w, h, 18, 0, inside), _ -> true);
+                    break;
+                } catch (Failed e) {
+                    // Tight in here.
+                }
+            }
         }
     }
 

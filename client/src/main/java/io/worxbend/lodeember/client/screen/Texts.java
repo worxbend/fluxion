@@ -2,6 +2,7 @@ package io.worxbend.lodeember.client.screen;
 
 import io.worxbend.lodeember.core.api.Bonus;
 import io.worxbend.lodeember.core.api.Stat;
+import io.worxbend.lodeember.core.meta.Commissions;
 import java.util.Locale;
 import java.util.Map;
 
@@ -28,7 +29,10 @@ final class Texts {
             Map.entry("msg.siege_heavy", "Something heavy is coming"),
             Map.entry("msg.siege_all", "All of them now"),
             Map.entry("msg.no_coal", "No coal. Press again to burn other ore instead"),
-            Map.entry("msg.needs_water", "It needs water, not more coal"));
+            Map.entry("msg.needs_water", "It needs water, not more coal"),
+            Map.entry("msg.network_broken", "The network is broken: stand by the gate to crank it"),
+            Map.entry("msg.gate_too_far", "That gate is too far for a broken network"),
+            Map.entry("msg.guardian", "Kill the guardian, or lure it away"));
 
     private static final Map<Stat, String> STATS = Map.ofEntries(
             Map.entry(Stat.MAX_HEALTH, "Health"), Map.entry(Stat.BASE_HEAL, "Healing per second"), Map.entry(Stat.REVIVES, "Revives per run"),
@@ -42,6 +46,10 @@ final class Texts {
 
     /** Unknown ids are shown as they are, so that a mismatch is seen. */
     static String message(String id) {
+        String commission = id.substring(id.indexOf('.') + 1);
+        if (Commissions.ALL.has(commission)) {
+            return "Commission done: " + Commissions.ALL.get(commission).name();
+        }
         return MESSAGES.getOrDefault(id, id);
     }
 

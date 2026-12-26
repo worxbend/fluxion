@@ -11,6 +11,7 @@ import io.worxbend.lodeember.core.api.RunView;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.phys.Body;
+import io.worxbend.lodeember.core.run.StatSheet;
 import io.worxbend.lodeember.core.util.Registry;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -39,6 +40,7 @@ final class PlayerScenarios {
             return new PlayerInput(buttons, b.centerX() + 60, b.centerY() - 20);
         }));
         weapons(all);
+        overclocks(all);
         tools(all);
         structures(all);
     }
@@ -71,6 +73,33 @@ final class PlayerScenarios {
         for (int i = 0; i < n; i++) {
             run.swarm().spawn(type, x + i * step, FLOOR);
         }
+    }
+
+    /** The weapons again, with the card that changes them and something to try it on. */
+    private static void overclocks(Registry<Scenario> all) {
+        all.add(scene("live_rivets", "Rivets in the floor shock whoever walks over them", run -> {
+            armed(run, "wpn.rivet_gun", "up.oc_rivet");
+            crowd(run, "enm.skitterling", 230, 9, 7);
+            crowd(run, "enm.rimeback", 215, 20, 1);
+        }, (t, run) -> at(run, t < 110 ? PlayerInput.FIRE : 0, 14 + t % 6 * 7, 9)));
+        all.add(scene("cluster_shell", "Three small craters instead of one", run -> {
+            armed(run, "wpn.mortar", "up.oc_mortar");
+            fill(run, 240, 270, 380, FLOOR, Mat.STONE);
+        }, (t, run) -> at(run, PlayerInput.FIRE, 120, -46)));
+        all.add(scene("shatter", "Frozen bodies burst and freeze their neighbours", run -> {
+            armed(run, "wpn.cryo_lance", "up.oc_cryo");
+            crowd(run, "enm.skitterling", 190, 9, 11);
+            crowd(run, "enm.borer", 200, 30, 2);
+        }, (t, run) -> at(run, PlayerInput.FIRE, 70, 4 - t % 30 / 4f)));
+        all.add(scene("slow_burn", "Burning bodies leave burning oil", run -> {
+            armed(run, "wpn.flamer", "up.oc_flamer");
+            crowd(run, "enm.skitterling", 190, 9, 11);
+        }, (t, run) -> at(run, t < 90 ? PlayerInput.FIRE : 0, 70, 4 - t % 30 / 4f)));
+    }
+
+    private static void armed(RunContext run, String weapon, String card) {
+        run.player().equip(0, weapon);
+        ((StatSheet) run.stats()).addRank(card);
     }
 
     private static void weapons(Registry<Scenario> all) {

@@ -20,6 +20,7 @@ import io.worxbend.lodeember.core.cell.CellWorld;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.cell.Materials;
 import io.worxbend.lodeember.core.gen.Place;
+import io.worxbend.lodeember.core.meta.Conditions;
 import io.worxbend.lodeember.core.meta.Resources;
 import io.worxbend.lodeember.core.phys.Body;
 import java.util.ArrayDeque;
@@ -74,7 +75,8 @@ final class Miner implements Scenario.Script {
     private int holdX;
 
     /** What it wants most, best first. */
-    private static final List<String> CARDS = List.of("up.hot_loads", "up.thick_hide", "up.quick_hands", "up.rock_shield", "up.fireproof",
+    private static final List<String> CARDS = List.of("up.oc_rivet", "up.oc_scatter", "up.oc_cryo", "up.oc_arc", "up.oc_flamer",
+            "up.oc_mortar", "up.hot_loads", "up.thick_hide", "up.quick_hands", "up.rock_shield", "up.fireproof",
             "up.blood_iron", "up.conductor", "up.big_tank", "up.combustor", "up.deep_mags", "up.light_boots", "up.deep_pockets");
 
     /** A setup for scenarios: takes a card at every level-up, since scripts only press buttons. */
@@ -129,6 +131,9 @@ final class Miner implements Scenario.Script {
             case SURGE -> goHome();
             case SIEGE -> holdTheBase();
             default -> work();
+        }
+        if (run.phase() == RunPhase.OBJECTIVE && focused("poi.cache") && run.focus().state().equals("idle")) {
+            press();
         }
         fight();
         evade();
@@ -509,11 +514,18 @@ final class Miner implements Scenario.Script {
         }
         if (go(there.x(), there.y(), 10) && there.powered()) {
             if (run.channel() == null && now % 20 == 0) {
-                ((Run) run).command(new Command.Teleport("gate.base"));
+                ((Run) run).command(new Command.Teleport(wayUp(there).id()));
             }
         } else if (far(there.x(), there.y()) < 24) {
             exitAt = now + 60 * 12;
         }
+    }
+
+    /** The base, or in a broken network the gate of the next layer up. */
+    private GateView wayUp(GateView from) {
+        boolean hops = Conditions.is(run.spec(), Conditions.BROKEN_GATES) && run.phase() == RunPhase.SURGE;
+        return run.gates().stream().filter(g -> hops && g.powered() && g.y() < from.y() && !g.id().equals("gate.base"))
+                .max(Comparator.comparingInt(GateView::y)).orElseGet(() -> gate("gate.base"));
     }
 
     private GateView gate(String id) {

@@ -98,6 +98,11 @@ public interface RunView {
         return 1;
     }
 
+    /** What the guild would like besides the contract; at most three. */
+    default List<CommissionView> commissions() {
+        return List.of();
+    }
+
     RunSummary summary();
 
     /** Hash of everything that decides the future of the run. */

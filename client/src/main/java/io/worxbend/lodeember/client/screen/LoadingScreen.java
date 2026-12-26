@@ -93,8 +93,13 @@ public final class LoadingScreen implements Screen {
         }
         c.textCentered("Digging out a mountain", middle, y - 26, Palette.BONE[5], 2);
         c.textCentered(ContractTypes.ALL.get(spec.contractId()).name() + ", seed " + spec.seed(), middle, y - 4, Palette.BONE[3], 1);
-        c.bar(middle - 70, y + 10, 140, 3, shown, Palette.EMBER);
-        int row = y + 30;
+        int row = y + 10;
+        if (spec.condition() != null) {
+            c.textCentered(PixelFont.fit(ContractCard.about(spec), c.w() - 16), middle, row, Palette.EMBER[5], 1);
+            row += 16;
+        }
+        c.bar(middle - 70, row, 140, 3, shown, Palette.EMBER);
+        row += 20;
         for (String line : PixelFont.wrap(TIPS[(int) Long.remainderUnsigned(spec.seed(), TIPS.length)], c.w() - 40)) {
             c.textCentered(line, middle, row, Palette.BRASS[4], 1);
             row += PixelFont.LINE;

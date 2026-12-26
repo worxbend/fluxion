@@ -43,9 +43,14 @@ final class BriefingScreen extends UiScreen {
 
     @Override
     void paint(Canvas c) {
-        int h = Math.min(170, c.h() - 62);
+        boolean compact = c.w() < 400;
+        int w = compact ? 110 : 146;
+        int h = compact ? 90 : 184;
         int y = Math.max(14, (c.h() - h) / 2 - 16);
-        card.draw(c, (c.w() - 132) / 2f, y, 132, h, true, false);
+        card.draw(c, (c.w() - w) / 2f, y, w, h, true, false);
+        if (compact && run.spec().condition() != null) {
+            c.labelCentered(PixelFont.fit(ContractCard.about(run.spec()), c.w() - 12), c.w() / 2f, y + h + 23, Palette.BONE[4], 1);
+        }
         c.labelCentered(PixelFont.fit(run.mission().task(), c.w() - 20), c.w() / 2f, y + h + 10, Palette.EMBER[5], 1);
     }
 

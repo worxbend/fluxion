@@ -15,9 +15,12 @@ import io.worxbend.lodeember.core.api.Prop;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.cell.Mat;
+import io.worxbend.lodeember.core.meta.Caches;
 import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.meta.SideJob;
+import io.worxbend.lodeember.core.meta.UpgradeDef;
+import io.worxbend.lodeember.core.meta.Upgrades;
 import io.worxbend.lodeember.core.phys.Blast;
 import io.worxbend.lodeember.core.scenario.Arena;
 import io.worxbend.lodeember.core.scenario.Scenario;
@@ -353,25 +356,93 @@ class ContractsTest {
             assertEquals("open", props(run, "poi.cache").getFirst().state());
             healthy(run, 90);
             int got = run.bag().count(chest.ref());
-            assertTrue(got >= 15 && got <= 30, "got " + got);
+            assertEquals(Caches.ore(1).units(), got, "the bot and the bare key take the ore");
             press(run);
             healthy(run, 90);
             assertEquals(got, run.bag().count(chest.ref()));
 
             Prop shrine = props(run, "poi.shrine").getFirst();
             run.player().teleport(shrine.x(), shrine.y());
+            freeFromGuardians(run, shrine);
+            int level = run.level();
             press(run);
             assertTrue(run.paused());
-            assertEquals(1, run.level(), "a card without a level");
+            assertEquals(level, run.level(), "a card without a level");
             run.command(new Command.PickCard(0));
             assertFalse(run.paused());
 
             Prop cap = props(run, "prop.glowcap").getFirst();
+            healthy(run, 70);
             run.player().damage(1, Damage.of(40, Damage.Kind.CRUSH, 0));
             float hurt = run.player().health();
             run.player().teleport(cap.x(), cap.y());
             RunRules.idle(run, 30);
             assertEquals(hurt + 20, run.player().health(), 0.01f);
+        }
+    }
+
+    /** Kills them, and passes on the cards that come of it. */
+    private static void freeFromGuardians(Expedition run, Prop shrine) {
+        for (int i = 0; i < 40; i++) {
+            for (EnemyView e : run.enemies()) {
+                run.swarm().damage(e.id(), Damage.of(9999, Damage.Kind.CRUSH, 0));
+            }
+            run.command(new Command.SkipCards());
+            run.player().teleport(shrine.x(), shrine.y());
+            run.player().shield(1);
+            RunRules.idle(run, 1);
+        }
+        run.command(new Command.SkipCards());
+        RunRules.idle(run, 1);
+    }
+
+    @Test
+    void aCacheGivesOneOfThreeThings() {
+        for (int choice = 0; choice < Caches.CHOICES; choice++) {
+            try (Expedition run = RunRules.scenario("nuggets")) {
+                Prop chest = props(run, "poi.cache").getFirst();
+                run.command(new Command.OpenCache(chest.id(), choice));
+                RunRules.idle(run, 1);
+                assertTrue(RunRules.noticed(run, "msg.not_ready"), "out of reach");
+                run.player().teleport(chest.x(), chest.y());
+                run.player().damage(1, Damage.of(50, Damage.Kind.CRUSH, 0));
+                RunRules.idle(run, 1);
+                run.command(new Command.OpenCache(chest.id(), 7));
+                RunRules.idle(run, 1);
+                assertEquals("idle", props(run, "poi.cache").getFirst().state(), "there is no such choice");
+                int iron = run.bag().count(chest.ref());
+                run.command(new Command.OpenCache(chest.id(), choice));
+                RunRules.idle(run, 1);
+                assertEquals("open", props(run, "poi.cache").getFirst().state());
+                assertEquals(choice == Caches.CARD, !run.offer().isEmpty());
+                assertEquals(choice == Caches.REST, run.player().health() == run.player().maxHealth());
+                run.command(new Command.SkipCards());
+                run.command(new Command.OpenCache(chest.id(), choice));
+                healthy(run, 90);
+                assertEquals(choice == Caches.ORE ? 45 : 0, run.bag().count(chest.ref()) - iron, "and only once");
+            }
+        }
+    }
+
+    @Test
+    void aGuardianKeepsTheShrineShutUntilItIsGoneOrFarAway() {
+        try (Expedition run = RunRules.scenario("nuggets")) {
+            Prop shrine = props(run, "poi.shrine").getFirst();
+            run.player().teleport(shrine.x(), shrine.y());
+            RunRules.idle(run, 1);
+            for (int i = 0; i < 60 && run.enemies().isEmpty(); i++) {
+                RunRules.idle(run, 1);
+            }
+            assertEquals("The guardian wards it", run.focus().prompt());
+            press(run);
+            assertTrue(RunRules.noticed(run, "msg.guardian"));
+            assertFalse(run.paused());
+            freeFromGuardians(run, shrine);
+            assertEquals("Touch the shrine", run.focus().prompt());
+            press(run);
+            assertEquals(3, run.offer().size());
+            assertTrue(run.offer().stream().allMatch(c -> Upgrades.ALL.get(c.upgradeId()).rarity() != UpgradeDef.Rarity.COMMON));
+            assertEquals("open", props(run, "poi.shrine").getFirst().state());
         }
     }
 

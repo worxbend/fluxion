@@ -57,9 +57,22 @@ public final class ContractTypes {
         return BOILERS.get(tier - 1);
     }
 
-    /** What this contract pays on extraction. */
+    /**
+     * What this contract pays on extraction. A haul leaves the player its ore as well, so the contracts that take something
+     * instead pay more; measured, they are also the longer and the more dangerous ones.
+     */
     public static Cost reward(RunSpec spec) {
-        return REWARD.get(spec.tier() - 1).times(HAZARD_REWARD[spec.hazard() - 1]);
+        float work = switch (spec.contractId()) {
+            case "msn.boilers" -> 2.5f;
+            case "msn.crucible" -> 2;
+            default -> 1;
+        };
+        return table(spec, work * Conditions.pay(spec));
+    }
+
+    /** The table alone, for whatever is a share of it. */
+    static Cost table(RunSpec spec, float factor) {
+        return REWARD.get(spec.tier() - 1).times(factor * HAZARD_REWARD[spec.hazard() - 1]);
     }
 
     /** Guild Seals it earns: 1, 1, 2, 2 by tier, 3 for the boss, and 1 more per Hazard level above 1. */

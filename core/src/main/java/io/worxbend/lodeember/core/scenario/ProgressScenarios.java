@@ -15,6 +15,7 @@ import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.gen.Layout;
 import io.worxbend.lodeember.core.gen.Place;
 import io.worxbend.lodeember.core.gen.WorldGen;
+import io.worxbend.lodeember.core.meta.Conditions;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.phys.Body;
 import io.worxbend.lodeember.core.util.Registry;
@@ -44,6 +45,11 @@ final class ProgressScenarios {
                     pickFirstCard(run);
                     run.player().teleport(Yard.GATE_X, Yard.FLOOR);
                     run.loot().stow("res.iron", 60);
+                }));
+        all.add(Scenario.named("broken_gates", "A gate that takes no fuel, only cranking").withWorld(new Yard())
+                .withSpec(SHORT.withCondition(Conditions.BROKEN_GATES)).withSetup(run -> {
+                    run.player().teleport(Yard.GATE_X, Yard.FLOOR);
+                    run.loot().stow("res.coal", 30);
                 }));
         all.add(Scenario.named("finale", "The Ascender charges and the base is under attack").withSpec(SHORT).withSetup(run -> {
             pickFirstCard(run);

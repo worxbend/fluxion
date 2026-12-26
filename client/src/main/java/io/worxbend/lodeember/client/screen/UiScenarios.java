@@ -31,6 +31,7 @@ import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.gen.LayeredWorldGen;
 import io.worxbend.lodeember.core.gen.Place;
 import io.worxbend.lodeember.core.gen.WorldGen;
+import io.worxbend.lodeember.core.meta.Conditions;
 import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.meta.SaveStores;
@@ -84,6 +85,11 @@ public final class UiScenarios {
         SCREENS.put("ui-travel", "Choosing where a gate leads");
         SCREENS.put("ui-build", "Build mode");
         SCREENS.put("ui-levelup", "Three cards");
+        SCREENS.put("ui-levelup-guns", "Three cards, two of them for the gun in hand");
+        SCREENS.put("ui-levelup-overclocks", "Cards that change a weapon");
+        SCREENS.put("ui-contracts-last", "The board with the queen on it");
+        SCREENS.put("ui-cache", "Three things in an old cache");
+        SCREENS.put("ui-commissions", "What the guild would like");
         SCREENS.put("ui-pause", "The pause menu");
         SCREENS.put("ui-leave", "What leaving costs");
         SCREENS.put("ui-briefing", "The board at the base");
@@ -132,20 +138,26 @@ public final class UiScenarios {
             case "summary" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.FAILED, spec,
                     new RunSummary(Map.of("DRILLED", 142, "BLASTED", 19), 12, 64, 87, Cost.FREE, 0, "enm.skitterling",
                             Map.of("enm.skitterling", 64, "mat.fire", 22, "self", 11, "mat.acid", 4)),
-                    Map.of("res.iron", 41, "res.gold", 17, "res.blastspar", 9, "res.coal", 3), veteran().bank(), 60 * 731, null, Goals.next(veteran()), 0.5f, true));
+                    Map.of("res.iron", 41, "res.gold", 17, "res.blastspar", 9, "res.coal", 3), veteran().bank(), 60 * 731, null, Goals.next(veteran()), 0.5f, true, List.of()));
             case "ui-extracted" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.EXTRACTED, board(seed).get(2),
                     new RunSummary(Map.of("DRILLED", 181, "MELTED", 66, "BLASTED", 48, "RIG", 40, "SHOT", 6), 23, 341, 412,
-                            ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343, null, Goals.next(veteran().withBank(Map.of("res.iron", 300))), 1, false));
+                            ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343, null, Goals.next(veteran().withBank(Map.of("res.iron", 300))), 1, false,
+                            List.of("A nose for chests", "Steady hands", "The extra mile")));
             case "ui-ending" -> new EndingScreen(services, 60 * 1711);
             case "ui-first" -> new FirstStartScreen(services);
-            case "ui-loading" -> new LoadingScreen(services, spec, veteran(), (_, progress) -> {
+            case "ui-loading" -> new LoadingScreen(services, board(seed).getFirst(), veteran(), (_, progress) -> {
                 progress.accept(0.6);
                 return slowly();
             });
+            case "ui-contracts-last" -> new ContractsScreen(services, veteran().withSeals(3), _ -> List.of(
+                    new RunSpec(seed, "msn.queen", 4, "res.heartstone", 1, 1, false),
+                    new RunSpec(seed + 1, "msn.haul", 4, "res.ember", 120, 1, false, Conditions.HUNTED),
+                    new RunSpec(seed + 2, "msn.boilers", 4, "res.coal", 3, 1, false, Conditions.QUIET)));
             case "ui-error" -> new ErrorScreen(services, "The mountain fell in", "World " + seed
                     + " could not be made. Nothing of yours is lost.", new IllegalStateException("no route from biome.rootloam to biome.tar_hollows"),
                     () -> { });
             case "ui-records" -> over(services, new RecordsScreen(services, veteran()));
+            case "ui-commissions" -> new ContractsScreen(services, veteran(), _ -> board(seed)).onGuild();
             case "ui-handbook" -> over(services, new HandbookScreen(services, true));
             case "ui-handbook-creatures" -> over(services, new HandbookScreen(services, true, HandbookScreen.Page.CREATURES));
             case "ui-handbook-tools" -> over(services, new HandbookScreen(services, true, HandbookScreen.Page.TOOLS));
@@ -204,13 +216,15 @@ public final class UiScenarios {
         return new Profile(Map.of("res.iron", 212, "res.coal", 95, "res.gold", 61, "res.blastspar", 28, "res.rimeglass", 17),
                 Map.of("bld.hearth", 3, "bld.vault", 2, "bld.forge", 3, "bld.workshop", 2, "bld.drafting", 2, "bld.gatehouse", 5),
                 Set.of("wpn.scattergun", "wpn.mortar", "tool.satchel"),
-                Map.of("slot.0", "wpn.rivet_gun", "slot.1", "wpn.scattergun", "slot.2", "tool.satchel"), 7, 12, 8, 2, Set.of(), 5);
+                Map.of("slot.0", "wpn.rivet_gun", "slot.1", "wpn.scattergun", "slot.2", "tool.satchel"), 7, 12, 8, 2, Set.of(), 5,
+                Map.of("com.home", 1, "com.side_job", 1, "com.caches", 1, "com.blast", 1, "best.msn.haul.1.1", 342, "best.msn.haul.2.2", 401,
+                        "best.msn.boilers.2.1", 611, "won.cond.gassy", 1));
     }
 
     private static List<RunSpec> board(long seed) {
-        return List.of(new RunSpec(seed + 11, "msn.boilers", 2, "res.coal", 3, 1, false),
-                new RunSpec(seed + 12, "msn.haul", 1, "res.iron", 60, 1, false),
-                new RunSpec(seed + 13, "msn.crucible", 3, "res.gold", 1200, 1, false));
+        return List.of(new RunSpec(seed + 11, "msn.boilers", 2, "res.coal", 3, 1, false, Conditions.BROKEN_GATES),
+                new RunSpec(seed + 12, "msn.haul", 1, "res.iron", 300, 1, false),
+                new RunSpec(seed + 13, "msn.crucible", 3, "res.gold", 1200, 1, false, Conditions.RICH));
     }
 
     // Moments of a run
@@ -235,6 +249,11 @@ public final class UiScenarios {
         @Override
         public int rank(String id) {
             return ranks.getOrDefault(id, 0);
+        }
+
+        @Override
+        public Stats with(String id) {
+            return base.with(id);
         }
     }
 
@@ -306,7 +325,8 @@ public final class UiScenarios {
         WorldGen gen = wide ? new LayeredWorldGen() : arena;
         Profile profile = veteran();
         services.settings().captions = name.equals("ui-surge");
-        Expedition real = Expedition.start(new RunSetup(RunSpec.first(seed), profile, SaveStores.memory(profile), gen), _ -> { });
+        Expedition real = Expedition.start(new RunSetup(name.equals("ui-briefing") ? board(seed).get(1).withCondition(Conditions.HUNTED) : RunSpec.first(seed),
+                profile, SaveStores.memory(profile), gen), _ -> { });
         if (!wide && !name.equals("ui-siege") && !name.equals("ui-shop")) {
             real.player().teleport(arena.baseX() + 250, arena.groundY());
         }
@@ -387,7 +407,14 @@ public final class UiScenarios {
                 s.with("focus", new Prop(1, "prop.gate", "gate.t1_b", x, y, 58, 60, "open", 1, "Travel"));
                 top = p -> new MapScreen(services, p, true);
             }
-            case "ui-levelup" -> s.with("offer", List.of(new Card("up.blood_iron", 2), new Card("up.conductor", 1), new Card("up.rock_shield", 1)));
+            case "ui-cache" -> top = p -> new CacheScreen(services, p, new Prop(1, "poi.cache", "res.iron", x + 10, y, 20, 14, "idle", 0, "Open"));
+            case "ui-levelup" -> s.with("offer", List.of(new Card("up.demolitionist", 1), new Card("up.blood_iron", 1), new Card("up.thick_hide", 2)))
+                    .with("stats", new Ranks(real.stats(), Map.of("up.hot_loads", 2, "up.conductor", 1, "up.thick_hide", 1, "up.quick_hands", 1)));
+            case "ui-levelup-guns" -> s.with("offer", List.of(new Card("up.combustor", 1), new Card("up.quick_hands", 2), new Card("up.rock_shield", 1)))
+                    .with("stats", new Ranks(real.stats(), Map.of("up.hot_loads", 2, "up.conductor", 1, "up.thick_hide", 1, "up.quick_hands", 1)));
+            case "ui-levelup-overclocks" -> s.with("offer", List.of(new Card("up.oc_rivet", 1), new Card("up.oc_scatter", 1), new Card("up.combustor", 2)))
+                    .with("stats", new Ranks(real.stats(), Map.of("up.oc_mortar", 1, "up.oc_flamer", 1, "up.oc_cryo", 1, "up.oc_arc", 1, "up.oc_rivet", 1,
+                            "up.combustor", 1)));
             case "ui-pause" -> top = p -> new PauseScreen(services, p);
             case "ui-leave" -> {
                 s.with("crate", Map.of("res.iron", 60));

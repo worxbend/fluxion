@@ -6,6 +6,7 @@ import io.worxbend.lodeember.client.gfx.Glyph;
 import io.worxbend.lodeember.client.gfx.Palette;
 import io.worxbend.lodeember.client.gfx.PixelFont;
 import io.worxbend.lodeember.client.input.InputState;
+import io.worxbend.lodeember.core.api.CommissionView;
 import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunSpec;
@@ -36,10 +37,10 @@ public final class SummaryScreen extends UiScreen {
      * @param next what to buy or save for, see {@link Goals#next}, or null
      * @param crate the sealed crate is among the lost
      * @param own the one thing in hand that can hurt its owner, see {@link Causes#own}
+     * @param goals commissions of the guild done in this run, by name
      */
     record Outcome(RunPhase end, RunSpec spec, RunSummary summary, Map<String, Integer> lost, Map<String, Integer> vault, long ticks,
-            String own, String next, float damageTaken,
-            boolean crate) {
+            String own, String next, float damageTaken, boolean crate, List<String> goals) {
         static Outcome of(Run run) {
             Map<String, Integer> gone = new HashMap<>();
             Map<String, Integer> crate = crateLost(run);
@@ -48,7 +49,8 @@ public final class SummaryScreen extends UiScreen {
                 crate.forEach((ore, n) -> gone.merge(ore, n, Integer::sum));
             }
             return new Outcome(run.phase(), run.spec(), run.summary(), Map.copyOf(gone), Map.copyOf(run.profile().bank()), run.tick(),
-                    Causes.own(run.player()), Goals.next(run.profile()), run.damageTaken(), !crate.isEmpty());
+                    Causes.own(run.player()), Goals.next(run.profile()), run.damageTaken(), !crate.isEmpty(),
+                    run.commissions().stream().filter(CommissionView::finished).map(CommissionView::name).toList());
         }
 
         /** The sealed crate goes with whoever dies, or leaves from anywhere but the base. */
@@ -191,7 +193,8 @@ public final class SummaryScreen extends UiScreen {
         } else if (!out.lost().isEmpty()) {
             row = list(c, out.crate() ? "Lost: the bag and the crate" : "Lost with the bag", out.lost(), right, row, x + w - 8, Palette.FLESH[3]) + 5;
         }
-        list(c, out.end() == RunPhase.EXTRACTED ? "In the Vault" : "Safe in the Vault", out.vault(), right, row, x + w - 8, Palette.INK[1]);
+        row = list(c, out.end() == RunPhase.EXTRACTED ? "In the Vault" : "Safe in the Vault", out.vault(), right, row, x + w - 8, Palette.INK[1]);
+        goals(c, right, row + (compact ? 0 : 5), compact ? 1 : 3);
         int y1 = y + 25 + (counted() ? table.size() : 0) * step;
         if (counted() && out.summary().killedBy() != null) {
             y1 = cause(c, x + 8, y1, column);
@@ -210,6 +213,14 @@ public final class SummaryScreen extends UiScreen {
             }
         }
         stamps(c, right, y + h - (compact ? 28 : 34));
+    }
+
+    /** Commissions done, with what they paid. */
+    private void goals(Canvas c, int x, int y, int most) {
+        for (int i = 0; i < Math.min(most, out.goals().size()); i++) {
+            c.glyph(Glyph.CHECK, x, y + i * 11);
+            c.text("Commission: " + out.goals().get(i), x + 11, y + i * 11, Palette.FUNGUS[2]);
+        }
     }
 
     /** "Assist: damage 50%, speed 80%", or null if none was used. */

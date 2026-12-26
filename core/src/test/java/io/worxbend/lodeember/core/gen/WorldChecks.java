@@ -9,6 +9,7 @@ import io.worxbend.lodeember.core.cell.CellWorld;
 import io.worxbend.lodeember.core.cell.Kind;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.cell.Materials;
+import io.worxbend.lodeember.core.meta.Conditions;
 import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.List;
@@ -20,7 +21,7 @@ final class WorldChecks {
 
     static void all(RunSpec spec, CellWorld w, List<Place> places) {
         gates(spec, w, places);
-        content(w, places);
+        content(spec, w, places);
         supply(spec, w, places);
         openShare(w);
         nothingReacts(w);
@@ -60,18 +61,19 @@ final class WorldChecks {
         }
     }
 
-    private static void content(CellWorld w, List<Place> places) {
+    private static void content(RunSpec spec, CellWorld w, List<Place> places) {
         for (int tier = 1; tier <= 4; tier++) {
             int t = tier;
             assertEquals(3, of(places, Place.Type.CACHE).stream().filter(p -> p.tier() == t).count());
             assertEquals(1, of(places, Place.Type.SHRINE).stream().filter(p -> p.tier() == t).count());
             assertEquals(14, of(places, Place.Type.GLOWCAP).stream().filter(p -> p.tier() == t).count());
+            float more = tier == spec.tier() && Conditions.is(spec, Conditions.RICH) ? Conditions.RICH_VEINS : 1;
             for (BiomeDef.Vein v : Biomes.BY_TIER.get(tier).veins()) {
                 String id = Materials.id(v.mat());
                 long veins = of(places, Place.Type.VEIN).stream().filter(p -> p.tier() == t && p.ref().equals(id)).count();
                 assertTrue(veins >= v.count(), id + " veins in layer " + tier + ": " + veins);
                 int cells = Inspector.count(w, v.mat(), tier);
-                assertTrue(cells > v.count() * v.cells() * 0.85f && cells < veins * v.cells() * 1.2f, id + " cells: " + cells);
+                assertTrue(cells > v.count() * v.cells() * more * 0.85f && cells < veins * v.cells() * more * 1.2f, id + " cells: " + cells);
             }
         }
         for (Place p : places) {

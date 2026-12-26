@@ -5,6 +5,7 @@ import io.worxbend.lodeember.core.cell.Cell;
 import io.worxbend.lodeember.core.cell.CellWorld;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.cell.Materials;
+import io.worxbend.lodeember.core.meta.Conditions;
 import io.worxbend.lodeember.core.meta.Resources;
 import io.worxbend.lodeember.core.util.Rng;
 import java.util.ArrayList;
@@ -56,7 +57,7 @@ final class Veins {
                     float d = caves.at(x, y);
                     // Most veins show in a cave wall; the rest are deep in the rock.
                     boolean shows = d > 3 && d < 15;
-                    if ((shows || d > 15 && rng.chance(0.12f)) && one(vein.mat(), size(vein), tier, x, y, SPACING - tries / 100)) {
+                    if ((shows || d > 15 && rng.chance(0.12f)) && one(vein.mat(), Math.round(size(vein) * more(tier)), tier, x, y, SPACING - tries / 100)) {
                         left--;
                     }
                 }
@@ -83,6 +84,10 @@ final class Veins {
         return added;
     }
 
+    private float more(int tier) {
+        return tier == plan.spec.tier() && Conditions.is(plan.spec, Conditions.RICH) ? Conditions.RICH_VEINS : 1;
+    }
+
     private int size(BiomeDef.Vein vein) {
         return Math.round(vein.cells() * rng.range(0.72f, 1.28f));
     }
@@ -94,7 +99,7 @@ final class Veins {
             int y = cy + rng.between(-to, to);
             float d = Tube.dist(x - cx, y - cy);
             if (d >= from && d <= to && y >= minY && Biomes.at(y).veins().contains(vein)
-                    && one(vein.mat(), vein.cells(), Biomes.at(y).tier(), x, y, tries < 700 ? 60 : 36)) {
+                    && one(vein.mat(), Math.round(vein.cells() * more(Biomes.at(y).tier())), Biomes.at(y).tier(), x, y, tries < 700 ? 60 : 36)) {
                 placed++;
             }
         }

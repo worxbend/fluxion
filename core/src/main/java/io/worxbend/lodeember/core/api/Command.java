@@ -8,6 +8,9 @@ public sealed interface Command {
 
     record RerollCards() implements Command {}
 
+    /** Takes none of the cards but a little health. */
+    record SkipCards() implements Command {}
+
     /** Buys the next level of a building. */
     record UpgradeBuilding(String buildingId) implements Command {}
 
@@ -28,6 +31,9 @@ public sealed interface Command {
 
     /** Feeds a gate the player stands at. */
     record FuelGate(String gateId, String resourceId) implements Command {}
+
+    /** Takes one of the three things in a cache the player stands at: 0 ore, 1 a card, 2 health and glimmer. */
+    record OpenCache(int poiId, int choice) implements Command {}
 
     record Teleport(String gateId) implements Command {}
 

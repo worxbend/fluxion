@@ -166,7 +166,9 @@ Generation guarantees (checked by tests over many seeds):
 - Within 250 px of the shaft mouth: one iron and one coal vein.
 - Each biome boundary is a 40 px band of mixed rock, not a wall. Nothing needs unlocking to go deeper.
 - Each of T1 to T3 holds at least two lakes of 1500 or more cells; T4 holds two sealed water pockets of 1200 cells near its top.
-- Points of interest: 3 per biome of `poi.cache` (a chest with 15 to 30 units of a local ore), 1 per biome of `poi.shrine` (one free level-up choice, guarded by an elite).
+- Points of interest: 3 per biome of `poi.cache` and 1 of `poi.shrine`.
+  - **Cache**: a chest that gives one of three things, the player's choice: the best ore of the layer (45 Fe, 30 Au, 30 Rg, 20 Em by tier), one card choice, or full health and 25 glimmer. Opening it makes 8 points of noise. Going away without choosing leaves it shut.
+  - **Shrine**: one free choice among three cards that are rare or better. It does nothing while a living `enm.lodeback` is within 100 px, so its guardian has to be killed or led away. Where no guardian found room, it is free.
 
 ## 6. Resources and economy
 
@@ -215,12 +217,27 @@ The board at the Hearth shows 3 contracts, rerolled after every expedition. High
 | Boilers: coal each / water cells each / hold time | 8 / 200 / 20 s | 12 / 300 / 24 s | 12 / 300 / 30 s | 14 / 350 / 36 s |
 | Reward | 40 Fe, 20 Co | 40 Fe, 25 Au, 15 Bs | 50 Fe, 30 Au, 25 Rg | 60 Fe, 30 Au, 25 Em |
 
+The table is what a haul pays, whose ore the player keeps. The contracts that take something and are held under attack pay more: **boilers x2.5, The Pour x2.0** of the table (measured with the bot, boilers at tier 3 were lost three times in four, hauls at tier 2 once in four). Haul and queen pay the table. The card shows the final numbers.
+
+**Conditions.** Once one contract has been completed, others may differ in one thing (`Conditions`). At most two of the three cards have one, never the same twice, never the queen. They are drawn from streams of their own, so the rest of the board stays what it was.
+
+| Id | Name | Tiers | What is different | Pay | Director budget |
+|---|---|---|---|---|---|
+| `cond.gassy` | Gassy | 1, 2 | 3 more domes of methane in the contract's layer | x1.25 | x1 |
+| `cond.flooded` | Flooded | 1 to 3 | 3 more lakes of water in the layer | x1.15 | x1 |
+| `cond.rich` | Rich veins | all | veins of the layer hold 40% more ore | x1 | x1.2 |
+| `cond.quiet` | Quiet mountain | all | no side job | x0.8 | x0.75 |
+| `cond.broken_gates` | Broken network | all | gates take no fuel, see section 14 | x1.4 | x1 |
+| `cond.hunted` | Hunted | all | lodebacks at minutes 1.5, 3, 5, 7 and 9 instead of 4, 8 and 12 | x1.25 | x1 |
+
+The extra rooms are placed last and shrink or are left out where a layer is full, so a condition never makes a mountain impossible (`ConditionSweep`, 50 seeds for each tier).
+
 - **Haul.** The quota is more than a bag holds, so it takes a trip home or two (measured: the first quotas of 45 to 90 units were met within a minute). On reaching the quota, that amount is sealed into a mission crate in the bag: weightless, cannot be spent, lost only by death. Boarding the Ascender puts it in the bank: the guild pays for the work and lets you keep the ore. Anything already banked counts, and is not taken from the bank.
 - **Crucible.** A 48 x 36 vessel with an open top, placed in the lower half of the biome in a hall at least 160 wide, with 2 gold veins within 300 px. It keeps gold molten within 40 px. A loaner siphon is issued if the player has none. Carried solid gold may be thrown in at 8 cells per unit (half value), so it is always finishable, but pays nothing extra. Every cell that arrives molten does: up to +50% of the pay, in proportion to its share of the goal, before the side job is added. The task line shows the bonus as it grows.
 - **Boilers.** Three sites, 350 to 900 px apart, each with a water pocket of at least 900 cells within 120 px. Water may be siphoned or simply dug a channel for: any water reaching the tank counts. A loaner siphon is issued as in The Pour. A press puts in coal and nothing else. If coal is still missing, the prompt then offers twice as much of another ore by name, the cheapest first (iron, blastspar, rimeglass, gold, ember), and the next press burns that one. When only water is missing the prompt says how much. While the player is within 60 px the boiler also condenses 4 cells/s by itself, 10 when too little water is left around it. During the hold the director runs a surge (section 10) and the player must stay within 100 px; leaving pauses progress, never resets it. The boiler has 300 health and loses the melee damage of every enemy that touches it; at 0 it stalls and needs 3 s of drill contact to repair.
 - **Queen.** See section 8.2. Drops 1 Hs and 40 Em.
 
-**Side job.** Every contract but the first also names a little of another ore of its layer (T1 90 Fe or 60 Co; T2 110 Fe, 50 Au or 50 Bs; T3 60 Au, 60 Rg or 120 Fe; T4 60 Au or 35 Em). Carried and banked both count; it adds 75% of the contract's resource reward, only on extraction. It exists so that the length of a run is the player's choice: whoever is strong stays longer.
+**Side job.** Every contract but the first also names a little of another ore of its layer (T1 90 Fe or 60 Co; T2 110 Fe, 50 Au or 50 Bs; T3 60 Au, 60 Rg or 120 Fe; T4 60 Au or 35 Em). Carried and banked both count; it adds 75% of the reward table of the tier (times Hazard, whatever the contract itself or its condition pays), only on extraction. It exists so that the length of a run is the player's choice: whoever is strong stays longer.
 
 **First expedition** is fixed: `msn.haul`, 120 Fe, T1, gentle director (budget x0.6), seed with the first gate within 300 px of the shaft. The director waits until 15 units are in the bag, 120 s at most. The Vault holds 20 Co from the start, so that the first bag of iron pays for the Medbay. Until a contract has been completed, this one stays the first card on the board.
 
@@ -387,9 +404,13 @@ Paid from the bag. They persist until the expedition ends. A bore rig drops what
 
 ## 13. In-run level-ups
 
-Glimmer needed for level n to n+1: `14 + 5 x (n - 1)`. A level also heals 15. Kills give their cost; every 4 units mined give 1. A 15 minute run gives about 15 level-ups.
+Glimmer needed for level n to n+1: `12 + 4 x (n - 1)`. A level also heals 15. Kills give their cost; every 4 units mined give 1. (Measured with 14 + 5 x (n - 1): a run of the bot ended at level 4 to 12, too few choices for a build.)
 
-The game pauses and offers 3 different upgrades. Rarity weights: common 60, rare 30, epic 10. Cards marked with an item appear only if that item is owned and equipped. Picks last until the expedition ends. If fewer than 3 are left, the gap is filled with `up.field_ration`.
+The game pauses and offers 3 different upgrades. Rarity weights: common 60, rare 30, epic 10. Picks last until the expedition ends. If fewer than 3 are left, the gap is filled with `up.field_ration`.
+
+- **No dead cards.** A card that builds on gear is offered only with one of its items equipped at that moment (`UpgradeDef.Needs`): Demolitionist and Clean Break with the mortar or the satchel, Combustor and Cold Snap with the rivet gun, scattergun, mortar or arc coil. Foreman needs a Drafting Hall or Ramparts.
+- **Reroll**: once per run, more with the Hearth. It never shows the same three cards again while there are three others.
+- **Skip**: takes none of them and heals 20.
 
 | Id | Name | Rarity | Ranks | Effect per rank |
 |---|---|---|---|---|
@@ -405,20 +426,33 @@ The game pauses and offers 3 different upgrades. Rarity weights: common 60, rare
 | `up.deep_pockets` | Deep Pockets | common | 2 | +30 bag |
 | `up.magnet` | Lodestone | common | 2 | +20 pickup radius |
 | `up.fireproof` | Asbestos Weave | rare | 2 | -40% damage from fire, lava and burning |
-| `up.combustor` | Combustor | rare | 2 | hits have a 15% chance to ignite |
-| `up.cold_snap` | Cold Snap | rare | 2 | hits have a 15% chance to chill for 1 s |
-| `up.conductor` | Conductor | rare | 1 | kills arc 15 damage to 2 enemies within 60 |
+| `up.combustor` | Combustor | rare | 2 | hits have a 25% chance to ignite |
+| `up.cold_snap` | Cold Snap | rare | 2 | hits have a 25% chance to chill for 1 s |
+| `up.conductor` | Conductor | rare | 1 | kills arc 15 damage to 2 enemies within 60; what an arc kills arcs once more at half damage, then it ends; at most 6 arcs from one kill; wet enemies always take the full 15 |
 | `up.demolitionist` | Demolitionist | rare | 2 | +25% explosion radius, -50% self-damage from explosions |
 | `up.clean_break` | Clean Break | rare | 1 | explosions recover 85% of ore; blastspar 60% |
 | `up.prospector` | Prospector's Eye | rare | 1 | ore veins within 220 px glow through rock |
 | `up.rich_seam` | Rich Seam | rare | 2 | +12% ore yield |
 | `up.foreman` | Foreman | rare | 2 | structures +40% health; turrets, rigs and smelters work 30% faster |
-| `up.blood_iron` | Blood Iron | epic | 1 | mining 10 units heals 2 |
+| `up.blood_iron` | Blood Iron | epic | 1 | every 10 units mined heal 2 |
 | `up.ember_heart` | Ember Heart | epic | 1 | while burning: +40% damage, and burning cannot take you below 15 health |
 | `up.exhaust_burn` | Exhaust Burn | epic | 1 | the jetpack fires flames downward: 40 damage/s, lights and melts |
 | `up.rock_shield` | Rock Shield | epic | 1 | every 200 cells dug grant 1 shield point, up to 25 |
 
-`up.field_ration` (filler, not counted in the 24): heals 30 and gives 10 Fe.
+**Overclocks** change how one weapon works. Epic, one rank, offered only with that weapon equipped and from run level 3.
+
+| Id | Name | Weapon | Rule |
+|---|---|---|---|
+| `up.oc_rivet` | Live Rivets | Rivet Gun | a rivet stuck in rock stays charged for 3 s and strikes the nearest enemy within 28 px for 8 arc every 0.5 s; at most 12 charged, the oldest goes out first; lights methane |
+| `up.oc_scatter` | Shrapnel | Scattergun | one more pellet for every 20 cells of powder or liquid blown away, at most 6 |
+| `up.oc_mortar` | Cluster Shell | Mortar | three shells 0.12 rad apart, each with radius 11 and 45% of the damage |
+| `up.oc_flamer` | Slow Burn | Flamer | what dies burning spills 14 cells of burning oil, which splash 3 fire damage and set light to those within 20 px; at most 5 splashes from one kill |
+| `up.oc_cryo` | Shatter | Cryo Lance | a frozen enemy that dies bursts: 40 cold damage and chill within 30 px; the next burst comes a tick later, at most 5 from one kill |
+| `up.oc_arc` | Conductive | Arc Coil | chains to 6 instead of 3 and does not weaken on wet enemies |
+
+Measured with `OverclockBench` (20 skitterlings and 3 borers in the arena, one in four wet, hazard 1 to 3, no other cards): how much faster the crowd is gone than with the same weapon alone. Live Rivets 50/34/24%, Shrapnel 22/14/14%, Cluster Shell -1/8/22%, Slow Burn 21/21/35%, Shatter 7/47/69%, Conductive 33/42/11%. A scripted player aims at the nearest enemy, so these are orders of magnitude, not a judgement of feel.
+
+`up.field_ration` (filler, not counted in the 31): heals 30 and gives 10 Fe.
 
 ## 14. Teleporters
 
@@ -426,6 +460,7 @@ The game pauses and offers 3 different upgrades. Rarity weights: common 60, rare
 - **Finding**: gates hum and cast a teal light 160 px beyond their room; a compass arrow points to the nearest undiscovered gate once the player is in its biome.
 - **Powering**, either way: feed fuel (20 units, any ore, coal counts double) for instant power, or **crank** it by staying within 40 px for 20 s, which makes noise.
 - **Use**: stand on it, press E, choose any powered gate on the map; 1.5 s channel, broken by damage; 8 s cooldown. Enemies cannot use gates. Arrival pushes enemies within 40 px away and gives 1 s of invulnerability.
+- **Broken network** (`cond.broken_gates`): no gate takes fuel, it has to be cranked. Once the Deep is awake a cranked gate leads only to the nearest living gate of the layer above (a layer without one is skipped), and from the first layer to the base; that gate is dark and has to be cranked in turn. The base gate and the recall stay as they are, and walking is always possible, so nobody is trapped.
 - **Emergency recall** (`sys.recall`): hold H for 5 s anywhere, not while taking damage. Takes the player to the base and drops half of the carried loot for good (never the mission crate). Cooldown 180 s. Disabled during the surge.
 
 ## 15. Finale: surge, tide, siege
@@ -516,3 +551,27 @@ The summary names them in small print: "Assist: damage 50%, speed 80%". They cha
 ## 18. First-build cut line
 
 If time runs short, drop in this order; nothing else depends on these: `poi.shrine`, Hazard levels 2 and 3, `str.relay_gate`, `wpn.arc_coil` chaining through iron veins, `enm.rimeback` lake freezing, `msn.crucible`. Never drop: the ore reactions of section 4, gates, the tide, the siege, or any soft-lock rule.
+
+## 19. Guild commissions
+
+Small goals besides the contracts, each done once (`Commissions`). Three are active: the first three unfinished ones of this order that the Hearth allows. Those active when an expedition starts are the ones it counts for. `CommissionTracker` judges them from events and state; it changes nothing in the run but the profile.
+
+| Id | Name | Goal, within one expedition | From Hearth |
+|---|---|---|---|
+| `com.home` | Heavy load | 250 units brought home | 1 |
+| `com.side_job` | The extra mile | a contract completed with its side job | 1 |
+| `com.caches` | A nose for chests | 3 caches opened | 1 |
+| `com.shrine` | Old faith | a shrine used | 1 |
+| `com.unhurt` | Steady hands | a contract completed without ever being below 25% health | 1 |
+| `com.melt_gold` | Clean pour | 40 units of gold molten, whoever collects it | 2 |
+| `com.blast` | One good bang | 8 kills with one explosion | 1 |
+| `com.fire` | Slow roast | 40 enemies killed while they burn | 1 |
+| `com.quick` | Six minutes | a contract completed in less than 6 minutes | 1 |
+| `com.on_foot` | On foot | a contract of tier 2 or more without a gate or the recall | 2 |
+| `com.conditions` | All weathers | contracts under 3 different conditions, over any number of expeditions | 1 |
+| `com.quench` | Three cold baths | the Mother Furnace quenched 3 times in one fight | 4 |
+
+- Each pays 60 Fe and 30 Co into the Vault the moment it is done, from Hearth 3 also 30 Au. No Seals.
+- **4 done**: one more reroll in every expedition. **8 done**: a free card when leaving the base, every time.
+- The profile keeps them in `records`, together with the conditions won under (`won.*`) and the best time in seconds of every contract, tier and Hazard (`best.*`). The first expedition has no best time, because its quota is smaller. A save without records loads with none; the version stays 1.
+- Shown on the contract board (a tab with the three active ones), in "Upgrades and records" (all of them, and best times), as a notice with `sfx.commission`, and on the summary.
