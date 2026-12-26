@@ -32,6 +32,8 @@ final class LevelSystem {
     private int glimmer;
     /** Choices earned and not made yet, the open one first: the least rarity each deals. */
     private final Deque<UpgradeDef.Rarity> choices = new ArrayDeque<>();
+    /** For each of {@link #choices}: did it come without a level? */
+    private final Deque<Boolean> free = new ArrayDeque<>();
     /** One reroll more for those the guild knows well. */
     private final int thanks;
     private int rerollsUsed;
@@ -60,6 +62,7 @@ final class LevelSystem {
             glimmer -= glimmerFor(level);
             level++;
             choices.add(level % BETTER_EVERY == 0 ? UpgradeDef.Rarity.RARE : UpgradeDef.Rarity.COMMON);
+            free.add(false);
             // The cards lie on the table before anybody hears of the level, unless the siege makes them wait.
             open();
             run.player().heal(HEAL);
@@ -76,6 +79,7 @@ final class LevelSystem {
     /** @param least no card below this, as long as there are enough others */
     void freeChoice(UpgradeDef.Rarity least) {
         choices.add(least);
+        free.add(true);
         open();
     }
 
@@ -96,6 +100,7 @@ final class LevelSystem {
     private void close() {
         offer = List.of();
         choices.remove();
+        free.remove();
         rest = fighting() ? SIEGE_BREAK : 0;
     }
 
@@ -211,6 +216,9 @@ final class LevelSystem {
         for (UpgradeDef.Rarity least : choices) {
             h = h * 31 + least.ordinal() + 1;
         }
+        for (boolean gift : free) {
+            h = h * 31 + (gift ? 1 : 0);
+        }
         return h;
     }
 
@@ -220,6 +228,11 @@ final class LevelSystem {
 
     List<Card> offer() {
         return offer;
+    }
+
+    /** Is the open hand one that no level brought? */
+    boolean offerFree() {
+        return !offer.isEmpty() && free.getFirst();
     }
 
     int level() {

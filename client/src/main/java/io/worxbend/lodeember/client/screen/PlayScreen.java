@@ -210,6 +210,11 @@ public final class PlayScreen implements Screen {
             }
             // Once the Deep is awake no fuel helps: E belongs to the crank.
             if (run.phase() != RunPhase.SURGE && run.phase() != RunPhase.SIEGE) {
+                if (run.gateGift()) {
+                    // Free, so there is nothing to choose.
+                    run.command(new Command.FuelGate(g.id(), "res.iron"));
+                    return false;
+                }
                 open(new GateScreen(services, this, g.id()));
                 return true;
             }

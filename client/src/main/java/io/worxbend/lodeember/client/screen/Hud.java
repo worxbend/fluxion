@@ -45,7 +45,6 @@ import java.util.function.BiPredicate;
 /** Everything over the picture while playing, laid out as in art-audio.md 9.1. Reads the run and changes nothing. */
 final class Hud {
     private static final int SLOT = 25;
-    private static final int NOTICE = 150;
     private static final int BANNER = 120;
     private static final float TANK = 400;
     /** Room for an arrow, its icon and a distance of four digits. */
@@ -63,16 +62,8 @@ final class Hud {
     /** Ticks the line and arrow to the shop stay after coming home. */
     private static final int OFFER = 25 * 60;
 
-    private static final class Line {
-        final String text;
-        final int rgb;
-        int age;
-
-        Line(String text, int rgb) {
-            this.text = text;
-            this.rgb = rgb;
-        }
-    }
+    /** Ticks in front of a building of the first expedition before it says its name. */
+    private static final int LOOKING = 60;
 
     private final Services services;
     private final Run run;
@@ -85,7 +76,12 @@ final class Hud {
     private final SideJob side;
     private final MaterialColors colors = new MaterialColors();
     private final Dangers dangers = new Dangers();
-    private final List<Line> notices = new ArrayList<>();
+    private final Notices notices = new Notices();
+    /** Where the panels at the left end. */
+    private int vitalsEnd;
+    /** What the player stands at, and for how many ticks. */
+    private String lookedAt;
+    private int looked;
     /** The prompt as last drawn, which markers leave free. */
     private float[] promptAt;
     /** Panels of this frame, in the same form. */
@@ -143,11 +139,11 @@ final class Hud {
             case GameEvent.PlayerHurt h -> dangers.hurt(h);
             case GameEvent.Banked b -> {
                 if (!payday.bank(b.units())) {
-                    say("+" + b.units() + " in the Vault", Palette.FUNGUS[4]);
+                    notices.say("+" + b.units() + " in the Vault", Palette.FUNGUS[4], Notices.Rank.NEWS);
                 }
             }
-            case GameEvent.GateFound _ -> say("Gate found", Palette.FUNGUS[4]);
-            case GameEvent.GatePowered _ -> say("The gate has power", Palette.FUNGUS[4]);
+            case GameEvent.GateFound _ -> notices.say("Gate found", Palette.FUNGUS[4], Notices.Rank.PRAISE);
+            case GameEvent.GatePowered _ -> notices.say("The gate has power", Palette.FUNGUS[4], Notices.Rank.PRAISE);
             case GameEvent.PhaseChanged p -> phase(p.to());
             default -> { }
         }
@@ -175,16 +171,8 @@ final class Hud {
             fullAge = 0;
         }
         boolean recall = id.equals("msg.not_ready") && run.recallWait() > 0 && run.focus() == null;
-        say(recall ? "Recall ready in " + Texts.clock(run.recallWait()) : Texts.message(id),
-                id.equals("msg.vein_found") ? Palette.BRASS[5] : Palette.EMBER[6]);
-    }
-
-    private void say(String text, int rgb) {
-        notices.removeIf(l -> l.text.equals(text));
-        notices.addFirst(new Line(text, rgb));
-        while (notices.size() > 2) {
-            notices.removeLast();
-        }
+        notices.say(recall ? "Recall ready in " + Texts.clock(run.recallWait()) : Texts.message(id),
+                id.equals("msg.vein_found") ? Palette.BRASS[5] : Palette.EMBER[6], Notices.rank(id));
     }
 
     /** Once per tick of the run, after its events. */
@@ -211,8 +199,13 @@ final class Hud {
         hitAge++;
         fullAge++;
         bannerAge++;
-        notices.forEach(l -> l.age++);
-        notices.removeIf(l -> l.age > NOTICE);
+        if (!announcing()) {
+            // Behind a banner nobody can read them, so their time does not run.
+            notices.tick();
+        }
+        Prop at = run.focus();
+        looked = at != null && at.type().equals(lookedAt) ? looked + 1 : 0;
+        lookedAt = at == null ? null : at.type();
         String now = run.mission().task();
         if (!now.equals(task)) {
             task = now;
@@ -291,12 +284,12 @@ final class Hud {
         }
         bag(c, w - 141, h - 20);
         int above = boss(c, compact ? h - 40 : h - 20) - (compact ? 15 : 14);
-        int below = messages(c, w / 2f, announcing() ? compact ? 46 : 66 : compact ? tasks + 4 : 48);
+        int below = messages(c);
         if (build.on()) {
             above = build.draw(c, view, h - 5);
         } else {
             channel(c);
-            above = prompt(c, below, above);
+            above = prompt(c, below, above, tasks);
             above = hint(c, above);
         }
         captions(c, Math.min(h - 42, compact ? above - 14 : h));
@@ -391,6 +384,7 @@ final class Hud {
         y = status(c, y, Status.WET, Glyph.WET, "Wet");
         y = status(c, y, Status.CHILLED, Glyph.CHILLED, "Chilled");
         y = status(c, y, Status.CORRODED, Glyph.CORRODED, "Corroded");
+        vitalsEnd = y;
         panels.add(box(0, 0, y > 42 ? 70 : 0, y));
         if (paydayAt != null) {
             panels.add(paydayAt);
@@ -446,7 +440,8 @@ final class Hud {
         }
         c.bar(x + 5, 21, w - 10, 2, share, Palette.EMBER);
         c.text(left, x + 5, 27, rgb);
-        int y = 43;
+        // What to do now comes first, then what may be done besides.
+        int y = step(c, x, 43, w);
         if (side != null && run.phase() != RunPhase.BRIEF) {
             int have = m.sideDone();
             boolean done = have >= side.units();
@@ -457,7 +452,12 @@ final class Hud {
             c.textRight(text, x + w, y, done ? Palette.FUNGUS[4] : Palette.BRASS[4]);
             y += 12;
         }
-        y = tasks(c, x + w, y);
+        return tasks(c, x + w, y);
+    }
+
+    /** The step of the guide or of the contract, below the panel. Returns where it ends. */
+    private int step(Canvas c, int x, int top, int w) {
+        int y = top;
         if (guiding() && !announcing()) {
             return steps(c, x, y, w);
         }
@@ -465,9 +465,10 @@ final class Hud {
             for (String line : PixelFont.wrap(task, w)) {
                 int wide = PixelFont.width(line);
                 c.fill(x + w - wide - 3, y - 2, wide + 6, 10, Palette.INK[0], 0.55f);
-                c.textRight(line, x + w, y, Palette.BONE[4]);
+                c.textRight(line, x + w, y, Palette.BONE[5]);
                 y += 10;
             }
+            y += 2;
         }
         return y;
     }
@@ -476,12 +477,12 @@ final class Hud {
     private int tasks(Canvas c, int right, int top) {
         List<CommissionView> all = run.tasks();
         boolean narrow = c.w() < 400;
-        if (narrow && (announcing() || !notices.isEmpty())) {
-            // News would be pushed down onto the player.
+        if (narrow && announcing()) {
             return top;
         }
+        boolean one = narrow || guiding() || LONG_TASKS.contains(run.spec().contractId());
         int y = top;
-        for (CommissionView t : all.subList(0, Math.min(all.size(), guiding() || narrow ? 1 : 2))) {
+        for (CommissionView t : all.subList(0, Math.min(all.size(), one ? 1 : 2))) {
             String count = t.finished() || t.target() == 1 ? "" : "  " + t.done() + "/" + t.target();
             int wide = PixelFont.width(t.name() + count) + 11;
             c.fill(right - wide - 3, y - 2, wide + 6, 12, Palette.INK[0], 0.55f);
@@ -657,23 +658,40 @@ final class Hud {
         return banner != null && bannerAge < BANNER;
     }
 
-    /** Returns where the text ends. */
-    private int messages(Canvas c, float middle, int top) {
-        int y = top;
+    /**
+     * News stands beside the panels, not over the fight: between them at the top, or with large text below those at the
+     * left. Returns where it ends.
+     */
+    private int messages(Canvas c) {
+        boolean compact = c.w() < 400;
         if (announcing()) {
+            float middle = c.w() / 2f;
+            int y = compact ? 46 : 66;
             c.labelCentered(banner, middle, y, Palette.EMBER[5], 2);
             c.labelCentered(bannerAbout, middle, y + 21, Palette.BONE[4], 1);
             return y + 32;
         }
-        for (Line l : notices) {
-            c.labelCentered(l.text, middle, y, l.age < NOTICE - 20 ? l.rgb : Palette.mix(l.rgb, Palette.INK[1], (l.age - NOTICE + 20) / 25f), 1);
-            y += PixelFont.LINE;
+        int right = c.w() - 154 - 4;
+        int left = compact ? 5 : 118;
+        int y = compact ? vitalsEnd + 2 : 9;
+        for (Notices.Line l : notices.shown()) {
+            List<String> lines = PixelFont.wrap(l.text(), right - left - 10);
+            int wide = lines.stream().mapToInt(PixelFont::width).max().orElse(0) + 10;
+            int tall = lines.size() * PixelFont.LINE + 3;
+            float x = compact ? left : Math.round((left + right - wide) / 2f);
+            c.fill(x, y - 3, wide, tall, Palette.INK[0], 0.6f);
+            texts.add(box(x, y - 3, wide, tall));
+            for (String line : lines) {
+                c.label(line, x + 5, y, l.color());
+                y += PixelFont.LINE;
+            }
+            y += 4;
         }
-        return y;
+        return Math.max(y, 48);
     }
 
     /** What E does here: over the thing itself, or with large text in the hint line, where it covers nothing. */
-    private int prompt(Canvas c, int below, int line) {
+    private int prompt(Canvas c, int below, int line, int roof) {
         Prop f = run.focus();
         Channel ch = run.channel();
         // While cards are on their way E does nothing, and the new level stands where the prompt would be.
@@ -681,12 +699,35 @@ final class Hud {
             return line;
         }
         boolean compact = c.w() < 400;
-        String text = "{INTERACT} " + (Buildings.ALL.has(f.type()) && !f.type().equals("bld.ascender")
-                ? Goals.prompt(Buildings.ALL.get(f.type()), run.profile()) : f.prompt());
-        int w = Rich.width(services.bindings(), text);
+        String says = f.prompt();
+        boolean locked = false;
+        if (Buildings.ALL.has(f.type()) && !f.type().equals("bld.ascender")) {
+            BuildingDef d = Buildings.ALL.get(f.type());
+            // A newcomer walking past is not told what all they cannot have, and nobody shops in the siege.
+            locked = guide != null && BuildingScreen.refusal(d, run.profile()) != null;
+            if (locked && (looked < LOOKING || run.phase() == RunPhase.SURGE || run.phase() == RunPhase.SIEGE)) {
+                return line;
+            }
+            says = locked ? "Look at the " + d.name() : Goals.prompt(d, run.profile());
+        }
+        String text = "{INTERACT} " + says;
+        int words = Rich.width(services.bindings(), text);
+        int w = words + (locked ? 11 : 0);
         float x = compact ? (c.w() - w) / 2f : Math.clamp(screenX(c, f.x()) - w / 2f, 8, Math.max(8, c.w() - w - 8));
         float y = compact ? line : Math.clamp(screenY(c, f.y() - f.h()) - 18, below + 6, c.h() - 74);
+        if (!compact && y - 4 < roof) {
+            // Beside the panels at the right, or below them if it is too long for that.
+            float most = c.w() - 154 - w - 8;
+            if (most >= 8) {
+                x = Math.min(x, most);
+            } else {
+                y = roof + 6;
+            }
+        }
         c.fill(x - 5, y - 4, w + 9, 16, Palette.INK[0], 0.75f);
+        if (locked) {
+            c.glyph(Glyph.LOCK, x + words + 4, y);
+        }
         Rich.draw(c, services.bindings(), text, x, y, Palette.BONE[5]);
         promptAt = new float[] {x + w / 2f, y + 4, w / 2f + 5, 9};
         return compact ? line - 17 : line;

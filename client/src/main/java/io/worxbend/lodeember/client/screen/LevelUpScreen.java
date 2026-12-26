@@ -214,7 +214,7 @@ final class LevelUpScreen extends UiScreen {
 
     @Override
     void paint(Canvas c) {
-        c.labelCentered("Level " + play.run().level(), c.w() / 2f, c.w() < 400 ? 3 : 24, Palette.EMBER[5], 2);
+        c.labelCentered(play.run().offerFree() ? "A free card" : "Level " + play.run().level(), c.w() / 2f, c.w() < 400 ? 3 : 24, Palette.EMBER[5], 2);
         owned(c);
     }
 

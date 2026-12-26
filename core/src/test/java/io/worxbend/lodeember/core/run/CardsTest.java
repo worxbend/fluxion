@@ -129,6 +129,30 @@ class CardsTest {
     }
 
     @Test
+    void aHandKnowsWhetherALevelBroughtIt() {
+        try (Expedition run = RunRules.arena(Profile.fresh(1)); Expedition other = RunRules.arena(Profile.fresh(1))) {
+            assertFalse(run.offerFree(), "no hand at all");
+            run.levels().freeChoice();
+            run.levels().gain(LevelSystem.glimmerFor(1));
+            run.levels().freeChoice();
+            assertTrue(run.offerFree());
+            run.command(new Command.RerollCards());
+            assertTrue(run.offerFree(), "a reroll changes nothing about it");
+            run.command(new Command.PickCard(0));
+            assertFalse(run.offerFree(), "the one of level 2");
+            run.command(new Command.SkipCards());
+            assertTrue(run.offerFree());
+            run.command(new Command.SkipCards());
+            assertFalse(run.offerFree());
+            other.levels().gain(LevelSystem.glimmerFor(1));
+            int level = other.levels().hiddenState();
+            other.command(new Command.SkipCards());
+            other.levels().freeChoice();
+            assertTrue(level != other.levels().hiddenState());
+        }
+    }
+
+    @Test
     void aBetterHandHasNoCommonCard() {
         try (Expedition run = RunRules.arena(Profile.fresh(1))) {
             run.levels().freeChoice(UpgradeDef.Rarity.RARE);

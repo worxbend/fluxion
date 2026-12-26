@@ -63,6 +63,17 @@ class ContractsTest {
     }
 
     @Test
+    void numbersOfABoilerComeWithTheBoiler() {
+        try (Expedition run = RunRules.scenario("boilers")) {
+            Prop boiler = run.props().stream().filter(p -> p.type().equals("prop.boiler")).findFirst().orElseThrow();
+            run.player().teleport(run.layout().baseX(), run.layout().groundY());
+            assertEquals("Find the boilers: 0 of 3", run.mission().task());
+            run.player().teleport(boiler.x(), boiler.y());
+            assertTrue(run.mission().task().startsWith("Coal "), run.mission().task());
+        }
+    }
+
+    @Test
     void threeBoilersAreFedLitHeldAndDone() {
         try (Expedition run = RunRules.scenario("boilers")) {
             assertEquals("tool.siphon", lent(run), "a loaner siphon");

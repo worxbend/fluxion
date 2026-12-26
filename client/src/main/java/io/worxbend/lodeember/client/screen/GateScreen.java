@@ -7,13 +7,14 @@ import io.worxbend.lodeember.client.gfx.Palette;
 import io.worxbend.lodeember.client.gfx.PixelFont;
 import io.worxbend.lodeember.core.api.Command;
 import io.worxbend.lodeember.core.api.GateView;
+import io.worxbend.lodeember.core.api.RunView;
 import io.worxbend.lodeember.core.api.Stat;
 import io.worxbend.lodeember.core.meta.Resources;
 import java.util.List;
 
 /** An unpowered gate: pay with any ore at once, or go back and crank. */
 final class GateScreen extends UiScreen {
-    private static final int W = 210;
+    private static final int W = 240;
 
     private final PlayScreen play;
     private final String gate;
@@ -48,7 +49,7 @@ final class GateScreen extends UiScreen {
     @Override
     void layout(int w, int h) {
         List<String> ores = carried();
-        height = 62 + Math.max(1, ores.size()) * 16 + 34;
+        height = 54 + Math.max(1, ores.size()) * 16 + 22;
         left = (w - W) / 2;
         top = Math.max(4, (h - height) / 2);
         float fuel = play.run().stats().get(Stat.GATE_FUEL);
@@ -61,11 +62,26 @@ final class GateScreen extends UiScreen {
                 c.fill(x, by, rowW, 14, on ? Palette.INK[3] : Palette.INK[2], 1);
                 c.glyph(Glyph.ofResource(id), x + 4, by + 3);
                 c.text(need + " " + Resources.ALL.get(id).name(), x + 16, by + 3, have >= need ? Palette.BONE[5] : Palette.BONE[3]);
+                String about = have >= need ? quota(play.run(), id, need) : "";
+                c.textRight(about, x + rowW - 5 - PixelFont.width("of 000") - 6, by + 3, Palette.EMBER[5]);
                 c.textRight(have >= need ? "of " + have : "-" + (need - have), x + rowW - 5, by + 3, have >= need ? Palette.BONE[3] : Palette.FLESH[5]);
             });
             y += 16;
         }
-        buttons.text("crank", "Crank it instead", left + 15, top + height - 17, this::back);
+        int seconds = Math.round(play.run().stats().get(Stat.GATE_CRANK) * (1 - cranked()));
+        int wide = W - 20;
+        buttons.add("crank", left + 10, top + height - 22, wide, 14, this::back).paint((c, x, by, on) -> {
+            c.fill(x, by, wide, 14, on ? Palette.INK[3] : Palette.INK[2], 1);
+            c.text("Crank it instead: free, but loud", x + 5, by + 3, Palette.BONE[5]);
+            c.textRight(seconds + " s", x + wide - 5, by + 3, Palette.BONE[3]);
+        });
+    }
+
+    /** "Quota 122 > 102": what feeding this ore does to a haul, or an empty text where it does nothing to the contract. */
+    static String quota(RunView run, String id, int units) {
+        int done = run.mission().done();
+        return run.spec().contractId().equals("msn.haul") && run.spec().resourceId().equals(id)
+                ? "Quota " + done + " > " + Math.max(0, done - units) : "";
     }
 
     private void feed(String id) {
@@ -95,8 +111,6 @@ final class GateScreen extends UiScreen {
         if (carried().isEmpty()) {
             c.text("Your bag is empty", left + 10, top + 51, Palette.BONE[3]);
         }
-        int seconds = Math.round(play.run().stats().get(Stat.GATE_CRANK) * (1 - cranked()));
-        c.text("Standing by it for " + seconds + " s is free, but loud", left + 10, top + height - 31, Palette.BONE[3]);
     }
 
     @Override
