@@ -5,7 +5,10 @@ import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.run.Expedition;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -38,8 +41,11 @@ final class OvertimeBench {
                 int[] killed = {0};
                 int most = 0;
                 Set<Integer> met = new HashSet<>();
+                List<Float> cost = new ArrayList<>();
                 do {
+                    long start = System.nanoTime();
                     run.tick(s.script().input(run.tick(), run));
+                    cost.add((System.nanoTime() - start) / 1e6f);
                     run.player().heal(1000);
                     run.drain(e -> {
                         hurt[0] += e instanceof GameEvent.PlayerHurt h ? h.amount() : 0;
@@ -48,8 +54,10 @@ final class OvertimeBench {
                     run.enemies().stream().map(EnemyView::id).forEach(met::add);
                     most = Math.max(most, run.enemies().size());
                 } while (!run.phase().ended() && (run.siegeLeft() > 0 || run.tick() < 100));
-                System.out.printf(Locale.ROOT, "tier %d seed %d %s: hurt %.0f, met %d, killed %d, at most %d at once, level %d%s%n", tier, seed,
+                Collections.sort(cost);
+                System.out.printf(Locale.ROOT, "tier %d seed %d %s: hurt %.0f, met %d, killed %d, at most %d at once, level %d, tick median %.1f ms, p99 %.1f ms%s%n", tier, seed,
                         shift == 0 ? "siege " : "shift " + shift, hurt[0], met.size(), killed[0], most, run.level(),
+                        cost.get(cost.size() / 2), cost.get(cost.size() * 99 / 100),
                         run.phase().ended() ? ", " + run.phase() : "");
                 for (int i = 0; i < 3600 && run.siegeLeft() == 0 && !run.phase().ended() && shift < SHIFTS; i++) {
                     run.tick(s.script().input(run.tick(), run));
