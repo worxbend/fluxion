@@ -6,8 +6,13 @@ import io.worxbend.lodeember.core.api.Stat;
 import io.worxbend.lodeember.core.meta.UpgradeDef;
 import io.worxbend.lodeember.core.meta.Upgrades;
 import io.worxbend.lodeember.core.util.Rng;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /** Glimmer, in-run levels and the cards they offer, game-design.md section 13. */
 final class LevelSystem {
@@ -17,8 +22,8 @@ final class LevelSystem {
     private final Rng rng;
     private int level = 1;
     private int glimmer;
-    /** Choices earned and not made yet, the open one included. */
-    private int choices;
+    /** Choices earned and not made yet, the open one first: the least rarity each deals. */
+    private final Deque<UpgradeDef.Rarity> choices = new ArrayDeque<>();
     private int rerollsUsed;
     private List<Card> offer = List.of();
 
@@ -29,9 +34,11 @@ final class LevelSystem {
 
     /** A level also patches the player up a little, so that fighting on is worth it. */
     private static final int HEAL = 15;
+    /** For those who want none of the cards. */
+    private static final int SKIP_HEAL = 20;
 
     static int glimmerFor(int level) {
-        return 14 + 5 * (level - 1);
+        return 12 + 4 * (level - 1);
     }
 
     void gain(int units) {
@@ -39,36 +46,51 @@ final class LevelSystem {
         while (glimmer >= glimmerFor(level)) {
             glimmer -= glimmerFor(level);
             level++;
-            choices++;
+            choices.add(UpgradeDef.Rarity.COMMON);
+            // The cards lie on the table before anybody hears of the level.
+            open();
             run.player().heal(HEAL);
             run.events().emit(new GameEvent.LevelUp(level));
             run.events().cue("sfx.level_up", run.player().body().centerX(), run.player().body().centerY());
         }
-        open();
     }
 
-    /** A choice without a level, from a shrine. */
+    /** A choice without a level. */
     void freeChoice() {
-        choices++;
+        freeChoice(UpgradeDef.Rarity.COMMON);
+    }
+
+    /** @param least no card below this, as long as there are enough others */
+    void freeChoice(UpgradeDef.Rarity least) {
+        choices.add(least);
         open();
     }
 
     private void open() {
-        if (choices > 0 && offer.isEmpty()) {
-            offer = deal();
+        if (!choices.isEmpty() && offer.isEmpty()) {
+            offer = deal(Set.of());
         }
     }
 
-    private List<Card> deal() {
+    /** @param not cards to leave out if there are enough without them */
+    private List<Card> deal(Set<String> not) {
         List<Card> hand = new ArrayList<>();
-        List<UpgradeDef> left = new ArrayList<>(Upgrades.ALL.all().stream()
-                .filter(u -> !u.id().equals(Upgrades.FILLER) && run.stats().rank(u.id()) < u.ranks()).toList());
+        // The loadout can change during a run, so it is looked up for every hand.
+        List<UpgradeDef> left = Upgrades.ALL.all().stream().filter(u -> !u.id().equals(Upgrades.FILLER)
+                && run.stats().rank(u.id()) < u.ranks() && u.needs().met(run.profile(), level)).toList();
+        left = narrowed(left, u -> u.rarity().compareTo(choices.getFirst()) >= 0);
+        left = new ArrayList<>(narrowed(left, u -> !not.contains(u.id())));
         while (hand.size() < CARDS) {
             UpgradeDef next = left.isEmpty() ? Upgrades.ALL.get(Upgrades.FILLER) : draw(left);
             left.remove(next);
             hand.add(new Card(next.id(), run.stats().rank(next.id()) + 1));
         }
         return List.copyOf(hand);
+    }
+
+    private static List<UpgradeDef> narrowed(List<UpgradeDef> from, Predicate<UpgradeDef> wanted) {
+        List<UpgradeDef> some = from.stream().filter(wanted).toList();
+        return some.size() >= CARDS ? some : from;
     }
 
     /** Rarity first, among those that still have cards, then any card of it. */
@@ -100,7 +122,7 @@ final class LevelSystem {
         }
         Card card = offer.get(index);
         offer = List.of();
-        choices--;
+        choices.remove();
         run.sheet().addRank(card.upgradeId());
         float x = run.player().body().centerX();
         float y = run.player().body().centerY();
@@ -117,6 +139,21 @@ final class LevelSystem {
         open();
     }
 
+    /** None of them: a little health instead. */
+    void skip() {
+        if (offer.isEmpty()) {
+            return;
+        }
+        offer = List.of();
+        choices.remove();
+        run.player().heal(SKIP_HEAL);
+        float x = run.player().body().centerX();
+        float y = run.player().body().centerY();
+        run.events().cue("vfx.heal", x, y);
+        run.events().cue("sfx.pickup", x, y);
+        open();
+    }
+
     void reroll() {
         if (offer.isEmpty()) {
             return;
@@ -130,7 +167,7 @@ final class LevelSystem {
     }
 
     void dealAgain() {
-        offer = deal();
+        offer = deal(offer.stream().map(Card::upgradeId).collect(Collectors.toUnmodifiableSet()));
     }
 
     int rerollsLeft() {

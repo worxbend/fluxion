@@ -199,6 +199,7 @@ public final class Expedition implements Run, RunContext {
             case Command.Pause p -> halted = p.on();
             case Command.PickCard c -> levels.pick(c.index());
             case Command.RerollCards _ -> levels.reroll();
+            case Command.SkipCards _ -> levels.skip();
             case Command.UpgradeBuilding u -> base.upgrade(u.buildingId());
             case Command.Craft c -> base.craft(c.itemId());
             case Command.Equip e -> base.equip(e.slot(), e.itemId());

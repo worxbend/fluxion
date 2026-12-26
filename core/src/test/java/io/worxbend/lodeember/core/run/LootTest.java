@@ -173,7 +173,8 @@ class LootTest {
     @Test
     void cardsNeverGoBeyondTheirRanksAndTheFillerClosesTheGap() {
         try (Expedition run = RunRules.arena(Profile.fresh(1))) {
-            int ranks = Upgrades.ALL.all().stream().filter(u -> !u.id().equals(Upgrades.FILLER)).mapToInt(UpgradeDef::ranks).sum();
+            int ranks = Upgrades.ALL.all().stream().filter(u -> !u.id().equals(Upgrades.FILLER)
+                    && u.needs().met(run.profile(), run.level())).mapToInt(UpgradeDef::ranks).sum();
             for (int i = 0; i < ranks; i++) {
                 run.levels().freeChoice();
                 Set<String> ids = new HashSet<>();

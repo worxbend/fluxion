@@ -8,6 +8,9 @@ public sealed interface Command {
 
     record RerollCards() implements Command {}
 
+    /** Takes none of the cards but a little health. */
+    record SkipCards() implements Command {}
+
     /** Buys the next level of a building. */
     record UpgradeBuilding(String buildingId) implements Command {}
 

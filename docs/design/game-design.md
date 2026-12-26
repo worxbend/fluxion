@@ -385,9 +385,13 @@ Paid from the bag. They persist until the expedition ends. A bore rig drops what
 
 ## 13. In-run level-ups
 
-Glimmer needed for level n to n+1: `14 + 5 x (n - 1)`. A level also heals 15. Kills give their cost; every 4 units mined give 1. A 15 minute run gives about 15 level-ups.
+Glimmer needed for level n to n+1: `12 + 4 x (n - 1)`. A level also heals 15. Kills give their cost; every 4 units mined give 1. (Measured with 14 + 5 x (n - 1): a run of the bot ended at level 4 to 12, too few choices for a build.)
 
-The game pauses and offers 3 different upgrades. Rarity weights: common 60, rare 30, epic 10. Cards marked with an item appear only if that item is owned and equipped. Picks last until the expedition ends. If fewer than 3 are left, the gap is filled with `up.field_ration`.
+The game pauses and offers 3 different upgrades. Rarity weights: common 60, rare 30, epic 10. Picks last until the expedition ends. If fewer than 3 are left, the gap is filled with `up.field_ration`.
+
+- **No dead cards.** A card that builds on gear is offered only with one of its items equipped at that moment (`UpgradeDef.Needs`): Demolitionist and Clean Break with the mortar or the satchel, Combustor and Cold Snap with the rivet gun, scattergun, mortar or arc coil. Foreman needs a Drafting Hall or Ramparts.
+- **Reroll**: once per run, more with the Hearth. It never shows the same three cards again while there are three others.
+- **Skip**: takes none of them and heals 20.
 
 | Id | Name | Rarity | Ranks | Effect per rank |
 |---|---|---|---|---|

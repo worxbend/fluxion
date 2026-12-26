@@ -8,6 +8,7 @@ import static io.worxbend.lodeember.core.meta.UpgradeDef.Rarity.RARE;
 
 import io.worxbend.lodeember.core.api.Bonus;
 import io.worxbend.lodeember.core.api.Stat;
+import io.worxbend.lodeember.core.meta.UpgradeDef.Needs;
 import io.worxbend.lodeember.core.util.Registry;
 import java.util.List;
 
@@ -17,6 +18,10 @@ public final class Upgrades {
     public static final String FILLER = "up.field_ration";
 
     public static final Registry<UpgradeDef> ALL = new Registry<>("upgrade", UpgradeDef::id);
+
+    private static final Needs EXPLOSIVES = Needs.anyOf("wpn.mortar", "tool.satchel");
+    /** The guns that roll for an effect on every hit; the two streams have their own. */
+    private static final Needs SHOTS = Needs.anyOf("wpn.rivet_gun", "wpn.scattergun", "wpn.mortar", "wpn.arc_coil");
 
     static {
         card("up.hot_loads", "Hot Loads", "+15% weapon damage", COMMON, 3, percent(Stat.WEAPON_DAMAGE, 0.15f));
@@ -34,16 +39,17 @@ public final class Upgrades {
         card("up.deep_pockets", "Deep Pockets", "+30 bag", COMMON, 2, add(Stat.BAG, 30));
         card("up.magnet", "Lodestone", "+20 pickup radius", COMMON, 2, add(Stat.PICKUP_RADIUS, 20));
         card("up.fireproof", "Asbestos Weave", "-40% damage from fire and lava", RARE, 2, percent(Stat.FIRE_TAKEN, -0.40f));
-        card("up.combustor", "Combustor", "Hits ignite, 15% chance", RARE, 2, add(Stat.IGNITE_CHANCE, 0.15f));
-        card("up.cold_snap", "Cold Snap", "Hits chill for 1 s, 15% chance", RARE, 2, add(Stat.CHILL_CHANCE, 0.15f));
+        card("up.combustor", "Combustor", "Hits ignite, 15% chance", RARE, 2, SHOTS, add(Stat.IGNITE_CHANCE, 0.15f));
+        card("up.cold_snap", "Cold Snap", "Hits chill for 1 s, 15% chance", RARE, 2, SHOTS, add(Stat.CHILL_CHANCE, 0.15f));
         card("up.conductor", "Conductor", "Kills arc 15 damage to 2 enemies nearby", RARE, 1);
-        card("up.demolitionist", "Demolitionist", "+25% blast radius, half self-damage", RARE, 2,
+        card("up.demolitionist", "Demolitionist", "+25% blast radius, half self-damage", RARE, 2, EXPLOSIVES,
                 percent(Stat.BLAST_RADIUS, 0.25f), percent(Stat.SELF_BLAST, -0.50f));
-        card("up.clean_break", "Clean Break", "Explosions recover 85% of ore, 60% of blastspar", RARE, 1,
+        card("up.clean_break", "Clean Break", "Explosions recover 85% of ore, 60% of blastspar", RARE, 1, EXPLOSIVES,
                 Bonus.set(Stat.BLASTED_ORE, 0.85f), Bonus.set(Stat.BLASTED_SPAR, 0.60f));
         card("up.prospector", "Prospector's Eye", "Ore within 220 px glows through rock", RARE, 1);
         card("up.rich_seam", "Rich Seam", "+12% ore yield", RARE, 2, percent(Stat.ORE_YIELD, 0.12f));
         card("up.foreman", "Foreman", "Structures: +40% health, work 30% faster", RARE, 2,
+                Needs.built("bld.drafting", "bld.ramparts"),
                 percent(Stat.STRUCTURE_HEALTH, 0.40f), percent(Stat.STRUCTURE_SPEED, 0.30f));
         card("up.blood_iron", "Blood Iron", "Mining 10 units heals 2", EPIC, 1);
         card("up.ember_heart", "Ember Heart", "While burning: +40% damage, and burning cannot kill", EPIC, 1);
@@ -55,6 +61,11 @@ public final class Upgrades {
     private Upgrades() {}
 
     private static void card(String id, String name, String about, UpgradeDef.Rarity rarity, int ranks, Bonus... bonuses) {
-        ALL.add(new UpgradeDef(id, name, about, rarity, ranks, List.of(bonuses)));
+        card(id, name, about, rarity, ranks, Needs.NOTHING, bonuses);
+    }
+
+    private static void card(String id, String name, String about, UpgradeDef.Rarity rarity, int ranks, Needs needs,
+            Bonus... bonuses) {
+        ALL.add(new UpgradeDef(id, name, about, rarity, ranks, List.of(bonuses), needs));
     }
 }
