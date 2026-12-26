@@ -33,11 +33,11 @@ class SiegeTest {
     @Test
     void theActsFollowTheChargeAndWaitWhileNobodyIsHome() {
         try (Expedition run = RunRules.scenario("finale")) {
-            List<String> first = hold(run, 10);
+            List<String> first = hold(run, 240);
             assertEquals(RunPhase.SIEGE, run.phase());
             assertEquals(1, first.size());
             assertTrue(List.of("msg.siege_left", "msg.siege_right").contains(first.getFirst()));
-            assertEquals(List.of(), hold(run, 32 * 60));
+            assertEquals(List.of(), hold(run, 28 * 60));
             run.player().teleport(run.layout().baseX() + 230, run.layout().groundY());
             assertEquals(List.of(), hold(run, 20 * 60), "held up while away");
             RunRules.stand(run, 0);
@@ -51,7 +51,7 @@ class SiegeTest {
         List<List<String>> said = new ArrayList<>();
         for (int seed = 1; seed <= 8; seed++) {
             try (Expedition run = Scenarios.all().get("finale").start(seed)) {
-                said.add(hold(run, 5));
+                said.add(hold(run, 240));
             }
         }
         assertEquals(2, said.stream().distinct().count(), said.toString());

@@ -32,6 +32,8 @@ public final class SwarmDirector implements Director {
     /** Factor on the siege's rate by act: a twentieth less in all than an even siege, for its acts hit harder. */
     private static final float[] ACT = {1, 1, 0.85f, 1};
     private static final float BREATH = 4;
+    /** The screen says "Hold the base" for this long and shows no other line meanwhile. */
+    private static final float BANNER = 2.1f;
     /** Who leads the second act, by the layer of the contract, and how many of a hundred they are. */
     private static final String[] HEAVY = {"", "enm.borer", "enm.spitter", "enm.rimeback", "enm.magmaw"};
     /** Fewer from tier 2 on: acid stays on the bedrock of the base, and heavy ones left over meet the third act. */
@@ -103,6 +105,9 @@ public final class SwarmDirector implements Director {
     /** Seconds until those of the next act come. */
     private float rest;
     private boolean giant;
+    /** What is still to be said, and in how many seconds. */
+    private String line;
+    private float lineWait;
     private float wait;
     private float mercy;
     private float mercyWait;
@@ -135,6 +140,7 @@ public final class SwarmDirector implements Director {
             cycle += RunContext.DT;
         }
         announce();
+        speak();
         prepare(swarm);
         if (mode == Mode.OFF) {
             return;
@@ -162,6 +168,14 @@ public final class SwarmDirector implements Director {
         if (now == Beat.SURGE) {
             Body p = ctx.player().body();
             ctx.events().cue("sfx.surge_horn", p.centerX(), p.centerY());
+        }
+    }
+
+    private void speak() {
+        lineWait -= RunContext.DT;
+        if (line != null && lineWait <= 0) {
+            ctx.events().emit(new GameEvent.Notice(line));
+            line = null;
         }
     }
 
@@ -352,8 +366,8 @@ public final class SwarmDirector implements Director {
         int t = Math.clamp(tier, 1, 4) - 1;
         int roll = rng.below(100);
         if (act == 2) {
-            EnemyDef heavy = EnemyTypes.ALL.get(HEAVY[t + 1]);
-            return roll < HEAVY_SHARE[t + 1] && due(heavy) ? heavy : EnemyTypes.ALL.get(FILLER);
+            // However early it is: they have been announced.
+            return EnemyTypes.ALL.get(roll < HEAVY_SHARE[t + 1] ? HEAVY[t + 1] : FILLER);
         }
         for (EnemyDef def : EnemyTypes.ALL.all()) {
             roll -= def.weight()[t];
@@ -400,6 +414,7 @@ public final class SwarmDirector implements Director {
             wish = null;
             act = 0;
             rest = 0;
+            line = null;
             giant = false;
             ((Swarm) ctx.swarm()).side(0);
         }
@@ -410,6 +425,7 @@ public final class SwarmDirector implements Director {
     public int hiddenState() {
         int h = mode.ordinal() * 31 + act;
         h = h * 31 + (wish == null ? 0 : wish.id().hashCode());
+        h = h * 31 + (line == null ? 0 : line.hashCode() + Float.floatToIntBits(lineWait));
         h = h * 31 + (theme == null ? 0 : theme.notice().hashCode());
         for (int n : new int[] {pack, part, misses, elites, spent, giant ? 1 : 0}) {
             h = h * 31 + n;
@@ -427,8 +443,8 @@ public final class SwarmDirector implements Director {
         misses = 0;
         giant = next == 2 && ctx.spec().tier() == 1 && !ctx.spec().firstRun();
         ((Swarm) ctx.swarm()).side(next == 1 ? side : 0);
-        ctx.events().emit(new GameEvent.Notice(next == 1 ? side < 0 ? "msg.siege_left" : "msg.siege_right"
-                : next == 2 ? "msg.siege_heavy" : "msg.siege_all"));
+        line = next == 1 ? side < 0 ? "msg.siege_left" : "msg.siege_right" : next == 2 ? "msg.siege_heavy" : "msg.siege_all";
+        lineWait = next == 1 ? BANNER : 0;
         if (next > 1) {
             rest = BREATH;
             Body p = ctx.player().body();
