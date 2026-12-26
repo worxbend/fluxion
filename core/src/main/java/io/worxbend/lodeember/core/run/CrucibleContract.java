@@ -36,6 +36,8 @@ final class CrucibleContract implements Contract {
     private int swallowed;
     /** Cells that came as solid gold from the bag. All others arrived molten. */
     private int thrown;
+    /** Of the thrown and poured, how many were poured, as it stood when the vessel was full: scooping some out again costs nothing. */
+    private int earned;
     private boolean complete;
 
     CrucibleContract(Expedition run) {
@@ -96,8 +98,11 @@ final class CrucibleContract implements Contract {
                 inside += gold(world.mat(x, y)) ? 1 : 0;
             }
         }
-        if (inside + swallowed >= target) {
+        if (!complete && inside + swallowed >= target) {
+            earned = poured();
             complete = true;
+        }
+        if (complete) {
             return;
         }
         int show = Math.round((inside + swallowed) * Math.min(1, FULL * room / target));
@@ -167,7 +172,7 @@ final class CrucibleContract implements Contract {
     }
 
     private int poured() {
-        return Math.clamp(inside + swallowed - thrown, 0, target);
+        return complete ? earned : Math.clamp(inside + swallowed - thrown, 0, target);
     }
 
     @Override

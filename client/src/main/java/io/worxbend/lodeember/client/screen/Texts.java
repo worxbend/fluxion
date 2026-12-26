@@ -27,6 +27,7 @@ final class Texts {
             Map.entry("msg.siege_right", "They come from the right"),
             Map.entry("msg.siege_heavy", "Something heavy is coming"),
             Map.entry("msg.siege_all", "All of them now"),
+            Map.entry("msg.no_coal", "No coal. Press again to burn other ore instead"),
             Map.entry("msg.needs_water", "It needs water, not more coal"));
 
     private static final Map<Stat, String> STATS = Map.ofEntries(

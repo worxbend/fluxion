@@ -226,8 +226,8 @@ final class BoilersContract implements Contract {
         } else if (other != null) {
             int worth = worth(b, other);
             shovel(b, other, 2 * worth, worth);
-        } else if (substitute() == null) {
-            run.notice("msg.cannot_pay");
+        } else {
+            run.notice(substitute() == null ? "msg.cannot_pay" : "msg.no_coal");
         }
         b.offered = missing(b) > 0;
     }
