@@ -50,6 +50,12 @@ final class Burrows {
         return spot != null || !digs ? spot : pocket(def, mode);
     }
 
+    /** Whether {@link #find} would succeed. Those who dig always get in, and nothing is dug to find out. */
+    boolean room(EnemyDef def, Nav.Mode mode) {
+        return mode == Nav.Mode.BORE || mode == Nav.Mode.CLIMB || search(def, mode, true, 60) != null
+                || search(def, mode, false, 80) != null || mode == Nav.Mode.HEAVY && search(def, Nav.Mode.WALK, true, 40) != null;
+    }
+
     /** Tries nodes at random, in the ring outside the view or anywhere from 140 px on. */
     private Spot search(EnemyDef def, Nav.Mode mode, boolean hidden, int tries) {
         Nav.Field own = swarm.nav.field(mode);

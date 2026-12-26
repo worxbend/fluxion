@@ -13,6 +13,8 @@ import io.worxbend.lodeember.core.api.TargetGroup;
 import io.worxbend.lodeember.core.cell.Mat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 
@@ -145,6 +147,7 @@ class SwarmDirectorTest {
     void it_grows_harder_and_brings_everyone_in_turn() {
         try (Cave c = cycling()) {
             TreeSet<String> early = new TreeSet<>();
+            TreeSet<String> settled = new TreeSet<>();
             TreeSet<String> late = new TreeSet<>();
             List<Integer> elites = new ArrayList<>();
             int half = 0;
@@ -154,7 +157,7 @@ class SwarmDirectorTest {
                     elites.add((int) c.director.minute());
                 }
                 for (var v : c.swarm.living()) {
-                    (c.director.minute() < 2 ? early : late).add(v.type());
+                    (c.director.minute() < 1 ? early : c.director.minute() < 2 ? settled : late).add(v.type());
                 }
                 clear(c);
                 if (i == 6 * 60 * 60) {
@@ -162,9 +165,89 @@ class SwarmDirectorTest {
                 }
             }
             assertEquals(new TreeSet<>(List.of("enm.skitterling", "enm.cindertick")), early);
+            assertTrue(settled.contains("enm.borer"), "after 45 s in its layer: " + settled);
             assertTrue(late.containsAll(List.of("enm.borer", "enm.gasbag")), late.toString());
             assertEquals(List.of(4, 8, 12), elites, "lodebacks, one each time and for free");
             assertTrue(c.director.spent() - half > 1.3f * half, half + " then " + (c.director.spent() - half));
+        }
+    }
+
+    /** What came in the first waves of a layer, one map of kinds per wave, and what was said before. */
+    private record Waves(List<Map<String, Integer>> came, List<String> said, List<Float> ahead, float earned, float held) {}
+
+    private static Waves waves(RunSpec spec, int mat, int cycles) {
+        try (Cave c = new Cave(spec, mat, List.of())) {
+            c.fill(60, 440, 240, 100, Mat.AIR);
+            c.fill(740, 440, 240, 100, Mat.AIR);
+            // For those who live in lava.
+            c.fill(760, 520, 200, 20, Mat.LAVA);
+            c.run.player().teleport(520, Cave.FLOOR);
+            c.director.mode(Director.Mode.CYCLE);
+            Waves w = new Waves(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), 0, 0);
+            c.run.events().on(GameEvent.Notice.class, e -> {
+                w.said.add(e.id());
+                w.ahead.add(c.director.untilSurge());
+            });
+            float earned = 0;
+            Beat last = Beat.CALM;
+            for (int i = 0; i < cycles * 90 * 60; i++) {
+                c.director.tick();
+                if (c.director.beat() == Beat.SURGE) {
+                    if (last != Beat.SURGE) {
+                        w.came.add(new TreeMap<>());
+                    }
+                    c.swarm.living().forEach(v -> w.came.getLast().merge(v.type().substring(4), 1, Integer::sum));
+                }
+                last = c.director.beat();
+                clear(c);
+                earned += c.director.minute() * 60 > SwarmDirector.QUIET ? c.director.rate() * RunContext.DT : 0;
+            }
+            return new Waves(w.came, w.said, w.ahead, earned, c.director.spent() + c.director.purse());
+        }
+    }
+
+    @Test
+    void every_second_wave_has_a_theme_and_says_so() {
+        for (int tier = 1; tier <= 4; tier++) {
+            Waves w = waves(new RunSpec(5, "msn.haul", tier, "res.iron", 60, 1, false), Mat.STONE, 4);
+            assertEquals(2, w.said.size(), "tier " + tier + w.said);
+            for (int k = 0; k < 2; k++) {
+                assertEquals(5, w.ahead.get(k), 0.05f);
+                var came = w.came.get(2 * k + 1);
+                String about = w.said.get(k).substring("msg.wave_".length());
+                switch (about) {
+                    case "borers" -> assertTrue(came.getOrDefault("borer", 0) >= 3, came.toString());
+                    case "flood" -> assertTrue(came.get("skitterling") >= 18, came.toString());
+                    case "spitters" -> assertTrue(came.getOrDefault("spitter", 0) >= 2, came.toString());
+                    case "cinderticks" -> assertTrue(came.getOrDefault("cindertick", 0) >= 4, came.toString());
+                    case "rimebacks" -> assertTrue(came.getOrDefault("rimeback", 0) >= 2, came.toString());
+                    default -> assertTrue(about.equals("magmaws") && came.getOrDefault("magmaw", 0) >= 2, came.toString());
+                }
+            }
+            assertEquals(w.earned, w.held, 1, "paid from the same purse");
+        }
+    }
+
+    @Test
+    void the_first_expedition_has_no_themes_and_keeps_the_old_minutes() {
+        Waves w = waves(RunSpec.first(1), Mat.STONE, 3);
+        assertEquals(List.of(), w.said);
+        assertTrue(!w.came.get(0).containsKey("borer"), "minute 1: " + w.came);
+    }
+
+    @Test
+    void a_boiler_puts_the_wave_off_and_it_is_announced_again() {
+        try (Cave c = cycling()) {
+            List<Float> ahead = new ArrayList<>();
+            c.run.events().on(GameEvent.Notice.class, e -> ahead.add(c.director.untilSurge()));
+            pass(c, 90 + 63);
+            assertEquals(1, ahead.size());
+            c.director.mode(Director.Mode.SURGE);
+            pass(c, 20);
+            c.director.mode(Director.Mode.CYCLE);
+            pass(c, 10);
+            assertEquals(2, ahead.size());
+            assertEquals(5, ahead.get(1), 0.05f);
         }
     }
 

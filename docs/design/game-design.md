@@ -314,12 +314,14 @@ The threat clock starts when the player first leaves the safe zone and runs unti
 | Tier | skitterling | borer | cindertick | gasbag | spitter | rimeback | magmaw |
 |---|---|---|---|---|---|---|---|
 | T1 | 70 | 12 | 12 | 6 | 0 | 0 | 0 |
-| T2 | 52 | 12 | 14 | 10 | 12 | 0 | 0 |
-| T3 | 54 | 14 | 0 | 0 | 14 | 18 | 0 |
-| T4 | 50 | 14 | 18 | 0 | 0 | 0 | 18 |
+| T2 | 38 | 16 | 18 | 12 | 16 | 0 | 0 |
+| T3 | 38 | 20 | 0 | 0 | 18 | 24 | 0 |
+| T4 | 38 | 18 | 22 | 0 | 0 | 0 | 22 |
 
 - On the surface outside the safe zone the T1 mix applies.
-- Borers from minute 2, gasbags and spitters from minute 3, rimebacks and magmaws from minute 5 (their weight goes to skitterlings before that).
+- The weights are wishes, not kills: skitterlings come in packs of 1 to 3, in a wave of 3 to 6, all others alone. The size is rolled with the wish; if the purse cannot pay it within 8 s, a smaller pack has to do. (Measured with 52, 54 and 50 for skitterlings: 83 to 88% of all kills in tiers 2 and 3. With 38 it is about 75%.)
+- Borers from minute 2, gasbags and spitters from minute 3, rimebacks and magmaws from minute 5, **or** after 45 s in a layer they live in (in T1 not before minute 1). Their weight goes to skitterlings before that. On the first expedition only the minutes count.
+- **Waves with a theme.** The first wave after minute 2 and every second one from there is about one kind, chosen by the layer the player is in: T1 three borers, or a flood of 18 skitterlings; T2 two spitters with 5 skitterlings, or four cinderticks; T3 two rimebacks with 4 skitterlings; T4 two magmaws, or five cinderticks. A line says so 5 s ahead, and nothing new comes in those 5 s. The theme is bought first and from the same points; what finds no room is left out, and a kind that has no room at all is never announced. Never on the first expedition, nor while the player is at home. If a boiler starts its own wave in between, the announced one is put off and announced again.
 - A `enm.lodeback` arrives outside the budget at minutes 4, 8 and 12, and guards each shrine.
 - **Placement**: 40 to 120 px outside the view, in open cells connected to the player, or as a burrow emergence if none exist. Never within 140 px of the player.
 - **Limits**: 60 living enemies; unspent budget carries over, at most 50 points.

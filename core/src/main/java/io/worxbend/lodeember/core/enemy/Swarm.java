@@ -120,6 +120,11 @@ public final class Swarm implements Enemies {
         return e;
     }
 
+    /** True if {@link #arrive} would find a place for this type now. */
+    boolean room(String type) {
+        return burrows.room(EnemyTypes.ALL.get(type), modeOf(type));
+    }
+
     // ---- questions of its members
 
     /** Not to be entered: the base, before the siege. */
