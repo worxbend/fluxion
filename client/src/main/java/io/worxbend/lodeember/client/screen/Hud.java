@@ -629,7 +629,8 @@ final class Hud {
     private int prompt(Canvas c, int below, int line) {
         Prop f = run.focus();
         Channel ch = run.channel();
-        if (f == null || f.prompt() == null || ch != null && !ch.id().equals("crank")) {
+        // While cards are on their way E does nothing, and the new level stands where the prompt would be.
+        if (f == null || f.prompt() == null || !run.offer().isEmpty() || ch != null && !ch.id().equals("crank")) {
             return line;
         }
         boolean compact = c.w() < 400;

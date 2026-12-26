@@ -58,12 +58,20 @@ class PaydayTest {
     }
 
     @Test
+    void whatIsSpentAtOnceIsNotADebt() {
+        assertEquals(0, Payday.inVault(10, 60));
+        assertEquals(40, Payday.inVault(100, 60));
+    }
+
+    @Test
     void aSecondBankingAddsUp() {
         Payday p = new Payday();
         p.event(new GameEvent.PickedUp("res.iron", 30, 0, 0));
         p.bank(30);
         p.event(new GameEvent.PickedUp("res.coal", 5, 0, 0));
         p.bank(5);
+        assertEquals(0, p.coming("res.iron"), "counted once, not from the start again");
+        assertEquals(5, p.coming("res.coal"));
         assertEquals(28, p.height(200));
         assertEquals(17, p.height(20));
         assertEquals(0, p.height(12));

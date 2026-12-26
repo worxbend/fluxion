@@ -123,6 +123,20 @@ class LootTest {
         }
     }
 
+    @Test
+    void theEventTellsAllThatWentIntoTheBag() {
+        try (Expedition run = RunRules.arena(Profile.fresh(1))) {
+            RunRules.idle(run, 2);
+            run.sheet().addRank("up.rich_seam");
+            RunRules.events(run);
+            run.loot().stow("res.gold", 50);
+            int told = RunRules.events(run).stream().filter(e -> e instanceof GameEvent.PickedUp)
+                    .mapToInt(e -> ((GameEvent.PickedUp) e).units()).sum();
+            assertEquals(56, run.bag().count("res.gold"));
+            assertEquals(56, told);
+        }
+    }
+
     private static void pickCards(Expedition run) {
         while (!run.offer().isEmpty()) {
             // Not the one that makes the bag bigger.

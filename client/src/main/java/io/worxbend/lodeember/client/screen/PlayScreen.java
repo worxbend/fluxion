@@ -79,14 +79,13 @@ public final class PlayScreen implements Screen {
             // The run waits by itself while there are cards. Nothing here ticks it or gives it a command.
             if (beforeCards < (services.settings().reduceMotion ? BEFORE_CARDS_STILL : BEFORE_CARDS)) {
                 beforeCards++;
-                if (script == null) {
-                    kept |= hands(in).buttons() & PRESSES;
-                }
                 watch();
                 audio.tick(run);
                 return;
             }
             beforeCards = 0;
+            // What was pressed before the cards came must not go off after them, a satchel least of all.
+            kept = 0;
             services.screens().push(new LevelUpScreen(services, this));
             return;
         }
