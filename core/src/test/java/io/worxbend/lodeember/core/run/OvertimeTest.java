@@ -106,6 +106,23 @@ class OvertimeTest {
     }
 
     @Test
+    void buildingsAreSilentWhileThereIsAFight() {
+        try (Expedition run = held(SPEC)) {
+            assertTrue(buildings(run) > 5, "between shifts");
+            press(run, BELL);
+            assertTrue(run.siegeLeft() > 0);
+            assertEquals(0, buildings(run));
+            RunRules.stand(run, 79);
+            RunRules.idle(run, 1);
+            assertTrue(run.focus() == null || !run.focus().type().startsWith("bld."));
+        }
+    }
+
+    private static long buildings(Expedition run) {
+        return run.props().stream().filter(p -> p.type().startsWith("bld.") && p.prompt() != null).count();
+    }
+
+    @Test
     void boardingIsRefusedDuringAShiftAndDeathPaysNothing() {
         try (Expedition run = held(SPEC)) {
             shifts(run, 1);

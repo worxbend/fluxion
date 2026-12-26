@@ -1,5 +1,6 @@
 package io.worxbend.lodeember.core.run;
 
+import io.worxbend.lodeember.core.api.Cost;
 import io.worxbend.lodeember.core.api.FeatView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.PlayerView;
@@ -16,7 +17,9 @@ import io.worxbend.lodeember.core.phys.Body;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * Counts what a run adds to the career and notices the moment a feat is earned. Until the end the profile keeps the
@@ -36,6 +39,10 @@ final class FeatTracker {
     /** Counted in this run, by the record it goes to. */
     private final Map<String, Integer> now = new TreeMap<>();
     private final Map<String, Integer> ammo = new HashMap<>();
+    /** Those that had power at some time in this run. */
+    private final Set<String> gates = new TreeSet<>();
+    /** What the feats of this run brought, by id. */
+    private final Map<String, Cost> paid = new HashMap<>();
     private boolean settled;
     /** What {@link #judge} saw last: nothing can be earned while neither a count nor the profile moved. */
     private boolean counted = true;
@@ -51,9 +58,12 @@ final class FeatTracker {
         var events = run.events();
         events.on(GameEvent.Dug.class, d -> add("sum.cells", d.cells()));
         events.on(GameEvent.Banked.class, _ -> add("sum.full_bags", full ? 1 : 0));
-        events.on(GameEvent.GatePowered.class, _ -> {
-            add("sum.gates", 1);
-            add("top.gates", 1);
+        events.on(GameEvent.GatePowered.class, g -> {
+            // The surge puts them out, and cranking one again is no new gate.
+            if (gates.add(g.gateId())) {
+                add("sum.gates", 1);
+                add("top.gates", 1);
+            }
         });
         events.on(GameEvent.Reaction.class, r -> {
             if (r.type() == CellEvents.Type.ORE_MELTED && r.mat() == Mat.GOLD) {
@@ -72,7 +82,6 @@ final class FeatTracker {
         events.on(GameEvent.Acquired.class, a -> add("top.cards", a.id().startsWith("up.") ? 1 : 0));
         events.on(GameEvent.Cue.class, c -> {
             switch (c.id()) {
-                case "vfx.chain" -> best("top.chain", Math.round(c.strength()));
                 case "vfx.multi" -> best("top.multi", Math.round(c.strength()));
                 case "vfx.vein_done" -> best("top.veins", Math.round(c.strength()));
                 case "vfx.shift_done" -> best("top.shifts", Math.round(c.strength()));
@@ -124,6 +133,7 @@ final class FeatTracker {
         best("sum.chests", run.commissionTracker().caches());
         best("sum.shrines", run.commissionTracker().shrines());
         best("top.level", run.level());
+        best("top.chain", run.bestChain());
         Body b = run.player().body();
         int layer = run.layout().tierAt((int) b.centerX(), (int) b.centerY());
         if (layer > 0 && !now.containsKey(LAYERS[layer])) {
@@ -179,7 +189,9 @@ final class FeatTracker {
         for (Feat f : Feats.ALL.all()) {
             if (!Feats.earned(run.profile(), f) && Feats.done(f, run.profile(), this::value) >= f.target()) {
                 run.bank().change(run.profile().withRecord(f.id(), 1));
-                run.bank().reward(Feats.pay(f, run.profile()), 0);
+                Cost pay = Feats.pay(f, run.profile());
+                paid.put(f.id(), pay);
+                run.bank().reward(pay, 0);
                 run.notice("msg.joy." + f.id());
                 run.events().cue("sfx.feat", run.player().body().centerX(), run.player().body().centerY());
             }
@@ -194,7 +206,7 @@ final class FeatTracker {
             boolean earned = Feats.earned(p, f);
             int then = before ? f.target() : Math.min(f.target(), Feats.done(f, start, key -> start.records().getOrDefault(key, 0)));
             int done = earned ? f.target() : Math.min(f.target(), Feats.done(f, p, this::value));
-            return new FeatView(f.id(), then, done, f.target(), earned, earned && !before);
+            return new FeatView(f.id(), then, done, f.target(), earned, earned && !before, paid.getOrDefault(f.id(), Cost.FREE));
         }).toList();
     }
 
@@ -213,6 +225,6 @@ final class FeatTracker {
     }
 
     int hiddenState() {
-        return ((now.hashCode() * 31 + Float.floatToIntBits(hurt)) * 31 + ammo.hashCode()) * 4 + (shot ? 2 : 0) + (full ? 1 : 0);
+        return ((now.hashCode() * 31 + Float.floatToIntBits(hurt)) * 31 + ammo.hashCode() * 31 + gates.hashCode()) * 4 + (shot ? 2 : 0) + (full ? 1 : 0);
     }
 }

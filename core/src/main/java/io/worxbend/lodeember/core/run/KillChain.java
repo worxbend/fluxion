@@ -24,6 +24,8 @@ final class KillChain {
 
     private final Expedition run;
     private int count;
+    /** The longest chain so far, up to the last kill the player had a hand in. */
+    private int best;
     private long last;
     private long lastWork = -GAP - 1;
     /** Kills that may belong to one blow: how many, since when, and the sum of their places. */
@@ -42,9 +44,12 @@ final class KillChain {
         long now = run.tick();
         count = count > 0 && now - last <= GAP ? count + 1 : 1;
         last = now;
-        int pay = pay(count);
-        if (pay > 0 && working()) {
-            run.loot().drop(LootSystem.GLIMMER, pay, k.x(), k.y());
+        boolean working = working();
+        if (working) {
+            best = Math.max(best, count);
+        }
+        if (pay(count) > 0 && working) {
+            run.loot().drop(LootSystem.GLIMMER, pay(count), k.x(), k.y());
             run.events().emit(new GameEvent.Cue("vfx.chain", k.x(), k.y(), count));
         }
         if (together == 0) {
@@ -94,13 +99,17 @@ final class KillChain {
         return count;
     }
 
+    int best() {
+        return best;
+    }
+
     float left01() {
         return count == 0 ? 0 : Math.clamp(1 - (run.tick() - last) / (float) GAP, 0, 1);
     }
 
     int hiddenState() {
         int h = count;
-        for (long n : new long[] {last, lastWork, together, since, lastTogether}) {
+        for (long n : new long[] {best, last, lastWork, together, since, lastTogether}) {
             h = h * 31 + Long.hashCode(n);
         }
         return h;

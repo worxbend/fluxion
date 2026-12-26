@@ -659,19 +659,20 @@ Earned once and kept for ever (`Feats`, 35 of them). `FeatTracker` counts from e
 - An older save is paid at its next start for what it already has: contracts completed, building levels, the Hearth.
 - Structures and turrets of the Ramparts do not count, only what the player builds. A shot is a shot when the ammunition of a weapon goes down.
 - A secret feat shows `???` and a clue until it is earned.
-- Kill chains, kills at once, veins cleared and overtime shifts are read from the cues `vfx.chain`, `vfx.multi`, `vfx.vein_done` and `vfx.shift_done`; their strength is the number.
-- **Shown** as a plate above the item slots (8 ticks to slide in, 150 to stay, one after another, no sliding with "Less motion", never under a banner) with `sfx.feat`, the commission bells and one more; in a list opened from the title and the pause menu, the three nearest to done on top; and on the summary.
+- The longest chain comes from `KillChain`: every kill in a row counts, up to the last one the player had a hand in. A gate counts once per expedition, also if the surge puts it out and it is cranked again.
+- Kills at once, veins cleared and overtime shifts are read from the cues `vfx.multi`, `vfx.vein_done` and `vfx.shift_done`; their strength is the number.
+- **Shown** as a plate above the item slots (8 ticks to slide in, 150 to stay, one after another, no sliding with "Less motion", never under a banner) with `sfx.feat`, the commission bells and one more. After a win they go on showing beside the Ascender, 60 ticks each, those earned by winning first; the look at the win lasts 100 ticks, and up to 280 while there are plates left. Any key ends it. Also in a list opened from the title and the pause menu, the three nearest to done on top; and on the summary.
 
 Measured, bot, first two expeditions, seeds 501 to 504: 6, 6, 7 and 8 feats. "Hardly a scratch" asks for tier 2 because the first contract gave it away. Those runs had no chains, veins or shifts to count.
 
 ### Short tasks
 
-`TaskTypes` and `Tasks`. Two at a time while the contract is open, one on the first expedition, where they begin with the first ore banked. At most 6 come up in a run, never the same twice in a row; the next one 8 s after one is done. Drawn from the stream `tasks`. No timer, and nothing happens to those left alone.
+`TaskTypes` and `Tasks`. Two at a time while the contract is open, one on the first expedition, where they begin with the first ore banked. At most 6 come up in a run, not counting those that are called off because they can no longer be done, never the same twice in a row; the next one 8 s after one is done. Drawn from the stream `tasks`. No timer, and nothing happens to those left alone.
 
 | Id (`task.`) | Text | Tier 1 / 2 / 3 / 4 | Drawn only |
 |---|---|---|---|
 | `ore` | Mine n ore | 30 / 35 / 40 / 45 | |
-| `coal` | Mine n coal | 10 | in the two upper layers, where coal is; called off in the fourth |
+| `coal` | Mine n coal | 10 | in the two upper layers, where coal is; called off in the fourth; never with Cold Boilers, which need the coal |
 | `kills` | Kill n | 10 / 14 / 18 / 22 | also in surge and siege |
 | `depth` | Go n m deeper | 100 | if that is not below the layer of the contract |
 | `blast` | Blow something up | 1 | with a Satchel Charge or a mortar |
@@ -688,4 +689,11 @@ One that is done drops 3 + tier glimmer at the player's feet with `sfx.task_done
 
 ### Records on the summary
 
-Best chain, veins cleared and overtime shifts are listed when there were any. A number above the record of all earlier expeditions gets the stamp "Best": kills, units brought home, chain, veins, shifts. Below the commissions stand up to 3 feats of the run (with more than that, two and how many more) and the nearest unfinished feat that the run moved, from 60% on. The next purchase has a bar, after a defeat too. With large text the cause of death and the next purchase come first.
+Best chain, veins cleared and overtime shifts are listed when there were any. A number above the record of all earlier expeditions gets the stamp "Best": kills, units brought home, chain, veins, shifts. Below the commissions stands what all feats of the run paid, and then each by name with its pay, the proudest first, so that what was brought, the reward and the feats add up to the Vault. What finds no room on the right goes below the table; only then the last line says how many more there were. Last comes the nearest unfinished feat that the run moved, from 60% on. Ore lost to fire and enemies is not told after the first expedition. The next purchase has a bar, after a defeat too. With large text the cause of death and the next purchase come first.
+
+### Spending at once
+
+- If a building level can be paid when the run ends, won or lost, the summary offers it beside "Next contract": hold 24 ticks, the price stands on the button, the numbers of the Vault fall, the title says "Medbay built", and the next one is offered. The focus starts on "Next contract", so nobody pays by accident.
+- The base and the summary use one rule, `Purchases.building`. The summary pays from the saved profile.
+- At the base the panel goes away for 90 ticks after a purchase: the building is seen with its dust and sparks, and a strip says what changed, "Health 100 > 110". Any key brings the panel back.
+- While the siege or a shift is on, buildings have no prompt. They are back as soon as the charge is up.

@@ -31,6 +31,8 @@ public final class PlayScreen implements Screen {
     /** The same after a contract that was fulfilled, and from when on any key ends it. */
     private static final int WIN_LOOK = 100;
     private static final int WIN_SKIP = 15;
+    /** With feats to show the look lasts longer, but not for ever. */
+    private static final int WIN_LONGEST = 280;
     /** Ticks a new level or an opened chest is seen before the cards cover it, and the same with less motion. */
     private static final int BEFORE_CARDS = 14;
     private static final int BEFORE_CARDS_STILL = 4;
@@ -267,15 +269,33 @@ public final class PlayScreen implements Screen {
 
     private void end(InputState in) {
         boolean won = run.phase() == RunPhase.EXTRACTED;
-        boolean skipped = won && sinceEnd >= WIN_SKIP && in.fresh() != 0;
-        if (!skipped && sinceEnd++ < (won ? WIN_LOOK : run.phase() == RunPhase.FAILED ? LAST_LOOK : 0)) {
+        sinceEnd++;
+        boolean look;
+        if (won) {
+            int feats = hud.celebrateTick();
+            look = (sinceEnd <= WIN_SKIP || in.fresh() == 0) && winLasts(sinceEnd, feats);
+        } else {
+            look = run.phase() == RunPhase.FAILED && sinceEnd <= LAST_LOOK;
+        }
+        if (look) {
             watch();
+            if (won) {
+                audio.tick(run);
+            }
             return;
+        }
+        if (won) {
+            audio.closeBank();
         }
         services.screens().show(new SummaryScreen(services, SummaryScreen.Outcome.of(run)));
         if (services.saves().unsaved()) {
             unsaved(services, "Your progress is kept while the game is open, but the disk refused it.");
         }
+    }
+
+    /** Is a win still looked at after so many ticks, with so many feats to be seen? */
+    static boolean winLasts(int ticks, int feats) {
+        return ticks <= WIN_LOOK || feats > 0 && ticks <= WIN_LONGEST;
     }
 
     /** Says that the last save failed, over whatever is open, until it works or the player moves on. */
@@ -317,6 +337,7 @@ public final class PlayScreen implements Screen {
         } else if (run.phase() == RunPhase.EXTRACTED && services.screens().top() == this) {
             // Above the tower, which stands in the middle now.
             c.labelCentered("Contract fulfilled", c.w() / 2f, c.w() < 400 ? 6 : 14, Palette.EMBER[5], 2);
+            hud.celebrate(c);
         }
     }
 

@@ -1057,4 +1057,15 @@ final class Hud {
             c.fill(x, y, 1, 1, rgb, 0.8f - Math.abs(i) * 0.12f);
         }
     }
+
+    /** One tick after a win, when nothing else of the HUD is there. Returns how many feats are still to be seen. */
+    int celebrateTick() {
+        tick++;
+        return plate.celebrate(tick);
+    }
+
+    /** Feats earned by winning, or not shown before it. */
+    void celebrate(Canvas c) {
+        plate.paint(c, run.profile(), tick, c.h() - (c.w() < 400 ? 10 : 33), List.of());
+    }
 }

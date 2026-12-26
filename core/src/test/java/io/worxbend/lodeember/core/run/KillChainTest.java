@@ -53,6 +53,24 @@ class KillChainTest {
     }
 
     @Test
+    void theLongestChainCountsEveryKillAndNoneOfThoseLeftToTurrets() {
+        try (Expedition run = RunRules.arena(KNOWN)) {
+            for (int i = 0; i < 19; i++) {
+                RunRules.hold(run, PlayerInput.DRILL, 5);
+                kill(run);
+            }
+            RunRules.idle(run, KillChain.GAP + 5);
+            assertEquals(19, run.marks().get("chain"));
+            for (int i = 0; i < 30; i++) {
+                kill(run);
+                RunRules.idle(run, 5);
+            }
+            assertEquals(30, run.chain());
+            assertEquals(19, run.marks().get("chain"));
+        }
+    }
+
+    @Test
     void idlingBehindTurretsPaysNothing() {
         try (Expedition run = RunRules.arena(KNOWN)) {
             RunRules.hold(run, PlayerInput.FIRE, 1);
