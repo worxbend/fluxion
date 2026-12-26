@@ -31,7 +31,7 @@ class StructureSystemTest {
         Stage s = new Stage(spec, Map.of("bld.hearth", 5, "bld.drafting", 5, "bld.vault", 5, "bld.ramparts", 4));
         s.ctx.loot().stow("res.iron", 24);
         s.ctx.loot().stow("res.coal", 8);
-        s.ctx.loot().stow("res.gold", 8);
+        s.ctx.loot().stow("res.gold", 7);
         s.ctx.loot().stow("res.rimeglass", 8);
         return s;
     }

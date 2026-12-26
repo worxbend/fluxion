@@ -43,11 +43,16 @@ final class ContractCard implements Disposable {
     /** One sentence. */
     static String objective(RunSpec spec) {
         return switch (spec.contractId()) {
-            case "msn.haul" -> "Bring together " + spec.target() + " " + name(spec.resourceId()) + ". You keep the ore";
+            case "msn.haul" -> "Bring together " + spec.target() + " " + name(spec.resourceId());
             case "msn.crucible" -> "Pour " + spec.target() + " cells of molten gold into the crucible";
             case "msn.boilers" -> "Restart " + spec.target() + " boilers with coal and water";
             default -> ContractTypes.ALL.get(spec.contractId()).about();
         };
+    }
+
+    /** With what is good about it. */
+    private static String promise(RunSpec spec) {
+        return objective(spec) + (spec.contractId().equals("msn.haul") ? ". You keep the ore" : "");
     }
 
     /** The same in two or three words. */
@@ -88,7 +93,7 @@ final class ContractCard implements Disposable {
     /** What is different about a contract, or else what to do: one line for below the cards. */
     static String about(RunSpec spec) {
         Conditions.Condition c = Conditions.of(spec);
-        return c == null ? objective(spec) : c.name() + ": " + c.about();
+        return c == null ? promise(spec) : c.name() + ": " + c.about();
     }
 
     /** @param chosen shown with a lit edge */
@@ -138,7 +143,7 @@ final class ContractCard implements Disposable {
         c.fill(stripX, row + stripH - 11, PixelFont.width(work) + 6, 11, Palette.BONE[4], 1);
         c.text(work, stripX + 3, row + stripH - 9, Palette.EMBER[1]);
         row += stripH + 5;
-        row = lines(c, objective(spec), left, row, inner, INK);
+        row = lines(c, promise(spec), left, row, inner, INK);
         Conditions.Condition condition = Conditions.of(spec);
         if (condition != null) {
             row += 3;
