@@ -45,7 +45,7 @@ class HaulRunTest {
             assertEquals(60, run.mission().done());
             // The quota goes to the guild; the reward and what was mined beyond it are banked.
             assertEquals(40 + run.summary().banked(), run.profile().banked("res.iron"));
-            assertEquals(20, run.profile().banked("res.coal"));
+            assertEquals(20 + 20, run.profile().banked("res.coal"), "the welcome gift and the reward");
             assertEquals(1, run.profile().seals());
             assertEquals(1, run.profile().extractions());
             assertTrue(run.summary().unitsByMethod().get("DRILLED") >= 60);

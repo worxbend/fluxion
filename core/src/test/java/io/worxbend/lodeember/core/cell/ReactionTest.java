@@ -205,6 +205,16 @@ class ReactionTest {
     }
 
     @Test
+    void acidDriesUpOnBedrock() {
+        try (Box b = new Box(64, 64, 8)) {
+            b.fill(0, 50, 64, 64, Mat.BEDROCK).fill(20, 47, 30, 50, Mat.ACID);
+            int ticks = b.settle(3000);
+            assertEquals(0, b.count(Mat.ACID));
+            assertTrue(ticks > 60 && ticks < 900, "after " + ticks + " ticks");
+        }
+    }
+
+    @Test
     void steamRainsFromACeiling() {
         try (Box b = new Box(64, 64, 8)) {
             b.fill(0, 0, 64, 4, Mat.STONE).fill(0, 60, 64, 64, Mat.STONE).fill(20, 20, 40, 40, Mat.STEAM);

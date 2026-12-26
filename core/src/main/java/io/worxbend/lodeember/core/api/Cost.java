@@ -28,6 +28,12 @@ public record Cost(Map<String, Integer> units) {
         return new Cost(units);
     }
 
+    public Cost plus(Cost other) {
+        Map<String, Integer> sum = new LinkedHashMap<>(units);
+        other.units.forEach((id, n) -> sum.merge(id, n, Integer::sum));
+        return new Cost(sum);
+    }
+
     /** Scaled and rounded up, never below 1 per resource. */
     public Cost times(float factor) {
         Map<String, Integer> scaled = new LinkedHashMap<>();

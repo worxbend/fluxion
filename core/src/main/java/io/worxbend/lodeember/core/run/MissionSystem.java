@@ -6,6 +6,7 @@ import io.worxbend.lodeember.core.api.Marker;
 import io.worxbend.lodeember.core.api.MissionView;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunSpec;
+import io.worxbend.lodeember.core.meta.SideJob;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -78,6 +79,12 @@ final class MissionSystem implements MissionView {
             return !run.atBase() ? "Back to the base" : run.siegeLeft() > 0 ? "Hold the base" : "Board the Ascender";
         }
         return contract.task();
+    }
+
+    @Override
+    public int sideDone() {
+        SideJob side = SideJob.of(run.spec());
+        return side == null ? 0 : Math.min(side.units(), run.loot().count(side.resourceId()) + run.bank().broughtHome(side.resourceId()));
     }
 
     @Override

@@ -13,6 +13,13 @@ get out before the Deep wakes.
 
 ![The Mother Furnace, quenched](docs/images/furnace.png)
 
+## The first shift
+
+A new player gets a short briefing and then a guide: twelve steps in the top right corner, one at a time, with an arrow to
+where each is done, from the first jump to boarding the Ascender. The swarm waits until there is some ore in the bag. The
+first contract stays on the board until it has been completed once. *How to play*, on the title and in the pause menu,
+explains the job, staying alive, ores and creatures.
+
 ## An expedition
 
 1. **Pick a contract**: bring together a quota of ore, fill a crucible with molten gold, restart three boilers, or quench
@@ -24,6 +31,9 @@ get out before the Deep wakes.
    Vault is yours for good and pays for upgrades, weapons and tools on the spot.
 5. **Get out.** Fulfilling the contract wakes the Deep. Lava climbs after you. Reach the base, start the Ascender and
    hold on until it is ready.
+
+From the second contract on there is a **side job**: some of another ore for three quarters more pay, if you dare to stay.
+Four seconds without a scratch and your health comes back, up to one half.
 
 If you die, you lose what is in the bag. The Vault and everything you built stay.
 
@@ -108,6 +118,10 @@ What has been tried so far:
 - **arm64**: built on amd64. The program inside the packages took a correct picture under emulation (QEMU). No package has
   been started on a real arm64 machine yet.
 - **The workflows** in `.github/` have not run yet.
+
+## Licence
+
+[MIT](LICENSE). The libraries inside the packages have their own: see [THIRD-PARTY.txt](packaging/THIRD-PARTY.txt).
 
 Design: [game](docs/design/game-design.md), [engine](docs/design/engine.md), [art and sound](docs/design/art-audio.md),
 [modules](docs/design/modules.md).

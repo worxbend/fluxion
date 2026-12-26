@@ -25,11 +25,13 @@ import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.Status;
 import io.worxbend.lodeember.core.enemy.EnemyTypes;
+import io.worxbend.lodeember.core.meta.SideJob;
 import io.worxbend.lodeember.core.phys.Body;
 import io.worxbend.lodeember.core.player.Tools;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Everything over the picture while playing, laid out as in art-audio.md 9.1. Reads the run and changes nothing. */
 final class Hud {
@@ -58,6 +60,9 @@ final class Hud {
     private final Captions captions;
     private final BuildMode build;
     private final Hints hints;
+    /** Only on the first expedition, else null. */
+    private final Guide guide;
+    private final SideJob side;
     private final MaterialColors colors = new MaterialColors();
     private final List<Line> notices = new ArrayList<>();
     /** The prompt as last drawn, which markers leave free. */
@@ -85,10 +90,15 @@ final class Hud {
         this.captions = captions;
         this.build = build;
         hints = new Hints(run, id -> run.command(new Command.HintDone(id)));
+        guide = run.spec().firstRun() ? new Guide(run) : null;
+        side = SideJob.of(run.spec());
     }
 
     void event(GameEvent event) {
         hints.event(event);
+        if (guide != null) {
+            guide.event(event);
+        }
         switch (event) {
             case GameEvent.Notice n -> notice(n.id());
             case GameEvent.LevelUp _ -> levelAge = 0;
@@ -136,6 +146,11 @@ final class Hud {
     void tick() {
         tick++;
         hints.tick();
+        if (guide != null && guide.tick()) {
+            services.audio().ui("sfx.bank_tick");
+        }
+        // Whoever turns hints off half way is left alone at once.
+        hints.leaveOut(guiding() ? Guide.TEACHES : Set.of());
         PlayerView p = run.player();
         float health = p.health() / p.maxHealth();
         ghost = health >= ghost ? health : Math.max(health, ghost - 1 / 30f);
@@ -159,6 +174,10 @@ final class Hud {
         }
         lastAmmo = ammo;
         spread = Math.max(0, spread - 0.25f);
+    }
+
+    private boolean guiding() {
+        return guide != null && services.settings().hints && guide.now() != null;
     }
 
     private PlayerView.WeaponView weapon(int slot) {
@@ -289,6 +308,19 @@ final class Hud {
         c.bar(x + 5, 21, w - 10, 2, share, Palette.EMBER);
         c.text(left, x + 5, 27, rgb);
         int y = 43;
+        if (side != null && run.phase() != RunPhase.BRIEF) {
+            int have = m.sideDone();
+            boolean done = have >= side.units();
+            String text = done ? "Side job done" : "Side job " + have + "/" + side.units();
+            int wide = PixelFont.width(text) + 11;
+            c.fill(x + w - wide - 3, y - 2, wide + 6, 11, Palette.INK[0], 0.55f);
+            c.glyph(done ? Glyph.CHECK : Glyph.ofResource(side.resourceId()), x + w - wide, y);
+            c.textRight(text, x + w, y, done ? Palette.FUNGUS[4] : Palette.BRASS[4]);
+            y += 12;
+        }
+        if (guiding() && !announcing()) {
+            return steps(c, x, y, w);
+        }
         if (!announcing() && (taskAge < 600 || run.phase() == RunPhase.SURGE || run.phase() == RunPhase.SIEGE)) {
             for (String line : PixelFont.wrap(task, w)) {
                 int wide = PixelFont.width(line);
@@ -298,6 +330,32 @@ final class Hud {
             }
         }
         return y;
+    }
+
+    /** The step of the first expedition. Returns where it ends. */
+    private int steps(Canvas c, int x, int y, int w) {
+        Guide.Step step = guide.now();
+        List<String> lines = Rich.wrap(services.bindings(), step.text(), w - 12);
+        int tall = 20 + lines.size() * 12 + (step.share() == null ? 0 : 5);
+        c.panel(x, y, w, tall);
+        // Lights up when a step is done, so that the eye finds the next one.
+        float glow = 1 - guide.sinceStep() / 60f;
+        if (glow > 0 && !services.settings().reduceFlashes) {
+            c.fill(x + 1, y + 1, w - 2, tall - 2, Palette.EMBER[4], 0.35f * glow);
+        }
+        c.frame(x, y, w, tall, guide.sinceStep() < 60 ? Palette.EMBER[5] : Palette.BRASS[3]);
+        String count = guide.count();
+        c.text(PixelFont.fit(step.title(), w - 16 - PixelFont.width(count)), x + 6, y + 5, Palette.EMBER[5]);
+        c.textRight(count, x + w - 6, y + 5, Palette.BONE[3]);
+        int row = y + 18;
+        for (String line : lines) {
+            Rich.draw(c, services.bindings(), line, x + 6, row, Palette.BONE[5]);
+            row += 12;
+        }
+        if (step.share() != null) {
+            c.bar(x + 6, row, w - 12, 2, Math.clamp(step.share().get(), 0, 1), Palette.FUNGUS);
+        }
+        return y + tall + 4;
     }
 
     // Bottom
@@ -532,6 +590,12 @@ final class Hud {
         pointed.clear();
         if (promptAt != null) {
             pointed.add(promptAt);
+        }
+        Marker lead = guiding() ? guide.now().where().get() : null;
+        if (lead != null) {
+            // One arrow at a time while learning.
+            point(c, lead.x(), lead.y() - 6, Glyph.TARGET, Palette.EMBER[6], true);
+            return;
         }
         for (Marker m : run.markers()) {
             switch (m.type()) {

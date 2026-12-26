@@ -35,7 +35,7 @@ class VitalsTest {
             assertEquals(90, s.run.player().health());
             s.ticks(1);
             assertEquals("hurt", s.run.player().anim());
-            s.ticks(36);
+            s.ticks(45);
             hit(s, 10, Damage.Kind.MELEE, 0);
             assertEquals(80, s.run.player().health());
         }
@@ -47,7 +47,7 @@ class VitalsTest {
             hit(s, 10, Damage.Kind.MELEE, 0);
             hit(s, 0, Damage.Kind.COLD, Status.CHILLED);
             assertTrue((s.run.player().status() & Status.CHILLED) != 0, "gets through the pause after a hit");
-            s.ticks(40);
+            s.ticks(46);
             hit(s, 0, Damage.Kind.COLD, Status.CHILLED);
             hit(s, 10, Damage.Kind.MELEE, 0);
             assertEquals(80, s.run.player().health(), "and starts no pause of its own");
@@ -157,12 +157,33 @@ class VitalsTest {
     }
 
     @Test
+    void oneBlastNeverTakesMoreThanAThird() {
+        try (Stage s = new Stage()) {
+            s.run.player().blast(new Blast((int) s.body().centerX(), (int) s.body().centerY(), 20, 0, 500, TargetGroup.FIRST_ENEMY, false));
+            assertEquals(70, s.run.player().health(), 0.01f);
+        }
+    }
+
+    @Test
+    void healthComesBackHalfWayWhenLeftAlone() {
+        try (Stage s = new Stage()) {
+            hit(s, 80, Damage.Kind.MELEE, 0);
+            s.ticks(230);
+            assertEquals(20, s.run.player().health(), 0.01f, "not at once");
+            s.ticks(130);
+            assertEquals(28, s.run.player().health(), 1);
+            s.ticks(900);
+            assertEquals(50, s.run.player().health(), 0.01f, "and no further than half");
+        }
+    }
+
+    @Test
     void ownExplosionsHurtLessAndPushAway() {
         try (Stage own = new Stage(); Stage foreign = new Stage()) {
             int x = (int) own.body().centerX() - 10;
             int y = (int) own.body().centerY();
-            own.run.player().blast(new Blast(x, y, 20, 0, 50, TargetGroup.PLAYER, false));
-            foreign.run.player().blast(new Blast(x, y, 20, 0, 50, TargetGroup.FIRST_ENEMY, false));
+            own.run.player().blast(new Blast(x, y, 20, 0, 30, TargetGroup.PLAYER, false));
+            foreign.run.player().blast(new Blast(x, y, 20, 0, 30, TargetGroup.FIRST_ENEMY, false));
             assertEquals(0.4f, (100 - own.run.player().health()) / (100 - foreign.run.player().health()), 0.01f);
             assertTrue(own.body().vx > 40);
         }

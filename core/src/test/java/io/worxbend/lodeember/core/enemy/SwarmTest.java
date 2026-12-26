@@ -20,8 +20,8 @@ class SwarmTest {
         try (Cave a = new Cave(1, Mat.STONE); Cave b = new Cave(4, Mat.STONE, 3, List.of())) {
             assertEquals(45, a.spawn("enm.borer", 600, Cave.FLOOR).health, 0.01f);
             Enemy e = b.spawn("enm.borer", 600, Cave.FLOOR);
-            assertEquals(45 * 1.8f * 1.6f, e.health, 0.01f);
-            assertEquals(1.5f, e.power);
+            assertEquals(45 * 1.35f * 1.6f, e.health, 0.01f);
+            assertEquals(1.25f, e.power);
         }
     }
 

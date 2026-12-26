@@ -76,6 +76,9 @@ public final class UiScenarios {
         SCREENS.put("ui-pause", "The pause menu");
         SCREENS.put("ui-leave", "What leaving costs");
         SCREENS.put("ui-briefing", "The board at the base");
+        SCREENS.put("ui-handbook", "How to play, first page");
+        SCREENS.put("ui-handbook-ores", "How to play, ores");
+        SCREENS.put("ui-first-shift", "What a newcomer reads before the first drop");
         SCREENS.put("ui-hearth", "Hearth panel");
         SCREENS.put("ui-vault", "Vault panel");
         SCREENS.put("ui-forge", "Forge panel");
@@ -125,6 +128,12 @@ public final class UiScenarios {
                     + " could not be made. Nothing of yours is lost.", new IllegalStateException("no route from biome.rootloam to biome.tar_hollows"),
                     () -> { });
             case "ui-records" -> over(services, new RecordsScreen(services, veteran()));
+            case "ui-handbook" -> over(services, new HandbookScreen(services, true));
+            case "ui-handbook-ores" -> over(services, new HandbookScreen(services, true, HandbookScreen.Page.ORES));
+            case "ui-first-shift" -> new LoadingScreen(services, RunSpec.first(seed), Profile.fresh(seed), (_, progress) -> {
+                progress.accept(0.6);
+                return slowly();
+            });
             case "ui-video" -> over(services, new SettingsScreen(services, "VIDEO"));
             case "ui-sound" -> over(services, new SettingsScreen(services, "SOUND"));
             case "ui-controls" -> over(services, new SettingsScreen(services, "CONTROLS"));

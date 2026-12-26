@@ -1,0 +1,208 @@
+package io.worxbend.lodeember.client.screen;
+
+import io.worxbend.lodeember.core.api.EnemyView;
+import io.worxbend.lodeember.core.api.GameEvent;
+import io.worxbend.lodeember.core.api.GateView;
+import io.worxbend.lodeember.core.api.Marker;
+import io.worxbend.lodeember.core.api.Prop;
+import io.worxbend.lodeember.core.api.RunPhase;
+import io.worxbend.lodeember.core.api.RunView;
+import io.worxbend.lodeember.core.meta.BuildingDef;
+import io.worxbend.lodeember.core.meta.Buildings;
+import io.worxbend.lodeember.core.phys.Body;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+
+/**
+ * Leads through the first expedition, game-design.md 17.1: one step at a time, what to do, how far along it is and where to
+ * go. It only looks on; whoever knows better runs ahead and the guide catches up.
+ */
+final class Guide {
+    /** Hints that say the same as a step. */
+    static final Set<String> TEACHES = Set.of("hint.move", "hint.drill", "hint.ore", "hint.shoot", "hint.gate", "hint.bag", "hint.upgrade",
+            "hint.wake", "hint.siege");
+    private static final int POCKET = 40;
+    private static final int KILLS = 3;
+    private static final int LOOK_EVERY = 6;
+
+    /** @param share how much is done, 0 to 1, or null if that cannot be said */
+    record Step(String title, String text, BooleanSupplier done, Supplier<Float> share, Supplier<Marker> where) {}
+
+    private final RunView run;
+    private final List<Step> steps = new ArrayList<>();
+    private final Step fight = new Step("Defend yourself", "They heard you. {FIRE} fires where you point. Keep moving", () -> false,
+            () -> killed() / (float) KILLS, () -> null);
+    private int at;
+    private int sinceStep = 1000;
+    private long tick;
+    private int kills;
+    private int dug;
+    private float flown;
+    private float lastY = Float.NaN;
+    private boolean powered;
+    private boolean banked;
+    private boolean bought;
+
+    Guide(RunView run) {
+        this.run = run;
+        add("Try your legs", "{LEFT} {RIGHT} walk. {JUMP} jumps: hold it to fly", () -> flown >= 40, () -> flown / 40, () -> null);
+        add("Into the mountain", "The shaft is beside the base. Drop in, and hold {JUMP} to brake", () -> depth() > 50, null,
+                () -> new Marker("guide", run.layout().shaftX(), run.layout().groundY()));
+        add("Drill", "Hold {DRILL} and point at the rock. You can dig anywhere", () -> dug >= 150, () -> dug / 150f, () -> null);
+        add("Fill your pockets", "Iron glints. Drill it and walk over the nuggets. Bring together " + POCKET + " ore",
+                () -> banked || powered || run.bag().used() >= POCKET, () -> run.bag().used() / (float) POCKET, () -> marker("objective"));
+        add("Wake a gate", "Gates take you home. {INTERACT} feeds it 20 ore. Out of ore? Stay close and it cranks", () -> powered || banked,
+                null, () -> gate(false));
+        add("Take it home", "{INTERACT} at the gate, choose the base, then step on the Vault pad. Until then death takes it all", () -> banked,
+                null, () -> home() ? prop("prop.vault_pad") : gate(true));
+        add("Spend it", "Upgrades last for good. {INTERACT} at the Medbay: more health in every expedition", () -> bought || !affordable() || depth() > 50,
+                null, () -> prop("bld.medbay"));
+        add("Finish the quota", "Go back down for the rest. The last piece wakes the Deep, so know your way home", () -> false,
+                () -> run.mission().progress01(), this::rest);
+        steps.add(new Step("Get out", "Lava climbs after you. Gates only crank now: stay close to one, or fly up the shaft",
+                () -> home() || run.phase() == RunPhase.SIEGE, null, () -> null));
+        steps.add(new Step("Start the Ascender", "{INTERACT} at the tall machine on the right. It needs time to charge",
+                () -> run.phase() == RunPhase.SIEGE, null, () -> prop("prop.ascender")));
+        steps.add(new Step("Hold the base", "They all come now. Stay between the walls until the Ascender is ready",
+                () -> run.phase() == RunPhase.SIEGE && run.siegeLeft() == 0, null, () -> null));
+        steps.add(new Step("Board it", "{INTERACT} at the Ascender. Everything in your bag comes along", () -> run.phase().ended(), null,
+                () -> prop("prop.ascender")));
+    }
+
+    /** A step of the time before the Deep wakes; once it is awake, nobody needs it any more. */
+    private void add(String title, String text, BooleanSupplier done, Supplier<Float> share, Supplier<Marker> where) {
+        steps.add(new Step(title, text, () -> done.getAsBoolean() || run.phase() == RunPhase.SURGE || run.phase() == RunPhase.SIEGE, share,
+                where));
+    }
+
+    List<Step> steps() {
+        List<Step> all = new ArrayList<>(steps);
+        all.add(fight);
+        return all;
+    }
+
+    void event(GameEvent event) {
+        switch (event) {
+            case GameEvent.Dug d -> dug += d.cells();
+            case GameEvent.EnemyKilled _ -> kills++;
+            case GameEvent.GatePowered _ -> powered = true;
+            case GameEvent.Banked _ -> banked = true;
+            case GameEvent.Acquired a -> bought |= !a.id().startsWith("up.");
+            default -> { }
+        }
+    }
+
+    /** Once per tick of the run. True when a step was just done. */
+    boolean tick() {
+        tick++;
+        sinceStep++;
+        Body b = run.player().body();
+        if (!Float.isNaN(lastY) && !b.onGround && b.y < lastY && run.player().anim().equals("fly")) {
+            flown += lastY - b.y;
+        }
+        lastY = b.y;
+        if (tick % LOOK_EVERY != 0) {
+            return false;
+        }
+        int was = at;
+        while (at < steps.size() && steps.get(at).done().getAsBoolean()) {
+            at++;
+        }
+        if (at != was) {
+            sinceStep = 0;
+        }
+        return at != was;
+    }
+
+    /** What to do now, or null when there is nothing left to teach. */
+    Step now() {
+        if (at >= steps.size()) {
+            return null;
+        }
+        return kills < KILLS && !home() && run.phase() == RunPhase.OBJECTIVE && enemyNear() ? fight : steps.get(at);
+    }
+
+    /** For example "3/12"; the fight comes when it comes and has no number. */
+    String count() {
+        return now() == fight ? "" : at + 1 + "/" + steps.size();
+    }
+
+    int sinceStep() {
+        return sinceStep;
+    }
+
+    private int killed() {
+        return kills;
+    }
+
+    private boolean home() {
+        return run.layout().inBase(run.player().body().centerX(), run.player().body().footY());
+    }
+
+    private int depth() {
+        return Math.round(run.player().body().footY()) - run.layout().groundY();
+    }
+
+    private boolean affordable() {
+        for (BuildingDef d : Buildings.ALL.all()) {
+            if (BuildingScreen.refusal(d, run.profile()) == null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean enemyNear() {
+        Body b = run.player().body();
+        for (EnemyView e : run.enemies()) {
+            if (Math.abs(e.body().centerX() - b.centerX()) < 200 && Math.abs(e.body().centerY() - b.centerY()) < 120) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Marker marker(String type) {
+        return run.markers().stream().filter(m -> m.type().equals(type)).findFirst().orElse(null);
+    }
+
+    private Marker prop(String type) {
+        for (Prop p : run.props()) {
+            if (p.type().equals(type)) {
+                return new Marker("guide", p.x(), p.y() - p.h());
+            }
+        }
+        return null;
+    }
+
+    /** The nearest gate down there, one with power or one without. */
+    private Marker gate(boolean withPower) {
+        Body b = run.player().body();
+        GateView best = null;
+        double least = Double.MAX_VALUE;
+        for (GateView g : run.gates()) {
+            double d = Math.hypot(g.x() - b.centerX(), g.y() - b.centerY());
+            if (!g.id().equals("gate.base") && !g.dead() && g.powered() == withPower && d < least) {
+                least = d;
+                best = g;
+            }
+        }
+        return best == null ? null : new Marker("guide", best.x(), best.y() - 30);
+    }
+
+    /** Down again: by gate if one has power, else by the shaft; then to the ore. */
+    private Marker rest() {
+        if (!home()) {
+            return marker("objective");
+        }
+        for (GateView g : run.gates()) {
+            if (g.id().equals("gate.base") && gate(true) != null) {
+                return new Marker("guide", g.x(), g.y() - 60);
+            }
+        }
+        return new Marker("guide", run.layout().shaftX(), run.layout().groundY());
+    }
+}

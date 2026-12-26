@@ -27,13 +27,14 @@ public final class PauseScreen extends UiScreen {
         int y = h * 70 / Canvas.H + 40;
         buttons.text("resume", "Resume", x, y, this::back);
         buttons.text("map", "Map", x, y + 16, () -> services.screens().push(new MapScreen(services, play, false)));
-        buttons.text("settings", "Settings", x, y + 32, () -> services.screens().push(new SettingsScreen(services)));
-        buttons.text("leave", "Leave the expedition", x, y + 48, () -> ask("Leave now?", "Leave", () -> {
+        buttons.text("handbook", "How to play", x, y + 32, () -> services.screens().push(new HandbookScreen(services, false)));
+        buttons.text("settings", "Settings", x, y + 48, () -> services.screens().push(new SettingsScreen(services)));
+        buttons.text("leave", "Leave the expedition", x, y + 64, () -> ask("Leave now?", "Leave", () -> {
             run.command(new Command.Abandon());
             services.screens().pop();
             services.screens().pop();
         }));
-        buttons.text("title", "Quit to the title", x, y + 64, () -> ask("Quit now?", "Quit", () -> {
+        buttons.text("title", "Quit to the title", x, y + 80, () -> ask("Quit now?", "Quit", () -> {
             run.command(new Command.Abandon());
             services.screens().show(new TitleScreen(services));
         }));

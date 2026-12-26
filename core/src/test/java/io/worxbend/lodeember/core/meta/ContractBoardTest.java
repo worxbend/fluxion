@@ -1,9 +1,13 @@
 package io.worxbend.lodeember.core.meta;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.worxbend.lodeember.core.api.RunSpec;
+import io.worxbend.lodeember.core.gen.Biomes;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -13,12 +17,36 @@ import org.junit.jupiter.api.Test;
 /** What the board promises, over many boards. */
 class ContractBoardTest {
     private static Profile at(int hearth, long seed) {
-        return Profile.fresh(seed).withBuildings(Map.of("bld.hearth", hearth)).withRunStarted();
+        return Profile.fresh(seed).withBuildings(Map.of("bld.hearth", hearth)).withRunStarted().withExtraction();
     }
 
     @Test
     void theFirstExpeditionIsFixed() {
         assertEquals(List.of(RunSpec.first(9)), ContractBoard.offers(Profile.fresh(9), 0));
+    }
+
+    @Test
+    void theFirstContractWaitsUntilItIsDone() {
+        Profile failedTwice = Profile.fresh(9).withRunStarted().withRunStarted();
+        List<RunSpec> board = ContractBoard.offers(failedTwice, 0);
+        assertEquals(3, board.size());
+        assertTrue(board.getFirst().firstRun() && !board.get(1).firstRun());
+        assertFalse(ContractBoard.offers(failedTwice.withExtraction(), 0).getFirst().firstRun());
+    }
+
+    @Test
+    void sideJobsAskForSomethingElseThatTheLayerHas() {
+        assertNull(SideJob.of(RunSpec.first(1)));
+        for (int tier = 1; tier <= 4; tier++) {
+            for (ContractTypes.Quota q : ContractTypes.quotas(tier)) {
+                for (long seed = 0; seed < 20; seed++) {
+                    SideJob side = SideJob.of(new RunSpec(seed, "msn.haul", tier, q.resourceId(), q.units(), 1, false));
+                    assertNotEquals(q.resourceId(), side.resourceId());
+                    int ore = Resources.ALL.get(side.resourceId()).ore();
+                    assertTrue(Biomes.BY_TIER.get(tier).veins().stream().anyMatch(v -> v.mat() == ore), side + " in tier " + tier);
+                }
+            }
+        }
     }
 
     @Test

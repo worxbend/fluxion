@@ -14,6 +14,7 @@ import io.worxbend.lodeember.core.gen.Biomes;
 import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.ResourceDef;
 import io.worxbend.lodeember.core.meta.Resources;
+import io.worxbend.lodeember.core.meta.SideJob;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -82,6 +83,15 @@ final class ContractCard implements Disposable {
         for (String line : PixelFont.wrap(objective(spec), inner)) {
             c.text(line, x + 6, row, ink);
             row += roomy ? PixelFont.LINE : 9;
+        }
+        SideJob side = SideJob.of(spec);
+        if (roomy && side != null) {
+            row += 3;
+            c.fill(x + 5, row - 2, 10, 10, Palette.BONE[1], 1);
+            c.glyph(Glyph.ofResource(side.resourceId()), x + 6, row - 1);
+            c.text("Side job: " + side.units(), x + 18, row, Palette.LEATHER[3]);
+        } else if (roomy && spec.firstRun()) {
+            c.text("With a guide", x + 6, row + 3, Palette.EMBER[2]);
         }
         float foot = y + h - (roomy ? 44 : 24);
         c.fill(x + 6, foot, inner, 1, Palette.BONE[2], 1);

@@ -48,6 +48,10 @@ final class Reactions {
             }
         }
 
+        // On what it cannot eat it dries up within seconds: spat acid would turn the bedrock of the base into a lake.
+        rule(Mat.ACID, Mat.BEDROCK, 3, Mat.AIR, KEEP, null);
+        rule(Mat.ACID, Mat.BUILT_METAL, 3, Mat.AIR, KEEP, null);
+
         rule(Mat.FIRE, Mat.WATER, 255, Mat.STEAM, KEEP, null);
         rule(Mat.FIRE, Mat.SAND, 60, Mat.AIR, KEEP, null);
         hot(Mat.FIRE, 40, 20, 30, Mat.AIR);

@@ -28,16 +28,16 @@ public final class ContractTypes {
 
     /** More than a bag holds, so that a haul takes a trip home or two. */
     private static final List<List<Quota>> HAUL = List.of(
-            List.of(new Quota("res.iron", 240), new Quota("res.coal", 180)),
-            List.of(new Quota("res.blastspar", 160), new Quota("res.gold", 150)),
-            List.of(new Quota("res.rimeglass", 200), new Quota("res.gold", 160)),
-            List.of(new Quota("res.ember", 110)));
+            List.of(new Quota("res.iron", 300), new Quota("res.coal", 220)),
+            List.of(new Quota("res.blastspar", 190), new Quota("res.gold", 180)),
+            List.of(new Quota("res.rimeglass", 220), new Quota("res.gold", 190)),
+            List.of(new Quota("res.ember", 120)));
 
     /** Molten gold cells the crucible needs, by tier; none at tier 1. */
     private static final int[] CRUCIBLE_CELLS = {0, 900, 1200, 1400};
 
-    private static final List<BoilerNeeds> BOILERS = List.of(new BoilerNeeds(8, 200, 30), new BoilerNeeds(12, 300, 35),
-            new BoilerNeeds(12, 300, 40), new BoilerNeeds(14, 350, 45));
+    private static final List<BoilerNeeds> BOILERS = List.of(new BoilerNeeds(8, 200, 20), new BoilerNeeds(12, 300, 24),
+            new BoilerNeeds(12, 300, 30), new BoilerNeeds(14, 350, 36));
 
     /** Factor on resource rewards, by Hazard level 1 to 3. */
     private static final float[] HAZARD_REWARD = {1, 1.4f, 1.8f};

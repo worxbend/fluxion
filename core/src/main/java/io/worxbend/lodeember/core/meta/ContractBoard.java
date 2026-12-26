@@ -35,7 +35,12 @@ public final class ContractBoard {
         List<RunSpec> board = new ArrayList<>();
         // A stream per slot, so choosing a tier for the last one leaves the others as they are.
         Rng first = Rng.of(seed, "board.0");
-        board.add(top == 4 ? spec(seed, 0, QUEEN, 4, first) : spec(seed, 0, special(top, first), top, first));
+        if (profile.novice()) {
+            // Nobody has to learn on a contract meant for those who know: the first one waits until it is done.
+            board.add(RunSpec.first(seed));
+        } else {
+            board.add(top == 4 ? spec(seed, 0, QUEEN, 4, first) : spec(seed, 0, special(top, first), top, first));
+        }
         Rng second = Rng.of(seed, "board.1");
         board.add(spec(seed, 1, HAUL, second.between(1, top), second));
         Rng third = Rng.of(seed, "board.2");

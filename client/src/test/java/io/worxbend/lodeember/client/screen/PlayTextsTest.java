@@ -167,6 +167,45 @@ class PlayTextsTest {
         assertNotEquals(before, Rich.width(bindings, "{INTERACT} opens"));
     }
 
+    @Test
+    void theGuideFitsAndFollowsThePlayer() {
+        Bindings bindings = new Bindings();
+        Guide fresh = new Guide(real);
+        for (Guide.Step s : fresh.steps()) {
+            List<String> lines = Rich.wrap(bindings, s.text(), 134);
+            assertTrue(lines.size() <= 5, s.title() + " takes " + lines.size() + " lines");
+            for (String line : lines) {
+                assertTrue(Rich.width(bindings, line) <= 134, line);
+            }
+        }
+        assertEquals("Try your legs", fresh.now().title());
+        // Somebody who starts by banking ore needs no word about drilling and gates.
+        Guide quick = new Guide(new Staged(real).with("phase", io.worxbend.lodeember.core.api.RunPhase.SIEGE).with("siegeLeft", 40f).run());
+        for (int i = 0; i < 12; i++) {
+            quick.tick();
+        }
+        assertEquals("Hold the base", quick.now().title());
+    }
+
+    @Test
+    void theHandbookFitsLargeText() {
+        Bindings bindings = new Bindings();
+        for (HandbookScreen.Page p : HandbookScreen.Page.values()) {
+            for (HandbookScreen.Entry e : p.entries) {
+                Rich.wrap(bindings, e.text(), 252).forEach(l -> assertTrue(Rich.width(bindings, l) <= 252, l));
+            }
+        }
+    }
+
+    @Test
+    void aLossComesWithAdvice() {
+        var failed = io.worxbend.lodeember.core.api.RunPhase.FAILED;
+        assertTrue(SummaryScreen.advice(failed, RunSpec.first(1), 0, Map.of(), 45).startsWith("Bank earlier"));
+        assertTrue(SummaryScreen.advice(failed, RunSpec.first(1), 60, Map.of("res.iron", 60, "res.coal", 20), 5).startsWith("You can afford"));
+        assertNull(SummaryScreen.advice(io.worxbend.lodeember.core.api.RunPhase.EXTRACTED, new RunSpec(1, "msn.haul", 2, "res.gold", 3, 1, false), 9,
+                Map.of(), 0));
+    }
+
     private static void ticks(Hints h, int n) {
         for (int i = 0; i < n; i++) {
             h.tick();

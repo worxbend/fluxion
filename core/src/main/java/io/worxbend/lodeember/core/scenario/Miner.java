@@ -449,7 +449,7 @@ final class Miner implements Scenario.Script {
     private boolean hot(float x, float y) {
         for (int k = 0; k < 24; k += 4) {
             int m = run.world().mat((int) x, (int) y + k);
-            if (Materials.is(m, Materials.HOT)) {
+            if (Materials.is(m, Materials.HOT) || m == Mat.ACID) {
                 return true;
             }
             if (Materials.blocks(m)) {

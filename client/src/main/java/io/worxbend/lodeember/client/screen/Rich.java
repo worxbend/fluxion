@@ -67,6 +67,23 @@ final class Rich {
         }
     }
 
+    /** Lines no wider than asked, as far as single words allow. */
+    static List<String> wrap(Bindings bindings, String text, int width) {
+        List<String> lines = new ArrayList<>();
+        String line = "";
+        for (String word : text.split(" ")) {
+            String longer = line.isEmpty() ? word : line + " " + word;
+            if (!line.isEmpty() && width(bindings, longer) > width) {
+                lines.add(line);
+                line = word;
+            } else {
+                line = longer;
+            }
+        }
+        lines.add(line);
+        return lines;
+    }
+
     static void centered(Canvas c, Bindings bindings, String text, float x, float y, int rgb) {
         draw(c, bindings, text, x - width(bindings, text) / 2f, y, rgb);
     }

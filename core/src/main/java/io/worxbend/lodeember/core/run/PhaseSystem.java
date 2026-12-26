@@ -9,6 +9,7 @@ import io.worxbend.lodeember.core.api.Prop;
 import io.worxbend.lodeember.core.api.RunContext;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.meta.ContractTypes;
+import io.worxbend.lodeember.core.meta.SideJob;
 import java.util.List;
 import java.util.Map;
 
@@ -18,11 +19,16 @@ final class PhaseSystem {
     /** For a player who was at home already and had no climb. */
     private static final float LONG_CHARGE = 100;
     private static final float LEAVE_HOLD = 2;
+    /** The first expedition leaves the player alone until some ore is in the bag, but not for ever. */
+    private static final float GRACE = 120;
+    private static final int FIRST_POCKET = 15;
 
     private final Expedition run;
     private final Tide tide;
     private RunPhase phase = RunPhase.BRIEF;
     private float charge;
+    /** Seconds the first expedition stays quiet at most. */
+    private float grace;
     private float leaving;
     /** The mission crate: weightless, not to be spent, lost only by death. */
     private String crateOre;
@@ -74,7 +80,11 @@ final class PhaseSystem {
         }
         if (phase == RunPhase.DEPLOY && !run.atBase()) {
             enter(RunPhase.OBJECTIVE);
-            run.director().mode(Director.Mode.CYCLE);
+            grace = run.spec().firstRun() ? GRACE : 0;
+            threaten();
+        } else if (phase == RunPhase.OBJECTIVE && grace > 0) {
+            grace = learnt() ? 0 : grace - RunContext.DT;
+            threaten();
         }
         if ((phase == RunPhase.DEPLOY || phase == RunPhase.OBJECTIVE) && run.contract().complete()) {
             wakeTheDeep();
@@ -83,6 +93,17 @@ final class PhaseSystem {
             charge = Math.max(0, charge - RunContext.DT);
         }
         leaveEarly();
+    }
+
+    /** A newcomer has filled a pocket: time for company. */
+    private boolean learnt() {
+        return run.bag().used() >= FIRST_POCKET || run.bank().broughtHome() > 0;
+    }
+
+    private void threaten() {
+        if (grace <= 0) {
+            run.director().mode(Director.Mode.CYCLE);
+        }
     }
 
     private void wakeTheDeep() {
@@ -117,6 +138,10 @@ final class PhaseSystem {
             bringCrate();
             run.base().deposit();
             reward = ContractTypes.reward(run.spec());
+            SideJob side = SideJob.of(run.spec());
+            if (side != null && run.contractView().sideDone() >= side.units()) {
+                reward = reward.plus(side.pay());
+            }
             seals = ContractTypes.seals(run.spec());
             run.bank().change(run.profile().withExtraction());
             run.bank().reward(reward, seals);
@@ -188,6 +213,6 @@ final class PhaseSystem {
     }
 
     int hiddenState() {
-        return (tide.hiddenState() * 31 + Float.floatToIntBits(leaving)) * 31 + crateUnits;
+        return ((tide.hiddenState() * 31 + Float.floatToIntBits(grace)) * 31 + Float.floatToIntBits(leaving)) * 31 + crateUnits;
     }
 }

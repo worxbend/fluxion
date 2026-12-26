@@ -55,23 +55,24 @@ Feel rules: input acts on the next tick; loose powder up to 6 px deep is walked 
 
 | Stat | Value |
 |---|---|
-| Health | 100; no passive regeneration |
-| Hurt invulnerability | 0.6 s against hits; damage from materials ignores it |
+| Health | 100. Second wind: after 4 s without damage it comes back at 4 per second, up to half of the maximum |
+| Worst blast | one explosion takes at most 30% of maximum health |
+| Hurt invulnerability | 0.75 s against hits; damage from materials ignores it |
 | Air | 8 s with the head cell in liquid, powder, smoke or methane, then 8 damage/s; refills in 1.5 s |
 | Pickup radius | 28 for nuggets and glimmer |
 | Headlamp | radius 130 full light, fades out by 200; explored cells stay dimly visible |
 | Bag | 100 units (all resources weigh 1, except Em 2 and Hs 0) |
-| Healing | base (section 9), glow-cap plants (+12 each, 14 placed per biome), upgrades |
+| Healing | base (section 9), glow-cap plants (+20 each, 14 placed per biome), upgrades |
 
 ### 2.3 Status effects
 
 | Id | Cause | Effect | Ends |
 |---|---|---|---|
-| `fx.burning` | fire, lava, ember | 6 damage/s, ignites flammable cells touched | 3 s, or at once in water; the player takes 60% of it |
+| `fx.burning` | fire, lava, ember | 6 damage/s, ignites flammable cells touched | 3 s, or at once in water; the player takes 60% of it, 45% of the doubled rate while oiled |
 | `fx.oiled` | touching oil | burning lasts and hurts x2 | 8 s, or water |
 | `fx.wet` | water | fire immunity for 1 s; arc damage taken and dealt x1.5 | 5 s |
 | `fx.chilled` | cryo, rimeglass burst, cold water in T3 | speed -35%, fuel regen -50% | 3 s, or near fire |
-| `fx.corroded` | acid | 10 damage/s while touching | 0.5 s after contact |
+| `fx.corroded` | acid | 10 damage/s while touching; the player takes 40% of it | 0.5 s after contact |
 | `fx.frozen` | enemies only, chilled for 2 s in total | cannot act, takes x1.5 damage | 2 s |
 
 Effects apply to player and enemies alike unless stated.
@@ -103,7 +104,7 @@ Each entry is behaviour the simulation must provide. The technical design owns r
 | `mat.ash` | powder | 0.2 | burnt remains; light |
 | `mat.water` | liquid | - | douses fire; meets lava: basalt + steam; conducts arc |
 | `mat.oil` | liquid | - | floats on water; burns 2 s per cell and spreads fast |
-| `mat.acid` | liquid | - | eats solids except obsidian, quartz, bedrock and built metal; 1 acid cell removes about 2 cells |
+| `mat.acid` | liquid | - | eats solids except obsidian, quartz, bedrock and built metal; 1 acid cell removes about 2 cells; dries up within seconds on bedrock and built metal |
 | `mat.lava` | liquid | - | slow; ignites, melts ice and gold; 40 damage/s on contact |
 | `mat.cryo` | liquid | - | freezes water to ice and lava to obsidian; boils off in 6 s |
 | `mat.molten_gold` | liquid | - | flows at half water speed; 20 damage/s; sets to `mat.gold` after 12 s away from heat |
@@ -207,11 +208,11 @@ The board at the Hearth shows 3 contracts, rerolled after every expedition. High
 
 | Parameter | T1 | T2 | T3 | T4 |
 |---|---|---|---|---|
-| Haul: ore and quota (pick one) | 240 Fe or 180 Co | 160 Bs or 150 Au | 200 Rg or 160 Au | 110 Em |
+| Haul: ore and quota (pick one) | 300 Fe or 220 Co | 190 Bs or 180 Au | 220 Rg or 190 Au | 120 Em |
 | Haul: guaranteed supply in the biome | 3x quota | 3x | 3x | 3x |
 | Crucible: molten gold cells needed | - | 900 | 1200 | 1400 |
 | Crucible: guaranteed gold cells in the biome | - | 2.5x | 2.5x | 2.5x |
-| Boilers: coal each / water cells each / hold time | 8 / 200 / 30 s | 12 / 300 / 35 s | 12 / 300 / 40 s | 14 / 350 / 45 s |
+| Boilers: coal each / water cells each / hold time | 8 / 200 / 20 s | 12 / 300 / 24 s | 12 / 300 / 30 s | 14 / 350 / 36 s |
 | Reward | 40 Fe, 20 Co | 40 Fe, 25 Au, 15 Bs | 50 Fe, 30 Au, 25 Rg | 60 Fe, 30 Au, 25 Em |
 
 - **Haul.** The quota is more than a bag holds, so it takes a trip home or two (measured: the first quotas of 45 to 90 units were met within a minute). On reaching the quota, that amount is sealed into a mission crate in the bag: weightless, cannot be spent, lost only by death. Boarding the Ascender puts it in the bank: the guild pays for the work and lets you keep the ore. Anything already banked counts, and is not taken from the bank.
@@ -219,26 +220,28 @@ The board at the Hearth shows 3 contracts, rerolled after every expedition. High
 - **Boilers.** Three sites, 350 to 900 px apart, each with a water pocket of at least 900 cells within 120 px. Water may be siphoned or simply dug a channel for: any water reaching the tank counts. A loaner siphon is issued as in The Pour. Coal may be replaced by twice as much of any other ore. While the player is within 60 px the boiler also condenses 4 cells/s by itself, 10 when too little water is left around it. During the hold the director runs a surge (section 10) and the player must stay within 100 px; leaving pauses progress, never resets it. The boiler has 300 health and loses the melee damage of every enemy that touches it; at 0 it stalls and needs 3 s of drill contact to repair.
 - **Queen.** See section 8.2. Drops 1 Hs and 40 Em.
 
-**First expedition** is fixed: `msn.haul`, 120 Fe, T1, gentle director (budget x0.6), seed with the first gate within 300 px of the shaft.
+**Side job.** Every contract but the first also names a little of another ore of its layer (T1 90 Fe or 60 Co; T2 110 Fe, 50 Au or 50 Bs; T3 60 Au, 60 Rg or 120 Fe; T4 60 Au or 35 Em). Carried and banked both count; it adds 75% of the contract's resource reward, only on extraction. It exists so that the length of a run is the player's choice: whoever is strong stays longer.
+
+**First expedition** is fixed: `msn.haul`, 120 Fe, T1, gentle director (budget x0.6), seed with the first gate within 300 px of the shaft. The director waits until 15 units are in the bag, 120 s at most. The Vault holds 20 Co from the start, so that the first bag of iron pays for the Medbay. Until a contract has been completed, this one stays the first card on the board.
 
 **Hazard levels** (chosen on the board): Hazard 1 always; 2 opens at Hearth 3; 3 opens on the first boss kill. Enemy health x1 / 1.3 / 1.6, director budget x1 / 1.25 / 1.5, resource rewards x1 / 1.4 / 1.8. Beating the boss at Hazard 3 shows the ending card; play continues.
 
 ## 8. Enemies
 
-Final health = base x (1 + 0.05 x threat minute) x tier factor (1 / 1.25 / 1.5 / 1.8) x Hazard factor. Damage = base x (1 / 1.15 / 1.3 / 1.5) by tier. Cost is the director price, and also the glimmer dropped.
+Final health = base x (1 + 0.05 x threat minute) x tier factor (1 / 1.1 / 1.2 / 1.35) x Hazard factor. Damage = base x (1 / 1.05 / 1.15 / 1.25) by tier. These follow what the Forge and the Medbay give by then; steeper factors (measured: 1.25 / 1.5 / 1.8) made an upgraded player weaker than a new one. Cost is the director price, and also the glimmer dropped.
 
 ### 8.1 Roster
 
 | Id | Name | Tiers | Health | Speed | Damage | Cost | Size |
 |---|---|---|---|---|---|---|---|
-| `enm.skitterling` | Skitterling | T1 to T4 | 14 | 80 | 5 bite, every 0.8 s | 1 | 8 x 6 |
-| `enm.borer` | Borer | T1 to T4 | 45 | 55 (30 in rock) | 14 lunge | 3 | 12 x 10 |
-| `enm.cindertick` | Cindertick | T1, T2, T4 | 20 | 95 | 22 blast, radius 14 | 2 | 8 x 7 |
+| `enm.skitterling` | Skitterling | T1 to T4 | 14 | 80 | 4 bite, every 0.8 s | 1 | 8 x 6 |
+| `enm.borer` | Borer | T1 to T4 | 45 | 55 (30 in rock) | 11 lunge | 3 | 12 x 10 |
+| `enm.cindertick` | Cindertick | T1, T2, T4 | 20 | 95 | 18 blast, radius 14 | 2 | 8 x 7 |
 | `enm.gasbag` | Gasbag | T1, T2 | 30 | 28, flies | 0 | 2 | 14 x 14 |
 | `enm.spitter` | Sludge Spitter | T2, T3 | 40 | 45 | 10 + acid | 4 | 12 x 12 |
-| `enm.rimeback` | Rimeback | T3 | 110 | 40 | 18 slam | 6 | 20 x 14 |
-| `enm.magmaw` | Magmaw | T4 | 90 | 70, 130 in lava | 16 + burning | 6 | 24 x 10 |
-| `enm.lodeback` | Lodeback (elite) | T1 to T4 | 260 | 35 | 24 charge | 15 | 28 x 22 |
+| `enm.rimeback` | Rimeback | T3 | 100 | 40 | 16 slam | 6 | 20 x 14 |
+| `enm.magmaw` | Magmaw | T4 | 90 | 70, 130 in lava | 14 + burning | 6 | 24 x 10 |
+| `enm.lodeback` | Lodeback (elite) | T1 to T4 | 240 | 35 | 18 charge | 15 | 28 x 22 |
 
 | Id | Behaviour | Terrain interaction | Counterplay |
 |---|---|---|---|
@@ -304,8 +307,8 @@ Hearth also needs total Seals earned: **level 2: 2, level 3: 6, level 4: 12, lev
 
 The threat clock starts when the player first leaves the safe zone and runs until the end, paused only by menus.
 
-- **Budget** per minute m (from 0): `30 + 8 x m` points up to minute 15, then x1.15 compounding per further minute. Multiplied by the Hazard factor.
-- **Cycle of 90 s**: Lull 35 s (30% of the budget), Build 30 s (30%), **Surge** 25 s (40%, with a horn, screen-edge pulse and drums). The first 20 s of a run are free of spawns. (Measured with the first values, 20 + 7 x m and 45 s: a first contract had 16 to 38 kills before the siege and nobody in view more than half of the time.)
+- **Budget** per minute m (from 0): `28 + 3.5 x m` points up to minute 15, then x1.15 compounding per further minute. Multiplied by the Hazard factor.
+- **Cycle of 90 s**: Lull 35 s (30% of the budget), Build 30 s (30%), **Surge** 25 s (40%, with a horn, screen-edge pulse and drums). The first 20 s of a run are free of spawns. (Measured with 30 + 8 x m: a player without luck met a wall at minute 4 to 5 in every tier. (Measured with the first values, 20 + 7 x m and 45 s: a first contract had 16 to 38 kills before the siege and nobody in view more than half of the time.)
 - **Spawn mix** by the player's current biome, as weights:
 
 | Tier | skitterling | borer | cindertick | gasbag | spitter | rimeback | magmaw |
@@ -325,7 +328,7 @@ The threat clock starts when the player first leaves the safe zone and runs unti
 
 | Minute | 0 | 3 | 6 | 9 | 12 | 15 | 18 |
 |---|---|---|---|---|---|---|---|
-| Points per minute | 30 | 54 | 78 | 102 | 126 | 150 | 228 |
+| Points per minute | 28 | 38 | 49 | 60 | 70 | 80 | 122 |
 | Intended feeling | explore | alert | busy | pressed | hunted | leave now | losing |
 
 ## 11. Weapons
@@ -428,7 +431,7 @@ The game pauses and offers 3 different upgrades. Rarity weights: common 60, rare
 Run states: `BRIEF -> DEPLOY -> OBJECTIVE -> SURGE -> SIEGE -> EXTRACTED`, with `FAILED` and `ABANDONED` as the other ends. If the player is already in the safe zone when the objective completes, SURGE is skipped and the siege needs 100 s instead of 75.
 
 1. **Warning.** At 80% of the objective the ground rumbles and the HUD says "Finishing this will wake the Deep". The player decides when to finish.
-2. **Surge** (`evt.surge`). All gates lose power. They can be restarted only by cranking, with the Gatehouse crank time. The director switches to permanent Build at x1.3.
+2. **Surge** (`evt.surge`). All gates lose power. They can be restarted only by cranking, with the Gatehouse crank time. The director switches to permanent Build at x1.1.
 3. **Ember tide** (`evt.ember_tide`). A lava front starts at y = min(6000, player y + 700). It waits max(10, 40 - gap / 22) seconds, where gap is its distance to the player, so the player always has at least 40 s where they stand. Then it rises 22 px/s and stops at y = 640. Submerged gates are dead. The front is drawn as a glow with falling ash well before it arrives. Contact counts as lava. Climbing by jetpack beats it on an open route; stopping to drill basalt does not.
 4. **Siege** (`evt.siege`). At the base, start the Ascender with E. It charges for 75 s while the safe zone is down. Director budget: 1.25x the current rate, at least 100 points in total, using the spawn mix and tier factors of the contract's tier, from both sides of the surface and from below. The player has to survive and stay, not clear the field. Ramparts and the player's own structures matter here; the bank may pay for structures. Leaving the 420 px base pauses the charge.
 5. **Extraction.** Board (E). The bag is banked, the reward and Seals are paid, and the summary shows ore by method (drilled, melted, blasted, lost to fire), kills and the seed.
@@ -459,7 +462,13 @@ Expeditions are not resumable in the first build. The save is written on every b
 | Heartstone spent or missed | the queen contract is always on the board while Hearth is 4 or higher |
 | Save damage | previous save is kept as a backup and loaded if the main one fails to parse |
 
-## 17. Onboarding hints
+## 17. Onboarding
+
+### 17.1 The guide
+
+On the first expedition a panel under the contract shows one step at a time, with a bar where progress can be counted and one arrow to where it is done; all other arrows are hidden. Steps: legs, shaft, drill, 40 ore, gate, bank, Medbay, quota, flight, Ascender, siege, boarding. "Defend yourself" interrupts them while an enemy is near and fewer than 3 have died. The guide only looks on: steps that are already done, or no longer matter, are skipped. Switching hints off switches it off. Before the first drop the loading screen shows four lines and waits for a key. After a loss the summary gives one piece of advice. The handbook (`HandbookScreen`) is on the title and in the pause menu.
+
+### 17.2 Hints
 
 A hint has 15 s of screen time per run, then makes room for the next.
 

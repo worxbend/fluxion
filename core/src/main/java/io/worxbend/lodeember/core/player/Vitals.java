@@ -18,14 +18,23 @@ import java.util.Arrays;
 
 /** Health, air, effects, the rock shield and revives, by game-design.md 2.2 and 2.3. */
 final class Vitals {
-    static final float HIT_PAUSE = 0.6f;
+    static final float HIT_PAUSE = 0.75f;
     static final float DROWN = 8;
+    /** Out of trouble for this long, the player gets back on their feet: up to this share of health, this much a second. */
+    static final float SECOND_WIND_AFTER = 4;
+    static final float SECOND_WIND_SHARE = 0.5f;
+    static final float SECOND_WIND = 4;
     static final int CAVE_IN_CELLS = 30;
     static final float CAVE_IN = 20;
     static final int CELLS_PER_BARRIER = 200;
     static final int MAX_BARRIER = 25;
     /** Burning or corroding on after leaving the flames or the acid hurts a player less than it hurts an enemy. */
     private static final float AFTERBURN = 0.6f;
+    private static final float ACID_SHARE = 0.4f;
+    /** Oil doubles how fast others burn, and makes it half as bad again for the player. */
+    private static final float OIL_RELIEF = 0.75f;
+    /** No single blast takes more than this share of full health: bad luck may hurt, but it needs a second mistake to kill. */
+    private static final float WORST_BLAST = 0.3f;
     private static final float AIR_REFILL = 1.5f;
     private static final float EMBER_HEART_FLOOR = 15;
     private static final float REVIVE_HEALTH = 0.4f;
@@ -45,6 +54,8 @@ final class Vitals {
     /** Ticks since the last hit, for the hurt pose. */
     int sinceHit = 1000;
     private float air;
+    /** Seconds since anything hurt. */
+    private float unhurt;
     /** Seconds after a revive in which nothing hurts at all. */
     private float grace;
     private int revived;
@@ -78,11 +89,20 @@ final class Vitals {
         if (body.touches(Mat.WATER) && ctx.layout().tierAt((int) body.centerX(), (int) body.centerY()) == 3) {
             effects.apply(Status.CHILLED);
         }
+        secondWind(dt);
         materials(dt);
         breathe(dt);
         caveIn();
         spreadFire();
         report(dt);
+    }
+
+    private void secondWind(float dt) {
+        unhurt += dt;
+        float goal = SECOND_WIND_SHARE * ctx.stats().get(Stat.MAX_HEALTH);
+        if (unhurt >= SECOND_WIND_AFTER && health < goal && !dead()) {
+            health = Math.min(goal, health + SECOND_WIND * dt);
+        }
     }
 
     private void materials(float dt) {
@@ -93,8 +113,8 @@ final class Vitals {
         if (mat != Mat.STEAM || ctx.stats().rank("up.iron_lungs") == 0) {
             wear(effects.contactDamage() * (hot ? fireTaken : 1), Damage.Kind.FIRE);
         }
-        wear(effects.acidDamage() * AFTERBURN, Damage.Kind.ACID);
-        float burn = effects.burnDamage() * AFTERBURN * fireTaken;
+        wear(effects.acidDamage() * ACID_SHARE, Damage.Kind.ACID);
+        float burn = effects.burnDamage() * AFTERBURN * (effects.has(Status.OILED) ? OIL_RELIEF : 1) * fireTaken;
         if (ctx.stats().rank("up.ember_heart") > 0) {
             burn = Math.min(burn, barrier + Math.max(0, health - EMBER_HEART_FLOOR));
         }
@@ -202,10 +222,12 @@ final class Vitals {
         float dy = body.centerY() - b.y();
         float d = Math.max(1, (float) Math.sqrt(dx * dx + dy * dy));
         float push = BLAST_PUSH * share / d;
-        hit(new Damage(b.damage() * share * own, Damage.Kind.BLAST, b.source(), dx * push, dy * push, 0, 0));
+        float worst = WORST_BLAST * ctx.stats().get(Stat.MAX_HEALTH);
+        hit(new Damage(Math.min(worst, b.damage() * share * own), Damage.Kind.BLAST, b.source(), dx * push, dy * push, 0, 0));
     }
 
     private void lose(float amount) {
+        unhurt = 0;
         float held = Math.min(barrier, amount);
         barrier -= held;
         health = Math.max(0, health - (amount - held));

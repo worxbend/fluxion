@@ -124,6 +124,7 @@ public final class Expedition implements Run, RunContext {
         blasts = new BlastQueue(this);
         targets = new TargetRouter(player, structures, swarm);
         events.on(GameEvent.EnemyKilled.class, _ -> kills++);
+        base.welcome();
         base.outfit();
         player.teleport(layout.baseX(), layout.groundY());
     }
@@ -245,6 +246,10 @@ public final class Expedition implements Run, RunContext {
 
     GateSystem gateSystem() {
         return gates;
+    }
+
+    MissionSystem contractView() {
+        return mission;
     }
 
     Contract contract() {

@@ -3,8 +3,10 @@ package io.worxbend.lodeember.client.screen;
 import io.worxbend.lodeember.client.app.Screen;
 import io.worxbend.lodeember.client.app.Services;
 import io.worxbend.lodeember.client.gfx.Canvas;
+import io.worxbend.lodeember.client.gfx.Glyph;
 import io.worxbend.lodeember.client.gfx.Palette;
 import io.worxbend.lodeember.client.gfx.PixelFont;
+import io.worxbend.lodeember.client.input.Action;
 import io.worxbend.lodeember.client.input.InputState;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.gen.LayeredWorldGen;
@@ -37,6 +39,16 @@ public final class LoadingScreen implements Screen {
     private volatile double progress;
     private boolean handedOver;
     private float shown;
+    /** The first time there is something to read, and the run waits for the reader. */
+    private final boolean briefing;
+    private boolean read;
+
+    private static final Glyph[] BRIEF_GLYPHS = {Glyph.VEIN, Glyph.HOME, Glyph.CHECK, Glyph.SEAL};
+    private static final String[] BRIEF = {
+            "Dig for ore. The mountain is new every time.",
+            "Carry it home. What is in your bag is lost if you die.",
+            "Build up the base. That stays, whatever happens.",
+            "Fill the quota, then get out before the lava gets you."};
 
     public LoadingScreen(Services services, RunSpec spec, Profile profile) {
         this(services, spec, profile, new LayeredWorldGen());
@@ -46,6 +58,7 @@ public final class LoadingScreen implements Screen {
         this.services = services;
         this.spec = spec;
         this.profile = profile;
+        briefing = spec.firstRun() && profile.runs() == 0;
         RunSetup setup = new RunSetup(spec, profile, services.saves(), gen);
         run = CompletableFuture.supplyAsync(() -> Expedition.start(setup, p -> progress = p));
         services.audio().music("mus.title", 0);
@@ -54,7 +67,8 @@ public final class LoadingScreen implements Screen {
     @Override
     public void tick(InputState in) {
         shown += ((float) progress - shown) * 0.2f;
-        if (!run.isDone()) {
+        read |= in.pressed(Action.CONFIRM) || in.clicked();
+        if (!run.isDone() || briefing && !run.isCompletedExceptionally() && !read) {
             return;
         }
         handedOver = true;
@@ -73,6 +87,10 @@ public final class LoadingScreen implements Screen {
         c.dim(Palette.INK[0], 1);
         float middle = c.w() / 2f;
         int y = c.h() / 2;
+        if (briefing) {
+            brief(c, middle, y);
+            return;
+        }
         c.textCentered("Digging out a mountain", middle, y - 26, Palette.BONE[5], 2);
         c.textCentered(ContractTypes.ALL.get(spec.contractId()).name() + ", seed " + spec.seed(), middle, y - 4, Palette.BONE[3], 1);
         c.bar(middle - 70, y + 10, 140, 3, shown, Palette.EMBER);
@@ -80,6 +98,27 @@ public final class LoadingScreen implements Screen {
         for (String line : PixelFont.wrap(TIPS[(int) Long.remainderUnsigned(spec.seed(), TIPS.length)], c.w() - 40)) {
             c.textCentered(line, middle, row, Palette.BRASS[4], 1);
             row += PixelFont.LINE;
+        }
+    }
+
+    private void brief(Canvas c, float middle, int y) {
+        c.textCentered("Your first shift", middle, y - 74, Palette.EMBER[5], 2);
+        int w = Math.min(300, c.w() - 30);
+        int left = Math.round(middle - w / 2f);
+        int row = y - 44;
+        for (int i = 0; i < BRIEF.length; i++) {
+            c.glyph(BRIEF_GLYPHS[i], left, row);
+            for (String line : PixelFont.wrap(BRIEF[i], w - 18)) {
+                c.text(line, left + 18, row, Palette.BONE[4]);
+                row += PixelFont.LINE;
+            }
+            row += 5;
+        }
+        c.textCentered("A guide in the top right corner leads you through", middle, row + 4, Palette.BRASS[4], 1);
+        if (run.isDone()) {
+            Rich.centered(c, services.bindings(), "{CONFIRM} or click to go down", middle, row + 24, Palette.BONE[5]);
+        } else {
+            c.bar(middle - 70, row + 27, 140, 3, shown, Palette.EMBER);
         }
     }
 

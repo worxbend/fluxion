@@ -76,8 +76,9 @@ public final class TitleScreen extends UiScreen {
         int y = Math.round(h * 0.52f);
         item(x, y, 0, "Play", () -> services.screens().show(play(services)));
         item(x, y, 1, "Upgrades and records", () -> services.screens().push(new RecordsScreen(services, services.saves().load().profile())));
-        item(x, y, 2, "Settings", () -> services.screens().push(new SettingsScreen(services)));
-        item(x, y, 3, "Quit", () -> Gdx.app.exit());
+        item(x, y, 2, "How to play", () -> services.screens().push(new HandbookScreen(services, true)));
+        item(x, y, 3, "Settings", () -> services.screens().push(new SettingsScreen(services)));
+        item(x, y, 4, "Quit", () -> Gdx.app.exit());
     }
 
     private void item(int x, int y, int row, String text, Runnable action) {

@@ -52,6 +52,7 @@ final class Hints {
     private final Consumer<String> learned;
     private final List<Hint> hints = new ArrayList<>();
     private final Set<Integer> oreNear = new HashSet<>();
+    private Set<String> silent = Set.of();
     private long tick;
     private float flown;
     private float lastY = Float.NaN;
@@ -162,6 +163,11 @@ final class Hints {
         }
     }
 
+    /** Tips the guide already gives are followed, but not shown. */
+    void leaveOut(Set<String> ids) {
+        silent = ids;
+    }
+
     /** The tip to show now, with keys as {@code {ACTION}}, or null. */
     String current() {
         Hint now = showing();
@@ -170,7 +176,7 @@ final class Hints {
 
     private Hint showing() {
         for (Hint h : hints) {
-            if (!h.finished && h.shown < AIRTIME && tick - h.wanted < LINGER && h.wanted >= 0) {
+            if (!h.finished && !silent.contains(h.id) && h.shown < AIRTIME && tick - h.wanted < LINGER && h.wanted >= 0) {
                 return h;
             }
         }

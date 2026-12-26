@@ -45,7 +45,7 @@ class SwarmDirectorTest {
 
     @Test
     void the_budget_follows_the_table() {
-        float[][] table = {{0, 30}, {3, 54}, {6, 78}, {9, 102}, {12, 126}, {15, 150}, {18, 228}};
+        float[][] table = {{0, 28}, {3, 38.5f}, {6, 49}, {9, 59.5f}, {12, 70}, {15, 80.5f}, {18, 122.4f}};
         for (float[] row : table) {
             assertEquals(row[1], SwarmDirector.budget(row[0]), 0.5f, "minute " + row[0]);
         }
@@ -122,7 +122,7 @@ class SwarmDirectorTest {
             assertEquals(new TreeSet<>(List.of("enm.skitterling", "enm.cindertick")), early);
             assertTrue(late.containsAll(List.of("enm.borer", "enm.gasbag")), late.toString());
             assertEquals(List.of(4, 8, 12), elites, "lodebacks, one each time and for free");
-            assertTrue(c.director.spent() - half > 1.7f * half, half + " then " + (c.director.spent() - half));
+            assertTrue(c.director.spent() - half > 1.3f * half, half + " then " + (c.director.spent() - half));
         }
     }
 
@@ -184,12 +184,12 @@ class SwarmDirectorTest {
     @Test
     void modes_change_the_flow() {
         try (Cave c = cycling()) {
-            float build = 30 * 1.5f * 0.30f / 30;
+            float build = 28 * 1.5f * 0.30f / 30;
             c.director.mode(Director.Mode.FLIGHT);
-            assertEquals(build * 1.3f, c.director.rate(), 0.01f);
+            assertEquals(build * 1.1f, c.director.rate(), 0.01f);
             assertEquals(Beat.BUILD, c.director.beat());
             c.director.mode(Director.Mode.SURGE);
-            assertEquals(30 * 1.5f * 0.40f / 25, c.director.rate(), 0.01f);
+            assertEquals(28 * 1.5f * 0.40f / 25, c.director.rate(), 0.01f);
             assertEquals(Beat.SURGE, c.director.beat());
             c.director.mode(Director.Mode.SIEGE);
             assertTrue(c.director.rate() * 75 >= 100);

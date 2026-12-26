@@ -12,7 +12,7 @@ import java.util.List;
 
 /** Chests, shrines and glow caps. */
 final class Pois {
-    private static final int GLOWCAP_HEAL = 12;
+    private static final int GLOWCAP_HEAL = 20;
 
     private static final class Poi {
         final int id;

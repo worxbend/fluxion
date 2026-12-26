@@ -21,7 +21,7 @@ public final class SwarmDirector implements Director {
     static final float PURSE = 50;
     static final int LOUD_RADIUS = 18;
     static final int LOUD_POINTS = 8;
-    private static final float FLIGHT_FACTOR = 1.3f;
+    private static final float FLIGHT_FACTOR = 1.1f;
     private static final float SIEGE_FACTOR = 1.1f;
     /** At least 100 points over the 75 s of a siege. */
     private static final float SIEGE_FLOOR = 100 / 75f;
@@ -104,7 +104,7 @@ public final class SwarmDirector implements Director {
 
     /** Points per minute at a point of the threat clock, before hazard. */
     static float budget(float minute) {
-        return minute <= 15 ? 30 + 8 * minute : 150 * (float) StrictMath.pow(1.15, minute - 15);
+        return minute <= 15 ? 28 + 3.5f * minute : 80.5f * (float) StrictMath.pow(1.15, minute - 15);
     }
 
     private float perMinute() {

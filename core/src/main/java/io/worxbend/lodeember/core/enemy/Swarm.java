@@ -28,8 +28,8 @@ public final class Swarm implements Enemies {
     static final int LIMIT = 60;
     /** Further away than this an enemy is dropped and paid back. */
     static final int LOST = 700;
-    private static final float[] TIER_HEALTH = {1, 1, 1.25f, 1.5f, 1.8f};
-    private static final float[] TIER_DAMAGE = {1, 1, 1.15f, 1.3f, 1.5f};
+    private static final float[] TIER_HEALTH = {1, 1, 1.1f, 1.2f, 1.35f};
+    private static final float[] TIER_DAMAGE = {1, 1, 1.05f, 1.15f, 1.25f};
     private static final float[] HAZARD_HEALTH = {1, 1, 1.3f, 1.6f};
     private static final String BOSS = "boss.mother_furnace";
 

@@ -10,6 +10,7 @@ import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.api.RunSummary;
+import io.worxbend.lodeember.core.meta.Buildings;
 import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.ResourceDef;
 import io.worxbend.lodeember.core.meta.Resources;
@@ -168,7 +169,29 @@ public final class SummaryScreen extends UiScreen {
         }
         list(c, out.end() == RunPhase.EXTRACTED ? "In the Vault" : "Safe in the Vault", out.vault(), right, row, x + w - 8, Palette.INK[1]);
         c.text("Seed " + out.spec().seed(), x + 8, y + h - 13, Palette.LEATHER[3]);
+        String advice = advice(out.end(), out.spec(), out.summary().banked(), out.vault(), out.lost().values().stream().mapToInt(i -> i).sum());
+        if (advice != null && counted()) {
+            List<String> lines = PixelFont.wrap(advice, column);
+            int line = y + h - 18 - lines.size() * 10;
+            for (String l : lines) {
+                c.text(l, x + 8, line, Palette.EMBER[2]);
+                line += 10;
+            }
+        }
         stamps(c, right, y + h - (compact ? 28 : 34));
+    }
+
+    /** One thing to do differently, or to do next. Null for those who know. */
+    static String advice(RunPhase end, RunSpec spec, int banked, Map<String, Integer> vault, int lost) {
+        if (end == RunPhase.EXTRACTED) {
+            return spec.firstRun() ? "Well done. Two Seals raise the Hearth and open deeper contracts." : null;
+        }
+        if (banked == 0) {
+            return lost == 0 ? "Stay close to the shaft at first. The contract waits for you."
+                    : "Bank earlier: at 40 ore wake a gate, go home and step on the Vault pad.";
+        }
+        boolean rich = Buildings.ALL.all().stream().anyMatch(d -> d.startLevel() == 0 && d.cost(1).coveredBy(vault));
+        return rich ? "You can afford a new building. Buy it first thing next time." : "Every banked bag makes the next run easier.";
     }
 
     /** Amounts in a grid of three columns. Returns where it ends. */

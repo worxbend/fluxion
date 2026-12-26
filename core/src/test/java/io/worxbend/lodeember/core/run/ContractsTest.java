@@ -16,6 +16,7 @@ import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.meta.Profile;
+import io.worxbend.lodeember.core.meta.SideJob;
 import io.worxbend.lodeember.core.phys.Blast;
 import io.worxbend.lodeember.core.scenario.Arena;
 import io.worxbend.lodeember.core.scenario.Scenario;
@@ -71,13 +72,13 @@ class ContractsTest {
                 press(run);
                 healthy(run, 5);
                 assertEquals(DirectorView.Beat.SURGE, run.director().beat());
-                defended(run, 15 * 60);
+                defended(run, 10 * 60);
                 assertEquals(0.5f, props(run, "prop.boiler").get(i).value01(), 0.02f);
                 run.player().teleport(i == 0 ? b.x() + 200 : b.x() - 200, b.y());
                 defended(run, 60);
                 assertEquals(0.5f, props(run, "prop.boiler").get(i).value01(), 0.02f, "pauses, keeps");
                 run.player().teleport(b.x(), b.y());
-                defended(run, 16 * 60);
+                defended(run, 11 * 60);
                 assertEquals(i + 1, run.mission().done());
             }
             assertEquals(RunPhase.SURGE, run.phase());
@@ -97,6 +98,35 @@ class ContractsTest {
     }
 
     @Test
+    void theSideJobPaysOnTopButOnlyWhenDone() {
+        RunSpec spec = new RunSpec(1, "msn.haul", 1, "res.iron", 40, 1, false);
+        SideJob side = SideJob.of(spec);
+        assertEquals("res.coal", side.resourceId());
+        int[] paid = new int[2];
+        for (int k = 0; k < 2; k++) {
+            try (Expedition run = Scenario.named("test", "").withWorld(new Arena()).withSpec(spec).start(1)) {
+                run.loot().stow("res.coal", side.units() - 1 + k);
+                assertEquals(side.units() - 1 + k, run.mission().sideDone());
+                run.loot().stow("res.iron", 40);
+                RunRules.idle(run, 2);
+                assertEquals(RunPhase.SIEGE, run.phase());
+                Prop ascender = props(run, "prop.ascender").getFirst();
+                for (int i = 0; i < 101 * 60; i++) {
+                    run.player().heal(100);
+                    run.command(new Command.PickCard(0));
+                    run.player().teleport(ascender.x(), ascender.y());
+                    RunRules.idle(run, 1);
+                }
+                press(run);
+                assertEquals(RunPhase.EXTRACTED, run.phase());
+                paid[k] = run.summary().reward().units().get("res.iron");
+            }
+        }
+        assertEquals(40, paid[0]);
+        assertEquals(70, paid[1]);
+    }
+
+    @Test
     void aBittenBoilerStallsAndTheDrillRepairsIt() {
         try (Expedition run = RunRules.scenario("boilers")) {
             RunRules.idle(run, 2);
@@ -110,6 +140,8 @@ class ContractsTest {
                 if (run.enemies().size() < 12) {
                     run.swarm().spawn("enm.borer", b.x(), b.y());
                 }
+                // They would push somebody who just stands there out of the way.
+                run.player().teleport(b.x(), b.y());
                 healthy(run, 10);
             }
             assertEquals("broken", props(run, "prop.boiler").getFirst().state());
@@ -242,7 +274,7 @@ class ContractsTest {
             float hurt = run.player().health();
             run.player().teleport(cap.x(), cap.y());
             RunRules.idle(run, 30);
-            assertEquals(hurt + 12, run.player().health(), 0.01f);
+            assertEquals(hurt + 20, run.player().health(), 0.01f);
         }
     }
 

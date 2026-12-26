@@ -61,6 +61,17 @@ final class Base {
         return run.layout().groundY();
     }
 
+    /** The guild gives a newcomer what the first bag of iron cannot pay: the coal for a Medbay. */
+    void welcome() {
+        int coal = Buildings.ALL.get("bld.medbay").cost(1).units().get("res.coal");
+        Profile p = run.profile();
+        if (run.spec().firstRun() && p.level("bld.medbay") == 0 && p.banked("res.coal") < coal) {
+            Map<String, Integer> bank = new TreeMap<>(p.bank());
+            bank.put("res.coal", coal);
+            run.bank().change(p.withBank(bank));
+        }
+    }
+
     /** Hands out what the profile has equipped. Ids this version does not know are left in the profile, unused. */
     void outfit() {
         run.profile().loadout().forEach((slot, item) -> {

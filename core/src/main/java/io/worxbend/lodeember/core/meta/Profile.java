@@ -46,7 +46,12 @@ public record Profile(Map<String, Integer> bank, Map<String, Integer> buildings,
         return buildings.getOrDefault(buildingId, Buildings.ALL.get(buildingId).startLevel());
     }
 
-    /** The new player's one contract is offered only once. */
+    /** Has never brought a contract home: the first one stays on offer. */
+    public boolean novice() {
+        return extractions == 0;
+    }
+
+    /** The very first expedition starts without a look at the board. */
     public boolean firstRun() {
         return runs == 0;
     }
