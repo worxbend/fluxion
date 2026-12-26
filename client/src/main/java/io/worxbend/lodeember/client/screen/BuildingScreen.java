@@ -25,6 +25,7 @@ import io.worxbend.lodeember.core.player.ToolDef;
 import io.worxbend.lodeember.core.player.Tools;
 import io.worxbend.lodeember.core.player.WeaponDef;
 import io.worxbend.lodeember.core.player.Weapons;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -34,6 +35,9 @@ final class BuildingScreen extends UiScreen {
     /** Ticks to hold before paying. */
     private static final int HOLD = 24;
     private static final int ROW = 24;
+    /** Ticks the new building is seen before the panel is back, and lines said about it. */
+    private static final int SHOW = 90;
+    private static final int MOST_LINES = 4;
     /** Height of one bar of the details with its words. */
     private static final int BAR = 17;
 
@@ -44,6 +48,13 @@ final class BuildingScreen extends UiScreen {
     private int height;
     /** Where the next thing goes, from the top of what scrolls. */
     private int next;
+    /** What the last purchase brought, and how long that is still shown instead of the panel. */
+    private String built;
+    private List<Change> changes = List.of();
+    private int showing;
+
+    /** @param from null for something new */
+    private record Change(String name, String from, String to) {}
 
     BuildingScreen(Services services, PlayScreen play, String id) {
         super(services);
@@ -109,16 +120,18 @@ final class BuildingScreen extends UiScreen {
     /** All it does at its last level. */
     private void now(int level) {
         for (Bonus b : def.bonuses(level)) {
-            change(Texts.stat(b.stat()), null, Texts.value(b));
+            change(new Change(Texts.stat(b.stat()), null, Texts.value(b)));
         }
-        special(level);
+        specials(level).forEach(t -> text(t, Palette.BONE[4]));
         text("Fully upgraded", Palette.BRASS[4]);
         next += 4;
     }
 
-    private void change(String name, String from, String to) {
+    private void change(Change what) {
+        String from = what.from();
+        String to = what.to();
         line(PixelFont.LINE, (c, x, y, _) -> {
-            c.text(name, x, y + 1, Palette.BONE[4]);
+            c.text(what.name(), x, y + 1, Palette.BONE[4]);
             int end = Math.round(x) + W - 24;
             c.textRight(to, end, y + 1, Palette.BONE[5]);
             if (from != null) {
@@ -129,7 +142,9 @@ final class BuildingScreen extends UiScreen {
         });
     }
 
-    private void upgrade(int level) {
+    /** The numbers that the level after this one changes. */
+    private List<Change> changes(int level) {
+        List<Change> all = new ArrayList<>();
         List<Bonus> before = def.bonuses(level);
         List<Bonus> after = def.bonuses(level + 1);
         for (int i = 0; i < after.size(); i++) {
@@ -137,43 +152,64 @@ final class BuildingScreen extends UiScreen {
             String from = Texts.value(level > 0 ? before.get(i) : after.get(i).op() == Bonus.Op.PERCENT ? Bonus.percent(stat, 0) : Bonus.set(stat, stat.base));
             String to = Texts.value(after.get(i));
             if (!to.equals(from)) {
-                change(Texts.stat(after.get(i).stat()), from, to);
+                all.add(new Change(Texts.stat(after.get(i).stat()), from, to));
             }
         }
-        special(level + 1);
+        return all;
+    }
+
+    private void upgrade(int level) {
+        changes(level).forEach(this::change);
+        specials(level + 1).forEach(t -> text(t, Palette.BONE[4]));
         next += 4;
         String refusal = refusal(def, profile());
         cost(def.cost(level + 1));
         boolean open = refusal == null;
+        // To be short of ore is a lack; that something else comes first is only an order.
+        boolean later = !open && !refusal.startsWith("Not enough");
         String label = open ? (level == 0 ? "Hold to build" : "Hold for level " + (level + 1)) : refusal;
         int w = W - 24;
-        buttons.add("upgrade", left + 10, next + 2, w, 16, () -> play.command(new Command.UpgradeBuilding(def.id())))
-                .enabled(open).hold(HOLD).paint((c, x, y, on) -> hold(c, x, y, w, label, open, on));
+        buttons.add("upgrade", left + 10, next + 2, w, 16, () -> {
+            play.command(new Command.UpgradeBuilding(def.id()));
+            if (profile().level(def.id()) > level) {
+                built(level);
+            }
+        }).enabled(open).hold(HOLD).paint((c, x, y, on) -> hold(c, x, y, w, label, open ? Palette.BONE[5] : later ? Palette.BONE[3] : Palette.FLESH[5], open, on));
         next += 24;
     }
 
+    /** Takes the panel away for a moment: what was paid for is behind it. */
+    void built(int before) {
+        built = def.name() + (before == 0 ? " built" : " level " + (before + 1));
+        changes = new ArrayList<>(changes(before));
+        specials(before + 1).forEach(t -> changes.add(new Change(t, null, "")));
+        showing = SHOW;
+    }
+
     /** What a level changes besides numbers. */
-    private void special(int level) {
+    private List<String> specials(int level) {
+        List<String> all = new ArrayList<>();
         switch (def.id()) {
             case "bld.hearth" -> {
                 if (level <= 4) {
-                    text("Contracts of tier " + level, Palette.BONE[4]);
+                    all.add("Contracts of tier " + level);
                 }
-                text("Other buildings up to level " + level, Palette.BONE[4]);
+                all.add("Other buildings up to level " + level);
             }
             case "bld.gatehouse" -> {
                 if (level == 2) {
-                    text("Gates within 600 px show on the map", Palette.BONE[4]);
+                    all.add("Gates within 600 px show on the map");
                 }
             }
             case "bld.forge" -> Weapons.ALL.all().stream().filter(w -> opens(w.unlock(), level))
-                    .forEach(w -> text("Recipe: " + w.name(), Palette.BONE[4]));
+                    .forEach(w -> all.add("Recipe: " + w.name()));
             case "bld.workshop" -> Tools.ALL.all().stream().filter(t -> opens(t.unlock(), level))
-                    .forEach(t -> text("Recipe: " + t.name(), Palette.BONE[4]));
+                    .forEach(t -> all.add("Recipe: " + t.name()));
             case "bld.drafting" -> StructureTypes.ALL.all().stream().filter(s -> s.draftingLevel() == level)
-                    .forEach(s -> text("Structure: " + s.name(), Palette.BONE[4]));
+                    .forEach(s -> all.add("Structure: " + s.name()));
             default -> { }
         }
+        return all;
     }
 
     private boolean opens(Unlock unlock, int level) {
@@ -181,13 +217,13 @@ final class BuildingScreen extends UiScreen {
     }
 
     /** The button to hold, filling up. */
-    private void hold(Canvas c, float x, float y, int w, String label, boolean open, boolean on) {
+    private void hold(Canvas c, float x, float y, int w, String label, int rgb, boolean open, boolean on) {
         c.fill(x, y, w, 16, open ? Palette.BRASS[1] : Palette.INK[2], 1);
         if (on) {
             c.fill(x, y, w * buttons.held01(), 16, Palette.EMBER[3], 1);
         }
         String text = open ? "{INTERACT} " + label : label;
-        Rich.centered(c, services.bindings(), text, x + w / 2f, y + 4, open ? Palette.BONE[5] : Palette.FLESH[5]);
+        Rich.centered(c, services.bindings(), text, x + w / 2f, y + 4, rgb);
     }
 
     /** Two columns of have / need. */
@@ -380,6 +416,14 @@ final class BuildingScreen extends UiScreen {
     @Override
     public void tick(InputState in) {
         play.watch();
+        if (showing > 0) {
+            showing--;
+            if (in.fresh() != 0) {
+                showing = 0;
+                in.spend();
+            }
+            return;
+        }
         super.tick(in);
     }
 
@@ -394,6 +438,27 @@ final class BuildingScreen extends UiScreen {
     @Override
     void back() {
         close();
+    }
+
+    @Override
+    public void draw(Canvas c) {
+        if (showing == 0) {
+            super.draw(c);
+            return;
+        }
+        // A strip across the top: the base stands in the middle.
+        int lines = Math.min(MOST_LINES, changes.size());
+        int h = 28 + lines * PixelFont.LINE;
+        c.fill(0, 8, c.w(), h, Palette.INK[0], 0.8f);
+        c.fill(0, 8, c.w(), 1, Palette.BRASS[3], 1);
+        c.fill(0, 7 + h, c.w(), 1, Palette.BRASS[3], 1);
+        c.textCentered(built, c.w() / 2f, 14, Palette.EMBER[5], 2);
+        for (int i = 0; i < lines; i++) {
+            Change what = changes.get(i);
+            boolean more = i == lines - 1 && changes.size() > lines;
+            String text = more ? "and " + (changes.size() - i) + " more" : what.from() == null ? what.name() : what.name() + " " + what.from() + " > " + what.to();
+            c.textCentered(text, c.w() / 2f, 33 + i * PixelFont.LINE, Palette.BONE[5], 1);
+        }
     }
 
     @Override
