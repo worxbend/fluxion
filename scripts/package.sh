@@ -92,7 +92,7 @@ make_app() {
     sed -n "s/^DEFAULT_JVM_OPTS='\(.*\)'$/\1/p" "$built/bin/lode-and-ember" | tr ' ' '\n' > "$dir/jvm.options"
     grep -q Xmx "$dir/jvm.options" || die "No JVM flags found in the start script"
     install -m 755 "$root/packaging/launcher.sh" "$dir/lode-and-ember"
-    cp "$root/packaging/THIRD-PARTY.txt" "$dir"
+    cp "$root/packaging/THIRD-PARTY.txt" "$root/LICENSE" "$dir"
     check_natives "$dir" "$machine"
 }
 

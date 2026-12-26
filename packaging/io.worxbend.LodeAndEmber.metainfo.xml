@@ -5,8 +5,7 @@
   <name>Lode &amp; Ember</name>
   <summary>Dig down, fill the bag, get out alive</summary>
   <metadata_license>CC0-1.0</metadata_license>
-  <!-- The repository has no licence file yet. Change this together with adding one. -->
-  <project_license>LicenseRef-proprietary</project_license>
+  <project_license>MIT</project_license>
   <developer id="io.worxbend">
     <name>worxbend</name>
   </developer>
@@ -23,11 +22,11 @@
   <url type="homepage">https://github.com/worxbend/lode-and-ember</url>
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/worxbend/lode-and-ember/master/docs/images/rootloam.png</image>
+      <image>https://raw.githubusercontent.com/worxbend/lode-and-ember/main/docs/images/rootloam.png</image>
       <caption>Digging through the first layer</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/worxbend/lode-and-ember/master/docs/images/base.png</image>
+      <image>https://raw.githubusercontent.com/worxbend/lode-and-ember/main/docs/images/base.png</image>
       <caption>The base on the surface</caption>
     </screenshot>
   </screenshots>
