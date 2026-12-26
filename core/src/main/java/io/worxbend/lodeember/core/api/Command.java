@@ -32,6 +32,9 @@ public sealed interface Command {
     /** Feeds a gate the player stands at. */
     record FuelGate(String gateId, String resourceId) implements Command {}
 
+    /** Takes one of the three things in a cache the player stands at: 0 ore, 1 a card, 2 health and glimmer. */
+    record OpenCache(int poiId, int choice) implements Command {}
+
     record Teleport(String gateId) implements Command {}
 
     /** Remembers a finished hint in the profile. */

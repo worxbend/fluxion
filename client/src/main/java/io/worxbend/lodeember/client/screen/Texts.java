@@ -18,7 +18,8 @@ final class Texts {
             Map.entry("msg.save_failed", "The save could not be written. Check the disk"),
             Map.entry("msg.vein_found", "The ground shifts: a new vein, marked on the map"),
             Map.entry("msg.network_broken", "The network is broken: stand by the gate to crank it"),
-            Map.entry("msg.gate_too_far", "That gate is too far for a broken network"));
+            Map.entry("msg.gate_too_far", "That gate is too far for a broken network"),
+            Map.entry("msg.guardian", "Kill the guardian, or lure it away"));
 
     private static final Map<Stat, String> STATS = Map.ofEntries(
             Map.entry(Stat.MAX_HEALTH, "Health"), Map.entry(Stat.BASE_HEAL, "Healing per second"), Map.entry(Stat.REVIVES, "Revives per run"),

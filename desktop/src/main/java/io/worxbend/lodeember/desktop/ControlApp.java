@@ -218,7 +218,7 @@ final class ControlApp implements ApplicationListener {
         String screen = name(top);
         PlayerInput in = playing ? miner.input(top.run().tick(), top.run()) : PlayerInput.NONE;
         KEYS.forEach((action, button) -> game.input().hold(keys.codes(action)[0], (in.buttons() & button) != 0));
-        game.input().hold(Input.Keys.NUM_1, screen.equals("LevelUpScreen") && now % 30 == 29);
+        game.input().hold(Input.Keys.NUM_1, (screen.equals("LevelUpScreen") || screen.equals("CacheScreen")) && now % 30 == 29);
         // It opens a panel now and then by pressing E near a building.
         boolean strayed = screen.equals("BuildingScreen") || screen.equals("GateScreen") || screen.equals("MapScreen")
                 || screen.equals("BriefingScreen");
@@ -226,7 +226,7 @@ final class ControlApp implements ApplicationListener {
         if (playing) {
             game.aim(in.aimX(), in.aimY());
         }
-        return playing || strayed || screen.equals("LevelUpScreen");
+        return playing || strayed || screen.equals("LevelUpScreen") || screen.equals("CacheScreen");
     }
 
     /** A bad argument inside the game is a bug of the game, not a mistake in the order. */

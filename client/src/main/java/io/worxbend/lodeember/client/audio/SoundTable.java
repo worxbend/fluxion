@@ -62,6 +62,12 @@ final class SoundTable {
         loop("drill_ice_loop", REST, 0.32, s -> bite(s, 2600));
         loop("drill_hard_loop", REST, 0.32, s -> bite(s, 2900));
         once("ore_chip", REST, 3, 0.45, SoundTable::chip);
+        // The lid of an old chest: a creak, the hinge, and something bright inside.
+        once("cache_open", REST, 1, 0.5, s -> s.osc(SAW, 0.3, sweep(90, 160, 0.25), swell(0.05, 0.15, 0.1)).filter(Pass.LOW, sweep(500, 1100, 0.25), 1.2)
+                .add(clank(s), 0.6, 0.24).add(bell(s, 74, 0.35), 0.6, 0.32).add(bell(s, 81, 0.45), 0.6, 0.4).reverb(0.25, 0.7));
+        // Three rising notes and a stamp.
+        once("commission", URGENT, 1, 0.5, s -> bell(s, 69, 0.3).add(bell(s, 74, 0.3), 1, 0.1).add(bell(s, 81, 0.6), 1, 0.2)
+                .add(clank(s), 0.35, 0.34).reverb(0.3, 0.9));
         once("pickup", REST, 1, 0.4, s -> bell(s, 81, 0.2).add(bell(s, 88, 0.22), 1, 0.055));
         once("glimmer", REST, 1, 0.16, s -> s.osc(SINE, 0.1, sweep(1760, 2100, 0.05), hit(0.001, 0.06)));
         once("bag_full", URGENT, 1, 0.45, s -> buzz(s).add(buzz(s), 1, 0.12));

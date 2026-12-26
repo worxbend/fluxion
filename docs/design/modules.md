@@ -165,7 +165,7 @@ Ids cross streams as plain strings: prop types and states, animation names, stru
 
 Fixed prop types: `bld.*` (centre of the building), `prop.vault_pad`, `prop.ascender`, `prop.board`, `prop.gate` (`ref` = gate id), `poi.cache`, `poi.shrine`, `prop.boiler`, `prop.crucible`, `prop.glowcap`, `prop.mission_crate`.
 
-Fixed notices: `msg.not_ready`, `msg.bag_full`, `msg.cannot_pay`, `msg.no_room`, `msg.limit_reached`, `msg.wake_warning`, `msg.gate_unpowered`, `msg.save_failed`, `msg.vein_found`.
+Fixed notices: `msg.not_ready`, `msg.bag_full`, `msg.cannot_pay`, `msg.no_room`, `msg.limit_reached`, `msg.wake_warning`, `msg.gate_unpowered`, `msg.save_failed`, `msg.vein_found`, `msg.network_broken`, `msg.gate_too_far`, `msg.guardian`.
 
 ## 6. Merging
 

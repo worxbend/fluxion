@@ -208,6 +208,7 @@ public final class Expedition implements Run, RunContext {
             case Command.Build b -> notice(structures.build(b.structureId(), b.x(), b.y(), b.rotation()));
             case Command.Dismantle d -> structures.dismantle(d.structureId());
             case Command.FuelGate f -> gates.feed(f.gateId(), f.resourceId());
+            case Command.OpenCache o -> pois.open(o.poiId(), o.choice());
             case Command.Teleport t -> gates.travelTo(t.gateId());
             case Command.HintDone h -> {
                 Set<String> done = new TreeSet<>(profile().hintsDone());

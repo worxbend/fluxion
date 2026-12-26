@@ -361,6 +361,7 @@ The centre 280 x 180 px stays clear apart from the hint line, damage numbers and
 | Screen | Layout |
 |---|---|
 | **Title** | live simulated cave behind (lava, rain, sand), logo at 240, 62, menu column at x = 40: Play, Upgrades and records, Settings, Quit. Embers react to the pointer. First start goes straight to Play |
+| **Cache** | the run dimmed 55%. Three cards 124 x 112 (large text 98 x 92) with an icon at double size: ore in brass, a card in rime, a rest in red; keys 1 to 3. Below "Opening it is loud" and "Leave it shut" |
 | **Contracts** | timber wall. Three paper cards, 146 x 184 at y = 34, pinned with ember tacks: name, biome strip painted with its real textures and a tag for the kind of work, objective, condition with a mark and a sentence, side job with what it pays, reward, tier, Hazard, Seals. Top right: Seals, seed, what the Vault holds. Below: tier of the last card, Hazard, "Start the expedition", and the nearest goal ("Hearth 2: 1 more Seal, 9 coal"). Large text: cards 98 x 90 with names and numbers only, the sentence of the chosen one below them |
 | **Building** | panel on the right, 220 x 230 at 252, 20, so the building stays visible on the left. Level pips, what the next level changes as "1100 -> 1450", costs as icon with have / need. Missing amounts in FLESH 5 with a minus sign. Hold E 0.4 s to buy; the new part slams onto the building with dust |
 | **Forge, Workshop** | same panel with recipe rows, 196 x 20: icon, name, one line on what it does to material, cost or "Equip 1 / 2" |
@@ -422,6 +423,8 @@ No information is carried by colour alone. Even with flash reduction off, no ful
 | `sfx.jet_empty` | 3 x N BP(1400,4) e(.001,.02) @0, .07, .15 |
 | `sfx.drill_idle_loop` / `sfx.drill_bite_loop` | O(saw 92) LP(900) with 23 Hz tremolo / same + N BP(by rock: loam 500, stone 1500, ice 2600, quartz 2900; the last two quieter; 3), drive 2 |
 | `sfx.ore_chip`* (`pick_stone`) | N BP(2600,4) e(.001,.05) x.9 + O(sine 1870) e(.001,.05) x.25 + O(tri 240>110/.05) e(.001,.08) x.7 |
+| `sfx.cache_open` | O(saw 90>160/.25) LP(500>1100) + clank @.24 + bells D5, A5 @.32, .4, rev(.25) |
+| `sfx.commission` | bells A4, D5, A5 @0, .1, .2 + clank @.34, rev(.3) |
 | `sfx.pickup`* | O(tri A5) e(.002,.2) + O(tri E6) @.055; combo raises along D dorian, up to 8 steps |
 | `sfx.glimmer` | O(sine 1760>2100/.05) e(.001,.06), quiet; same rising scale |
 | `sfx.bag_full` | O(square 196) LP(800) e(.005,.09) @0, .12 |

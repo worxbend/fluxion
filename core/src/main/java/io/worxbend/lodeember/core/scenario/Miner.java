@@ -132,6 +132,9 @@ final class Miner implements Scenario.Script {
             case SIEGE -> holdTheBase();
             default -> work();
         }
+        if (run.phase() == RunPhase.OBJECTIVE && focused("poi.cache") && run.focus().state().equals("idle")) {
+            press();
+        }
         fight();
         evade();
         shunLava();

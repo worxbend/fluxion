@@ -166,7 +166,9 @@ Generation guarantees (checked by tests over many seeds):
 - Within 250 px of the shaft mouth: one iron and one coal vein.
 - Each biome boundary is a 40 px band of mixed rock, not a wall. Nothing needs unlocking to go deeper.
 - Each of T1 to T3 holds at least two lakes of 1500 or more cells; T4 holds two sealed water pockets of 1200 cells near its top.
-- Points of interest: 3 per biome of `poi.cache` (a chest with 15 to 30 units of a local ore), 1 per biome of `poi.shrine` (one free level-up choice, guarded by an elite).
+- Points of interest: 3 per biome of `poi.cache` and 1 of `poi.shrine`.
+  - **Cache**: a chest that gives one of three things, the player's choice: the best ore of the layer (45 Fe, 30 Au, 30 Rg, 20 Em by tier), one card choice, or full health and 25 glimmer. Opening it makes 8 points of noise. Going away without choosing leaves it shut.
+  - **Shrine**: one free choice among three cards that are rare or better. It does nothing while a living `enm.lodeback` is within 100 px, so its guardian has to be killed or led away. Where no guardian found room, it is free.
 
 ## 6. Resources and economy
 
