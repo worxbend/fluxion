@@ -108,6 +108,12 @@ final class ProgressScenarios {
                 ((Run) run).command(new Command.PickCard(0));
             }
         });
+        // The rare hand of a lodeback comes without that sound.
+        run.events().on(GameEvent.Notice.class, n -> {
+            if (n.id().equals("msg.joy.lodeback")) {
+                ((Run) run).command(new Command.PickCard(0));
+            }
+        });
     }
 
     private static void spill(RunContext run) {

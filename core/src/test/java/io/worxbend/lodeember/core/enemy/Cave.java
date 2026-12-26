@@ -13,6 +13,7 @@ import io.worxbend.lodeember.core.gen.Place;
 import io.worxbend.lodeember.core.gen.WorldGen;
 import io.worxbend.lodeember.core.meta.Resources;
 import io.worxbend.lodeember.core.phys.Body;
+import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.run.Expedition;
 import io.worxbend.lodeember.core.scenario.Arena;
 import io.worxbend.lodeember.core.scenario.Scenario;
@@ -76,7 +77,8 @@ final class Cave implements AutoCloseable {
     }
 
     Cave(RunSpec spec, int mat, List<Place> places) {
-        run = Scenario.named("cave", "").withWorld(new Rock(new Arena(1024, 896, 192), spec.tier(), mat, places)).withSpec(spec).start(7);
+        // The first glutton of a player pays glimmer of its own, which is not the subject here.
+        run = Scenario.named("cave", "").withProfile(Profile.fresh(1).withRecord("seen.enm.glutton", 1)).withWorld(new Rock(new Arena(1024, 896, 192), spec.tier(), mat, places)).withSpec(spec).start(7);
         swarm = (Swarm) run.swarm();
         director = (SwarmDirector) run.director();
         world = run.world();

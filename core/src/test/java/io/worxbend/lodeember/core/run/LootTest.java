@@ -138,6 +138,25 @@ class LootTest {
         }
     }
 
+    @Test
+    void whatIsPickedUpMayDropSomethingAtOnce() {
+        try (Expedition run = RunRules.arena(Profile.fresh(1))) {
+            RunRules.idle(run, 2);
+            // As the bot does when a level brings the card that pays iron.
+            boolean[] once = {true};
+            run.events().on(GameEvent.PickedUp.class, p -> {
+                if (once[0]) {
+                    once[0] = false;
+                    run.loot().drop("res.coal", 3, p.x(), p.y());
+                }
+            });
+            run.loot().drop("res.gold", 1, run.player().body().centerX(), 310);
+            run.loot().drop("res.ember", 1, run.player().body().centerX(), 310);
+            RunRules.idle(run, 120);
+            assertEquals(3, run.bag().count("res.coal"));
+        }
+    }
+
     private static void pickCards(Expedition run) {
         while (!run.offer().isEmpty()) {
             // Not the one that makes the bag bigger.

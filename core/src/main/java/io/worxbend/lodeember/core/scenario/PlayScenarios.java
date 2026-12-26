@@ -1,9 +1,5 @@
 package io.worxbend.lodeember.core.scenario;
 
-import io.worxbend.lodeember.core.api.Command;
-import io.worxbend.lodeember.core.api.GameEvent;
-import io.worxbend.lodeember.core.api.Run;
-import io.worxbend.lodeember.core.api.RunContext;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.Profile;
@@ -23,16 +19,6 @@ final class PlayScenarios {
         all.add(contract("play_boilers", "msn.boilers", 1, null));
         all.add(contract("play_crucible", "msn.crucible", 2, null));
         all.add(contract("play_queen", "msn.queen", 4, null));
-    }
-
-    /** For runs nobody watches: every hand is taken at once, also the rare one of a lodeback, or the run would wait for ever. */
-    static void pickCards(RunContext run) {
-        Miner.pickCards(run);
-        run.events().on(GameEvent.Notice.class, n -> {
-            if (n.id().equals("msg.joy.lodeback")) {
-                ((Run) run).command(new Command.PickCard(0));
-            }
-        });
     }
 
     /** What a player owns who is offered contracts of this tier for the first time or soon after. */
@@ -68,6 +54,6 @@ final class PlayScenarios {
         };
         RunSpec spec = condition == null ? plain : plain.withCondition(condition);
         return Scenario.named(name, "Plays " + ContractTypes.ALL.get(spec.contractId()).name() + ", tier " + tier + ", from start to end")
-                .withSpec(spec).withProfile(profile(tier)).withSetup(PlayScenarios::pickCards).withScript(new Miner());
+                .withSpec(spec).withProfile(profile(tier)).withSetup(Miner::pickCards).withScript(new Miner());
     }
 }

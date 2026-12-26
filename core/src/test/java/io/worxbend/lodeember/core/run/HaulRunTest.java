@@ -61,6 +61,10 @@ class HaulRunTest {
 
     /** The way home is the subject here, not the fight: other workstreams decide how hard the swarm hits. */
     private static void step(Expedition run, PlayerInput in) {
+        // Every kill brings glimmer, and the run waits for each card.
+        while (run.paused()) {
+            run.command(new Command.SkipCards());
+        }
         run.tick(in);
         run.player().heal(100);
         // A hit would break off the journey by gate.

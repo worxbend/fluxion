@@ -99,7 +99,9 @@ final class NuggetField {
         float radius = ctx.stats().get(Stat.PICKUP_RADIUS);
         boolean siege = phase == RunPhase.SIEGE;
         SimWindow window = SimWindow.around(ctx.world(), (int) p.centerX(), (int) p.centerY());
-        for (Lump l : lumps) {
+        // What is picked up can drop something new, such as the ore of a card taken at once. That waits for the next tick.
+        for (int i = 0, n = lumps.size(); i < n; i++) {
+            Lump l = lumps.get(i);
             if (!window.contains((int) l.x, (int) l.y)) {
                 continue;
             }

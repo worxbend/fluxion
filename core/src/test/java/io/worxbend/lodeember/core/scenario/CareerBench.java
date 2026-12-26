@@ -25,7 +25,7 @@ final class CareerBench {
                 run = PlayScenarios.contract("bench", args[2], Integer.parseInt(args[3]), null, args.length > 4 ? args[4] : null).start(seed + i);
             } else {
                 RunSpec spec = ContractBoard.offers(p, 0).get(p.novice() ? 0 : 1);
-                run = Scenario.named("career", "").withProfile(p).withSpec(spec).withSetup(PlayScenarios::pickCards).start(spec.seed());
+                run = Scenario.named("career", "").withProfile(p).withSpec(spec).withSetup(Miner::pickCards).start(spec.seed());
             }
             try (run) {
                 p = play(run, seed, i);

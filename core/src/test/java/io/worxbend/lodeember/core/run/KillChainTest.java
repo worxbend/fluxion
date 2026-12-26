@@ -15,6 +15,9 @@ class KillChainTest {
         run.events().emit(new GameEvent.EnemyKilled("enm.skitterling", 0, 200, 300));
     }
 
+    /** Has killed one before: the first of a kind pays glimmer of its own. */
+    private static final Profile KNOWN = Profile.fresh(1).withRecord("seen.enm.skitterling", 1);
+
     private static List<Float> cues(List<GameEvent> events, String id) {
         return events.stream().filter(e -> e instanceof GameEvent.Cue c && c.id().equals(id)).map(e -> ((GameEvent.Cue) e).strength()).toList();
     }
@@ -30,7 +33,7 @@ class KillChainTest {
 
     @Test
     void fiveQuickKillsPayOneAndTheChainEndsInSilence() {
-        try (Expedition run = RunRules.arena(Profile.fresh(1))) {
+        try (Expedition run = RunRules.arena(KNOWN)) {
             RunRules.hold(run, PlayerInput.DRILL, 1);
             for (int i = 0; i < 5; i++) {
                 kill(run);
@@ -51,7 +54,7 @@ class KillChainTest {
 
     @Test
     void idlingBehindTurretsPaysNothing() {
-        try (Expedition run = RunRules.arena(Profile.fresh(1))) {
+        try (Expedition run = RunRules.arena(KNOWN)) {
             RunRules.hold(run, PlayerInput.FIRE, 1);
             RunRules.idle(run, KillChain.GAP + 5);
             for (int i = 0; i < 12; i++) {
@@ -65,7 +68,7 @@ class KillChainTest {
 
     @Test
     void severalAtOnceAreToldOnceInTheirMiddle() {
-        try (Expedition run = RunRules.arena(Profile.fresh(1))) {
+        try (Expedition run = RunRules.arena(KNOWN)) {
             RunRules.idle(run, 1);
             for (int i = 0; i < 4; i++) {
                 run.events().emit(new GameEvent.EnemyKilled("enm.skitterling", 0, 200 + i * 20, 300));
@@ -82,7 +85,7 @@ class KillChainTest {
 
     @Test
     void theHashSeesTheChain() {
-        try (Expedition a = RunRules.arena(Profile.fresh(1)); Expedition b = RunRules.arena(Profile.fresh(1))) {
+        try (Expedition a = RunRules.arena(KNOWN); Expedition b = RunRules.arena(KNOWN)) {
             RunRules.idle(a, 3);
             RunRules.idle(b, 3);
             assertEquals(a.hash(), b.hash());

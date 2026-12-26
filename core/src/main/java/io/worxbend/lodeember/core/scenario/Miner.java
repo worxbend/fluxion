@@ -83,21 +83,32 @@ final class Miner implements Scenario.Script {
     static void pickCards(RunContext run) {
         // Heard for every hand, also for one that the siege held back until long after its level.
         run.events().on(GameEvent.Cue.class, c -> {
-            if (!c.id().equals("sfx.level_up")) {
-                return;
+            if (c.id().equals("sfx.level_up")) {
+                pickCard((Run) run);
             }
-            int best = 0;
-            int rank = CARDS.size();
-            List<Card> offer = ((Run) run).offer();
-            for (int i = 0; i < offer.size(); i++) {
-                int r = CARDS.indexOf(offer.get(i).upgradeId());
-                if (r >= 0 && r < rank) {
-                    rank = r;
-                    best = i;
-                }
-            }
-            ((Run) run).command(new Command.PickCard(best));
         });
+        // The rare hand of a lodeback comes without that sound.
+        run.events().on(GameEvent.Notice.class, n -> {
+            if (n.id().equals("msg.joy.lodeback")) {
+                pickCard((Run) run);
+            }
+        });
+    }
+
+    private static void pickCard(Run run) {
+        int best = 0;
+        int rank = CARDS.size();
+        List<Card> offer = run.offer();
+        for (int i = 0; i < offer.size(); i++) {
+            int r = CARDS.indexOf(offer.get(i).upgradeId());
+            if (r >= 0 && r < rank) {
+                rank = r;
+                best = i;
+            }
+        }
+        if (!offer.isEmpty()) {
+            run.command(new Command.PickCard(best));
+        }
     }
 
     @Override
