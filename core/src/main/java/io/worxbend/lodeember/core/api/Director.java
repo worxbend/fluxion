@@ -13,6 +13,14 @@ public interface Director extends DirectorView {
 
     void mode(Mode mode);
 
+    /**
+     * The siege in three acts: 1 comes from one side, 2 brings the heavy ones of the contract's layer, 3 is everyone.
+     * Call it after {@link #mode} and whenever the act changes; without it a siege is the same from start to end.
+     *
+     * @param side -1 or 1, where the first act comes from
+     */
+    void act(int act, int side);
+
     /** Loud acts bring points of the next lull forward. */
     void noise(int points);
 }

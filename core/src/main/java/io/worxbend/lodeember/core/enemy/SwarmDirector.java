@@ -28,6 +28,13 @@ public final class SwarmDirector implements Director {
     private static final float SIEGE_FACTOR = 1.1f;
     /** At least 100 points over the 75 s of a siege. */
     private static final float SIEGE_FLOOR = 100 / 75f;
+    /** Share of the siege's rate by act; the three make up the whole. */
+    private static final float[] ACT = {1, 1, 0.85f, 1.15f};
+    private static final float BREATH = 4;
+    /** Who leads the second act, by the layer of the contract, and how many of a hundred they are. */
+    private static final String[] HEAVY = {"", "enm.borer", "enm.spitter", "enm.rimeback", "enm.magmaw"};
+    /** Fewer spitters: the base stands on bedrock, and their acid stays there. */
+    private static final int[] HEAVY_SHARE = {0, 65, 45, 65, 65};
     private static final float GENTLE = 0.6f;
     private static final float[] HAZARD = {1, 1, 1.25f, 1.5f};
     private static final float MERCY = 10;
@@ -53,19 +60,19 @@ public final class SwarmDirector implements Director {
     private static final Part FEW = new Part(FILLER, 4);
     private static final Part SOME = new Part(FILLER, 5);
     private static final Part MANY = new Part(FILLER, 6);
-    private static final Theme CINDERTICKS_4 = theme("cinderticks", "enm.cindertick", 4);
-    private static final Theme CINDERTICKS_5 = theme("cinderticks", "enm.cindertick", 5);
+    private static final Theme CINDERTICKS_4 = theme("msg.wave_cinderticks", "enm.cindertick", 4);
+    private static final Theme CINDERTICKS_5 = theme("msg.wave_cinderticks", "enm.cindertick", 5);
     /** By layer. */
     private static final List<List<Theme>> WAVES = List.of(List.of(),
-            List.of(theme("borers", "enm.borer", 3), new Theme("msg.wave_flood", List.of(MANY, MANY, MANY))),
-            List.of(theme("spitters", "enm.spitter", 2, SOME), CINDERTICKS_4),
-            List.of(theme("rimebacks", "enm.rimeback", 2, FEW)),
-            List.of(theme("magmaws", "enm.magmaw", 2), CINDERTICKS_5));
+            List.of(theme("msg.wave_borers", "enm.borer", 3), new Theme("msg.wave_flood", List.of(MANY, MANY, MANY))),
+            List.of(theme("msg.wave_spitters", "enm.spitter", 2, SOME), CINDERTICKS_4),
+            List.of(theme("msg.wave_rimebacks", "enm.rimeback", 2, FEW)),
+            List.of(theme("msg.wave_magmaws", "enm.magmaw", 2), CINDERTICKS_5));
 
-    private static Theme theme(String name, String type, int count, Part... more) {
+    private static Theme theme(String notice, String type, int count, Part... more) {
         List<Part> parts = new ArrayList<>(Collections.nCopies(count, new Part(type, 1)));
         parts.addAll(List.of(more));
-        return new Theme("msg.wave_" + name, List.copyOf(parts));
+        return new Theme(notice, List.copyOf(parts));
     }
 
     private final RunContext ctx;
@@ -90,6 +97,11 @@ public final class SwarmDirector implements Director {
     /** What is left to buy of it, in {@link Theme#parts}. */
     private int part;
     private int misses;
+    /** Of the siege, 1 to 3, or 0 for none. */
+    private int act;
+    /** Seconds until those of the next act come. */
+    private float rest;
+    private boolean giant;
     private float wait;
     private float mercy;
     private float mercyWait;
@@ -128,8 +140,11 @@ public final class SwarmDirector implements Director {
         }
         mercy();
         earn(swarm.takeRefund());
-        spend(swarm);
-        elite(swarm);
+        rest = Math.max(0, rest - RunContext.DT);
+        if (rest == 0) {
+            spend(swarm);
+            elite(swarm);
+        }
     }
 
     private void announce() {
@@ -206,7 +221,7 @@ public final class SwarmDirector implements Director {
         return switch (mode) {
             case OFF -> 0;
             case FLIGHT -> perCycle * BUILD_SHARE / BUILD * FLIGHT_FACTOR;
-            case SIEGE -> Math.max(SIEGE_FLOOR, perMinute() / 60 * SIEGE_FACTOR);
+            case SIEGE -> Math.max(SIEGE_FLOOR, perMinute() / 60 * SIEGE_FACTOR) * ACT[act];
             case SURGE -> perCycle * SURGE_SHARE / SURGE;
             case CYCLE -> switch (beat()) {
                 case LULL -> perCycle * LULL_SHARE / LULL;
@@ -273,7 +288,7 @@ public final class SwarmDirector implements Director {
                 pack = next.count;
                 saving = 0;
             } else {
-                wish(pick());
+                wish(giant ? EnemyTypes.ALL.get(ELITE) : pick());
             }
         }
         if (purse < wish.cost() * pack) {
@@ -284,6 +299,9 @@ public final class SwarmDirector implements Director {
             pack = (int) (purse / wish.cost());
         }
         Enemy first = swarm.arrive(wish.id(), wish.cost());
+        if (wish.id().equals(ELITE) && (first != null || ++misses >= TRIES)) {
+            giant = false;
+        }
         if (first == null) {
             // No room for this one here. Something else may fit.
             wish = null;
@@ -317,7 +335,7 @@ public final class SwarmDirector implements Director {
     /** The small ones come in packs, bigger when it is meant to feel like a wave. */
     private void wish(EnemyDef def) {
         wish = def;
-        pack = !def.id().equals(FILLER) ? 1 : beat() == Beat.SURGE ? rng.between(3, 6) : rng.between(1, 3);
+        pack = !def.id().equals(FILLER) ? 1 : beat() == Beat.SURGE && act != 2 ? rng.between(3, 6) : rng.between(1, 3);
         saving = 0;
     }
 
@@ -332,6 +350,10 @@ public final class SwarmDirector implements Director {
         int tier = mode == Mode.SIEGE ? ctx.spec().tier() : ctx.layout().tierAt((int) p.centerX(), (int) p.centerY());
         int t = Math.clamp(tier, 1, 4) - 1;
         int roll = rng.below(100);
+        if (act == 2) {
+            EnemyDef heavy = EnemyTypes.ALL.get(HEAVY[t + 1]);
+            return roll < HEAVY_SHARE[t + 1] && due(heavy) ? heavy : EnemyTypes.ALL.get(FILLER);
+        }
         for (EnemyDef def : EnemyTypes.ALL.all()) {
             roll -= def.weight()[t];
             if (roll < 0) {
@@ -375,8 +397,28 @@ public final class SwarmDirector implements Director {
         if (next != mode) {
             theme = null;
             wish = null;
+            act = 0;
+            rest = 0;
+            giant = false;
+            ((Swarm) ctx.swarm()).side(0);
         }
         mode = next;
+    }
+
+    @Override
+    public void act(int next, int side) {
+        act = next;
+        wish = null;
+        misses = 0;
+        giant = next == 2 && ctx.spec().tier() == 1 && !ctx.spec().firstRun();
+        ((Swarm) ctx.swarm()).side(next == 1 ? side : 0);
+        ctx.events().emit(new GameEvent.Notice(next == 1 ? side < 0 ? "msg.siege_left" : "msg.siege_right"
+                : next == 2 ? "msg.siege_heavy" : "msg.siege_all"));
+        if (next > 1) {
+            rest = BREATH;
+            Body p = ctx.player().body();
+            ctx.events().cue("sfx.surge_horn", p.centerX(), p.centerY());
+        }
     }
 
     @Override

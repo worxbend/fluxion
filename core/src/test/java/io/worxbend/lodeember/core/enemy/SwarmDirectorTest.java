@@ -362,6 +362,48 @@ class SwarmDirectorTest {
     }
 
     @Test
+    void the_acts_of_a_siege_share_the_points_and_differ() {
+        for (int tier = 1; tier <= 4; tier++) {
+            RunSpec spec = new RunSpec(1, "msn.haul", tier, "res.iron", 60, 1, false);
+            try (Cave c = new Cave(spec, Mat.STONE, List.of()); Cave plain = new Cave(spec, Mat.STONE, List.of())) {
+                List<String> said = new ArrayList<>();
+                c.run.events().on(GameEvent.Notice.class, e -> said.add(e.id()));
+                c.run.player().teleport(512, 192);
+                plain.run.player().teleport(512, 192);
+                // Six minutes in, when all kinds have come of age.
+                for (Cave each : List.of(c, plain)) {
+                    each.director.mode(Director.Mode.CYCLE);
+                    pass(each, 360);
+                    each.director.mode(Director.Mode.SIEGE);
+                }
+                said.clear();
+                float before = total(c);
+                float beforePlain = total(plain);
+                List<TreeMap<String, Integer>> came = new ArrayList<>();
+                for (int act = 1; act <= 3; act++) {
+                    c.director.act(act, -1);
+                    came.add(new TreeMap<>());
+                    for (int i = 0; i < 25 * 60; i++) {
+                        c.director.tick();
+                        assertTrue(act == 1 || i >= 239 || c.swarm.living().isEmpty(), "a breath before act " + act);
+                        for (var v : c.swarm.living()) {
+                            came.getLast().merge(v.type().substring(4), 1, Integer::sum);
+                            assertTrue(act != 1 || v.body().centerX() < 302, "all from the left");
+                        }
+                        clear(c);
+                    }
+                }
+                pass(plain, 75);
+                assertEquals(total(plain) - beforePlain, total(c) - before, (total(plain) - beforePlain) * 0.05f);
+                assertEquals(List.of("msg.siege_left", "msg.siege_heavy", "msg.siege_all"), said);
+                String heavy = List.of("borer", "spitter", "rimeback", "magmaw").get(tier - 1);
+                assertTrue(came.get(1).getOrDefault(heavy, 0) >= 2, "tier " + tier + came);
+                assertEquals(tier == 1 ? 1 : 0, came.get(1).getOrDefault("lodeback", 0));
+            }
+        }
+    }
+
+    @Test
     void the_same_seed_brings_the_same_enemies() {
         List<List<String>> runs = new ArrayList<>();
         for (int k = 0; k < 2; k++) {

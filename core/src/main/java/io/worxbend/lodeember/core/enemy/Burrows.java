@@ -24,6 +24,8 @@ final class Burrows {
     private final Rng rng;
     private final float[] point = new float[2];
     private int side;
+    /** The one side of the base that a siege comes from, -1 or 1, or 0 for all. */
+    int only;
 
     Burrows(Swarm swarm, Rng rng) {
         this.swarm = swarm;
@@ -34,7 +36,10 @@ final class Burrows {
     /** A place for this type, or null if there is none right now. */
     Spot find(EnemyDef def, Nav.Mode mode) {
         if (swarm.besieged() && ctx.layout().inBase(ctx.player().body().centerX(), ctx.player().body().footY())) {
-            Spot spot = besiege(def);
+            Spot spot = only == 0 ? null : fromOneSide(def);
+            if (spot == null) {
+                spot = besiege(def);
+            }
             if (spot != null) {
                 return spot;
             }
@@ -171,23 +176,34 @@ final class Burrows {
         return true;
     }
 
+    private Spot fromOneSide(EnemyDef def) {
+        for (int i = 0; i < 24; i++) {
+            Spot spot = beside(def, only);
+            if (spot != null) {
+                return spot;
+            }
+        }
+        return null;
+    }
+
+    private Spot beside(EnemyDef def, int which) {
+        return drop(def, ctx.layout().baseX() + which * rng.between(250, 360), ctx.layout().groundY() - 120, 200, false);
+    }
+
     /** From the left, from the right and out of the shaft, in turn. */
     private Spot besiege(EnemyDef def) {
         int ground = ctx.layout().groundY();
-        int base = ctx.layout().baseX();
         for (int i = 0; i < 24; i++) {
             int from = side++ % 5;
-            int x;
             if (from == 4) {
-                x = ctx.layout().shaftX() + rng.between(-4, 4);
+                int x = ctx.layout().shaftX() + rng.between(-4, 4);
                 Spot below = drop(def, x, ground + rng.between(30, 110), 160, true);
                 if (below != null) {
                     return below;
                 }
                 continue;
             }
-            x = base + (from % 2 == 0 ? -1 : 1) * rng.between(250, 360);
-            Spot spot = drop(def, x, ground - 120, 200, false);
+            Spot spot = beside(def, from % 2 == 0 ? -1 : 1);
             if (spot != null) {
                 return spot;
             }
