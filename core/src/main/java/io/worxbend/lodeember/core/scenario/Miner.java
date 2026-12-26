@@ -632,7 +632,9 @@ final class Miner implements Scenario.Script {
             Body b = e.body();
             float d = far(b.centerX(), b.centerY());
             boolean grazing = e.type().equals("enm.lodeback") && e.health01() == 1 && d > 60;
-            if (d < least && !grazing && clear(b.centerX(), b.centerY())) {
+            // A glutton is worth a shot in passing, not a chase.
+            boolean gone = e.type().equals("enm.glutton") && d > 130;
+            if (d < least && !grazing && !gone && clear(b.centerX(), b.centerY())) {
                 least = d;
                 best = e;
             }
