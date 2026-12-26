@@ -89,7 +89,7 @@ Glow is 0 to 1, stored in the alpha channel of the world texture.
 | `mat.sand` | SAND | 2.6 + 1.7g, no large shapes | 0 |
 | `mat.gravel` | SLATE | 2 px clumps, 2.6 + 2.6g | 0 |
 | `mat.stone` | SLATE | boulders 15 x 10 | 0 |
-| `mat.sandstone` | OCHRE | strata every 10 px, broken dark lines | 0 |
+| `mat.sandstone` | OCHRE | quiet strata every 10 px, broken dark lines. Rows 4 px apart differ by 1.12 on average (it was 1.26 and hid the swarm) | 0 |
 | `mat.basalt` | BASALT | 8 px vertical columns, joints every 19 px, wobble | 0 |
 | `mat.quartz` | STEEL, 26% to `#8a6a90` | large rhombic facets with bright edges; kept dull so gold stands out | 0 |
 | `mat.obsidian` | CHITIN 1 | flat black-violet, thin bright conchoidal lines | 0 |
@@ -256,7 +256,16 @@ All at 480x270, in this order:
 1. **World**: RGBA texture, alpha = glow. Background layers, then cells, then sprites, into *albedo* and *glow* targets.
 2. **Light grid**: 1 light cell = 4 x 4 px, screen plus 32 px margin = 136 x 84, RGB floats, on the CPU. Seed each cell with the strongest glow inside it x 0.95, plus point lights. Then sweep, taking the maximum of 8 neighbours x transmission: **0.945 in open air, 0.70 in full rock**, mixed by the solid share, to the power 1.414 on diagonals. 4 double sweeps. Upload as a float or RGBA8 texture, sample bilinearly at pixel centres, blur by 3 px.
 3. **Headlamp**: separate, because it needs sharp shadows. Cone about the aim direction, full to 0.30 rad and gone at 0.62; `0.95 exp(-d/240)`, plus a round pool `0.80 exp(-d/100)`; both forced to 0 by d = 200 as the game design requires. March each pixel in 2 px steps; each solid step keeps 90%, so light bites a few pixels into rock. Colour `1.0 .90 .70`.
-   Enemies and loose loot always glow at 0.45, so that they can be made out in the dark.
+   Enemies and loose loot always glow at 0.6, so that they can be made out in the dark. Creatures also get a dark 1 px rim (INK 0) at the sides and below, against light rock, and a lit one (BONE 3, glow 0.8) on the upper edge, against dark rock. Measured on the scenarios `foes_tier1` to `foes_tier4` (every creature before solid rock, WCAG contrast of the better of body and rim to the rock around it, worst and median of 16):
+
+   | Layer | before | with rims |
+   |---|---|---|
+   | Rootloam | 1.4, 1.7 | 5.6, 7.1 |
+   | Tar Hollows | 1.3, 1.4 | 5.1, 6.0 |
+   | Rimevault | 1.2, 1.6 | 3.3, 5.1 |
+   | Emberdeep | 1.5, 1.8 | 5.8, 7.4 |
+
+   Bodies alone stay at 1.0 to 2.8: do not remove the rims.
 4. **Compose**: `light = ambient + min(1.2, 1.8 x grid) + lamp + halos`; above 0.95 only 22% of the excess counts. `colour = albedo x light x (1 - 1.1 x glow) + glow colour x 0.92`.
 5. **Bloom**: glow above 0.35, blurred at radius 5 (x 0.22) and 18 (x 0.50).
 6. **Grade**: vignette to -42% in corners, highlight shoulder from 0.75, black lifted to about `#010103`, fixed grain of +/-1%. Ordered 4x4 dither of 3.5% on light, so gradients band like pixel art.
