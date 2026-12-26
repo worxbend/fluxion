@@ -125,6 +125,39 @@ class PlayTextsTest {
     }
 
     @Test
+    void theMapShowsWhatHasBeenSeen() {
+        int y = arena.groundY();
+        Prop chest = new Prop(1, "poi.cache", null, 400, y + 100, 20, 14, "idle", 0, null);
+        Prop shrine = new Prop(2, "poi.shrine", null, 460, y + 100, 20, 14, "open", 0, null);
+        Prop unseen = new Prop(3, "poi.cache", null, 900, y + 100, 20, 14, "idle", 0, null);
+        Run run = new Staged(real).with("props", List.of(chest, shrine, unseen)).with("gates", List.of())
+                .with("markers", List.of(new Marker("vein", 500, y + 10))).run();
+        List<String> said = MapScreen.things(run, (wx, _) -> wx < 800).stream().map(t -> t.said(y)).toList();
+        assertEquals(List.of("Cache, 100 m deep", "Shrine, used, 100 m deep", "New vein, 10 m deep"), said);
+        real.player().teleport(480, y);
+        assertEquals(chest, Hud.find(run, (wx, _) -> wx < 800), "the shrine is used");
+        assertNull(Hud.find(run, (_, _) -> false));
+    }
+
+    @Test
+    void aMarkGoesOnTheSecondClickAndWhenReached() {
+        Waypoint mark = new Waypoint();
+        mark.toggle(500, 500, 56);
+        assertTrue(mark.isSet());
+        mark.toggle(900, 500, 56);
+        assertEquals(900, mark.x(), "there is one mark: it moves");
+        mark.toggle(910, 505, 56);
+        assertFalse(mark.isSet());
+        mark.toggle(500, 500, 56);
+        real.player().teleport(560, 500);
+        mark.tick(real.player().body());
+        assertTrue(mark.isSet());
+        real.player().teleport(520, 510);
+        mark.tick(real.player().body());
+        assertFalse(mark.isSet());
+    }
+
+    @Test
     void numbersReadWell() {
         assertEquals("0:42", Texts.clock(41.2f));
         assertEquals("1:05", Texts.clock(65));

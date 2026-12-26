@@ -75,6 +75,7 @@ public final class UiScenarios {
         SCREENS.put("ui-hurt", "Hits from three sides and two attacks from outside the picture");
         SCREENS.put("ui-boilers", "Three boilers to find, the bag nearly full");
         SCREENS.put("ui-shop", "At the base with enough in the Vault for a purchase");
+        SCREENS.put("ui-finds", "A mark set on the map and a cache that has been seen");
         SCREENS.put("ui-surge", "The HUD in the surge");
         SCREENS.put("ui-siege", "The HUD in the siege, health low");
         SCREENS.put("ui-gate", "Feeding a gate");
@@ -343,7 +344,25 @@ public final class UiScenarios {
                 events.add(new GameEvent.Notice("msg.bag_full"));
             }
             case "ui-gate" -> top = p -> new GateScreen(services, p, "gate.t1_a");
-            case "ui-map" -> top = p -> new MapScreen(services, p, false);
+            case "ui-map" -> {
+                s.with("props", List.of(new Prop(1, "poi.cache", null, x + 420, y - 60, 20, 14, "idle", 0, null), new Prop(2, "poi.cache", null, x - 380, y + 120, 20, 14, "open", 0, null),
+                        new Prop(3, "poi.shrine", null, x - 300, y - 260, 20, 30, "idle", 0, null)));
+                s.with("markers", List.of(new Marker("home", real.layout().baseX() + 168, real.layout().groundY()), new Marker("objective", x + 240, y + 330),
+                        new Marker("vein", x - 560, y - 40)));
+                top = p -> {
+                    p.waypoint().toggle(x + 600, y + 200, 0);
+                    return new MapScreen(services, p, false);
+                };
+            }
+            case "ui-finds" -> {
+                s.with("props", List.of(new Prop(1, "poi.cache", null, x + 40, y + 260, 20, 14, "idle", 0, null)));
+                s.with("markers", List.of(new Marker("objective", x + 700, y + 60)));
+                s.with("spec", board(seed).get(1));
+                top = p -> {
+                    p.waypoint().toggle(x - 600, y + 20, 0);
+                    return null;
+                };
+            }
             case "ui-travel" -> {
                 s.with("focus", new Prop(1, "prop.gate", "gate.t1_b", x, y, 58, 60, "open", 1, "Travel"));
                 top = p -> new MapScreen(services, p, true);

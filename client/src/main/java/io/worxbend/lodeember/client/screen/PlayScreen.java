@@ -217,6 +217,10 @@ public final class PlayScreen implements Screen {
         revealed = spots;
     }
 
+    Waypoint waypoint() {
+        return hud.waypoint();
+    }
+
     BuildMode buildMode() {
         return build;
     }

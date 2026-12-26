@@ -44,7 +44,10 @@ public enum Glyph {
     ARROW_LEFT(".....ww ...wwww .wwwwww wwwwwww .wwwwww ...wwww .....ww"),
     ARROW_UP_LEFT("wwwwwww wwwwww. wwwww.. wwww... www.... ww..... w......"),
     ARROW_UP("...w... ..www.. ..www.. .wwwww. .wwwww. wwwwwww wwwwwww"),
-    ARROW_UP_RIGHT("wwwwwww .wwwwww ..wwwww ...wwww ....www .....ww ......w");
+    ARROW_UP_RIGHT("wwwwwww .wwwwww ..wwwww ...wwww ....www .....ww ......w"),
+    CACHE("....... .bbbbb. bBBBBBb bbbNbbb bBBkBBb bBBBBBb bbbbbbb"),
+    SHRINE("...y... ..eye.. ...e... .sssss. ..sSs.. ..sSs.. .sssss."),
+    MARK(".cCCCc. .cCCCCC .cCCCc. .c..... .c..... .c..... .c.....");
 
     private static final Map<Character, Integer> INKS = Map.ofEntries(
             Map.entry('k', Palette.INK[0]), Map.entry('w', Palette.BONE[5]), Map.entry('n', Palette.BONE[3]),

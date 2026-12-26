@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiPredicate;
 
 /** Everything over the picture while playing, laid out as in art-audio.md 9.1. Reads the run and changes nothing. */
 final class Hud {
@@ -56,6 +57,8 @@ final class Hud {
     private static final int FOLD = 360;
     private static final float FULL_BAG = 0.6f;
     private static final int TASK_ARROWS = 2;
+    /** How far away a cache or shrine that has been seen still gets an arrow. */
+    private static final int FIND = 300;
     /** Ticks the line and arrow to the shop stay after coming home. */
     private static final int OFFER = 25 * 60;
 
@@ -100,6 +103,7 @@ final class Hud {
     private int hitAge = 1000;
     private int taskAge;
     private int offerAge;
+    private final Waypoint waypoint = new Waypoint();
     private int fullAge = 1000;
     private String task = "";
     private float ghost = 1;
@@ -183,6 +187,7 @@ final class Hud {
         // Whoever turns hints off half way is left alone at once.
         hints.leaveOut(guiding() ? guide.silent() : Set.of());
         shopping();
+        waypoint.tick(run.player().body());
         PlayerView p = run.player();
         float health = p.health() / p.maxHealth();
         ghost = health >= ghost ? health : Math.max(health, ghost - 1 / 30f);
@@ -219,6 +224,10 @@ final class Hud {
         if (offerAge < OFFER) {
             offerAge++;
         }
+    }
+
+    Waypoint waypoint() {
+        return waypoint;
     }
 
     /** What to buy now, or null. */
@@ -673,6 +682,9 @@ final class Hud {
         // Nothing may stand in front of the player.
         pointed.add(box(screenX(c, b.centerX()) - 18, screenY(c, b.centerY()) - 20, 36, 40));
         threats(c);
+        if (waypoint.isSet()) {
+            point(c, waypoint.x(), waypoint.y(), Glyph.MARK, Palette.WATER[5], true);
+        }
         Marker lead = guiding() ? guide.now().where().get() : null;
         BuildingDef shop = offered();
         if (lead == null && shop != null) {
@@ -708,6 +720,10 @@ final class Hud {
                 point(c, next.x(), next.y() - 30, Glyph.GATE, Palette.FUNGUS[4], false);
             }
         }
+        Prop find = fleeing ? null : find(run, view::explored);
+        if (find != null && !inView(c, screenX(c, find.x()), screenY(c, find.y() - 6))) {
+            small(c, find.x(), find.y() - 6, MapScreen.sign(find), Palette.BONE[4]);
+        }
     }
 
     /** What the contract asks to go to, nearest first; on the run only the way home. */
@@ -716,6 +732,21 @@ final class Hud {
         boolean fleeing = run.phase() == RunPhase.SURGE;
         return run.markers().stream().filter(m -> m.type().equals("home") == fleeing)
                 .sorted(Comparator.comparingDouble(m -> Math.hypot(m.x() - b.centerX(), m.y() - b.centerY()))).toList();
+    }
+
+    /** The nearest cache or shrine that has been seen and not used, or null. */
+    static Prop find(RunView run, BiPredicate<Integer, Integer> explored) {
+        Body b = run.player().body();
+        Prop best = null;
+        double least = FIND;
+        for (Prop p : run.props()) {
+            double d = Math.hypot(p.x() - b.centerX(), p.y() - b.centerY());
+            if (d < least && MapScreen.sign(p) != null && !MapScreen.used(p) && explored.test(p.x(), p.y() - 4)) {
+                least = d;
+                best = p;
+            }
+        }
+        return best;
     }
 
     /** "2 left" where the same has to be done in several places. */
