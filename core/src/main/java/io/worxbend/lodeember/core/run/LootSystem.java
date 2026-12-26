@@ -124,7 +124,7 @@ final class LootSystem implements Loot, BagView {
     /** The table of game-design.md section 4. */
     private float share(int mat, Method method) {
         if (mat == Mat.MOLTEN_GOLD) {
-            return 1.5f;
+            return 2;
         }
         if (method == Method.BLASTED) {
             return switch (mat) {

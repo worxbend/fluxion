@@ -26,7 +26,7 @@ final class Siphon {
     /** A second try from this far above the hands looks over the lip of a pool. */
     private static final int OVERHEAD = 7;
     static final int GOLD_CELLS = 32;
-    static final int GOLD_UNITS = 3;
+    static final int GOLD_UNITS = 4;
     private static final float SPRAY_SPEED = 270;
     /** Leave room among the flying pixels, or a full sky would swallow what is sprayed. */
     private static final int CROWDED = 3600;

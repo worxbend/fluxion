@@ -156,6 +156,10 @@ final class PhaseSystem {
             bringCrate();
             run.base().deposit();
             reward = ContractTypes.reward(run.spec());
+            float bonus = run.contract().bonus();
+            if (bonus > 0) {
+                reward = reward.plus(reward.times(bonus));
+            }
             SideJob side = SideJob.of(run.spec());
             if (side != null && run.contractView().sideDone() >= side.units()) {
                 reward = reward.plus(side.pay());

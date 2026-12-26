@@ -134,7 +134,7 @@ Yield is the share of the vein's units recovered as nuggets. Nuggets are entitie
 |---|---|---|---|
 | `mat.iron` | drill, 100% | fire `wpn.arc_coil` into a vein: everything touching that vein is shocked | none; the teaching ore |
 | `mat.coal` | drill, 100% | light it on purpose: a vein burns for 20 to 40 s, spreading, and is a free furnace that melts nearby gold and ice | burnt cells yield 0% and fill the tunnel with smoke |
-| `mat.gold` in `mat.quartz` | drill through quartz, 100%, slow | melt it (smelter, burning coal, lava, flamer), let it run into a pit, siphon it: **150%** and about 3x faster | molten gold leaks down cracks, burns you, sets elsewhere (recoverable) |
+| `mat.gold` in `mat.quartz` | drill through quartz, 100%, slow | melt it (smelter, burning coal, lava, flamer), let it run into a pit, siphon it: **200%**. The clever way must pay: at 150% it was hardly worth the smelter | molten gold leaks down cracks, burns you, sets elsewhere (recoverable) |
 | `mat.blastspar` | soak with water first: inert for 10 s, then drill, 100% | light one edge from afar: the vein chain-detonates, opens a cavern and kills the swarm, 35% | dry drilling heats it: 1.2 s of continuous drilling starts a 0.6 s fizz, then it blows. Pulsing the drill is the skilled dry method |
 | `mat.rimeglass` | drill, 100%; each 16 cells broken release a cold burst (radius 10) that chills you and freezes liquids | blast it: it shatters cleanly, **100%** instantly, and the cold bridges a whole lava lake | any fire or lava turns it to water: 0% |
 | `mat.ember` | quench with water or cryo, then drill, 100% | break the wall of a lake above it and let physics do the quenching for the whole vein | dry drilling yields 40%, and every 8 cells spill 4 lava cells |
@@ -216,7 +216,7 @@ The board at the Hearth shows 3 contracts, rerolled after every expedition. High
 | Reward | 40 Fe, 20 Co | 40 Fe, 25 Au, 15 Bs | 50 Fe, 30 Au, 25 Rg | 60 Fe, 30 Au, 25 Em |
 
 - **Haul.** The quota is more than a bag holds, so it takes a trip home or two (measured: the first quotas of 45 to 90 units were met within a minute). On reaching the quota, that amount is sealed into a mission crate in the bag: weightless, cannot be spent, lost only by death. Boarding the Ascender puts it in the bank: the guild pays for the work and lets you keep the ore. Anything already banked counts, and is not taken from the bank.
-- **Crucible.** A 48 x 36 vessel with an open top, placed in the lower half of the biome in a hall at least 160 wide, with 2 gold veins within 300 px. It keeps gold molten within 40 px. A loaner siphon is issued if the player has none. Carried solid gold may be thrown in at 8 cells per unit (half value), so it is always finishable.
+- **Crucible.** A 48 x 36 vessel with an open top, placed in the lower half of the biome in a hall at least 160 wide, with 2 gold veins within 300 px. It keeps gold molten within 40 px. A loaner siphon is issued if the player has none. Carried solid gold may be thrown in at 8 cells per unit (half value), so it is always finishable, but pays nothing extra. Every cell that arrives molten does: up to +50% of the pay, in proportion to its share of the goal, before the side job is added. The task line shows the bonus as it grows.
 - **Boilers.** Three sites, 350 to 900 px apart, each with a water pocket of at least 900 cells within 120 px. Water may be siphoned or simply dug a channel for: any water reaching the tank counts. A loaner siphon is issued as in The Pour. A press puts in coal and nothing else. If coal is still missing, the prompt then offers twice as much of another ore by name, the cheapest first (iron, blastspar, rimeglass, gold, ember), and the next press burns that one. When only water is missing the prompt says how much. While the player is within 60 px the boiler also condenses 4 cells/s by itself, 10 when too little water is left around it. During the hold the director runs a surge (section 10) and the player must stay within 100 px; leaving pauses progress, never resets it. The boiler has 300 health and loses the melee damage of every enemy that touches it; at 0 it stalls and needs 3 s of drill contact to repair.
 - **Queen.** See section 8.2. Drops 1 Hs and 40 Em.
 
@@ -366,7 +366,7 @@ Self-damage from the player's own explosions is 40%; from materials it is 100%.
 | `tool.drill` | Drill | reach 28, disc radius 9 swept from the body towards the aim point, so near rock goes first, 1100 E/s, 25 damage/s; no fuel. A 16 px tunnel advances about 69 px/s in loam, 23 in stone, 14 in basalt | start |
 | `tool.fabricator` | Fabricator | places structures within 64 px; shows a pixel ghost; dismantling refunds 50% | start |
 | `tool.satchel` | Satchel Charge | sticks; press again to detonate; 100 damage, radius 26, 40 E per cell; 3 charges, one returns every 20 s | Workshop 1: 50 Fe, 30 Co |
-| `tool.siphon` | Siphon | sucks any liquid at 500 cells/s from 48 px, tank 400 cells of one liquid, sprays at 600 cells/s; molten gold can be stored straight into the bag at 3 units per 32 cells (the 150% yield) | Workshop 2: 80 Fe, 40 Co, 20 Au |
+| `tool.siphon` | Siphon | sucks any liquid at 500 cells/s from 48 px, tank 400 cells of one liquid, sprays at 600 cells/s; molten gold can be stored straight into the bag at 4 units per 32 cells (the 200% yield) | Workshop 2: 80 Fe, 40 Co, 20 Au |
 
 **Siphon control.** One key does both, decided when F is pressed and kept until it is released: if the aim point is within 6 px of liquid the tank can take (any liquid when empty, else the same one, and not full), it sucks; otherwise it sprays. Molten gold goes to the bag, except in `msn.crucible`, where it fills the tank first.
 
@@ -381,7 +381,7 @@ Paid from the bag. They persist until the expedition ends. A bore rig drops what
 | `str.platform` | Platform | 1 Fe | 24 x 2 | one-way floor; snaps to neighbours; free if the player has no Fe (one per 10 s) | 40 | 80 | start |
 | `str.bulwark` | Bulwark | 4 Fe | 8 x 24, rotates | blocks enemies, lava and water; acid eats it slowly | 200 | 30 | 1 |
 | `str.turret` | Rivet Turret | 12 Fe, 4 Co | 12 x 12 | 7 damage, 4/s, reach 130, needs line of sight | 100 | 4 | 1 |
-| `str.smelter` | Smelter | 10 Fe, 6 Co | 16 x 12 | heats radius 40 for 45 s: melts gold and ice, lights coal | 100 | 3 | 2 |
+| `str.smelter` | Smelter | 10 Fe, 6 Co | 16 x 12 | heats radius 40 for 90 s: melts gold and ice, lights coal | 100 | 3 | 2 |
 | `str.bore_rig` | Bore Rig | 20 Fe, 8 Co | 16 x 16 | mines ore within 30 px at 40 cells/s, 100% yield, holds 40 units; soaks blastspar itself; draws the swarm | 150 | 2 | 3 |
 | `str.relay_gate` | Relay Gate | 30 Fe, 10 Au, 10 Rg | 24 x 24 | a player-placed teleporter, powered at once | 200 | 1 | 4 |
 

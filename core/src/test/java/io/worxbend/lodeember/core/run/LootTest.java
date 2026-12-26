@@ -50,7 +50,7 @@ class LootTest {
         assertEquals(100, won(Mat.RIMEGLASS, 1600, Method.BLASTED, null));
         assertEquals(40, won(Mat.EMBER, 1600, Method.DRILLED, null));
         assertEquals(100, won(Mat.EMBER_QUENCHED, 1600, Method.DRILLED, null));
-        assertEquals(150, won(Mat.MOLTEN_GOLD, 1600, Method.MELTED, null));
+        assertEquals(200, won(Mat.MOLTEN_GOLD, 1600, Method.MELTED, null));
         assertEquals(0, won(Mat.STONE, 1600, Method.DRILLED, null));
         assertEquals(85, won(Mat.GOLD, 1600, Method.BLASTED, "up.clean_break"));
         assertEquals(60, won(Mat.BLASTSPAR, 1600, Method.BLASTED, "up.clean_break"));
