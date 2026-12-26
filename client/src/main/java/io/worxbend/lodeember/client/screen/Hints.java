@@ -98,9 +98,9 @@ final class Hints {
         add("hint.siege", "Start the Ascender with {INTERACT} and hold the base", () -> run.phase() == RunPhase.SURGE && home(),
                 () -> run.phase() == RunPhase.SIEGE || run.phase() == RunPhase.EXTRACTED);
         add("hint.shoot", "{FIRE} to fire", () -> enemyNear(), () -> killed);
+        add("hint.boiler_coal", "A boiler wants coal first. {INTERACT} puts it in", () -> wants(boiler) == Want.COAL, () -> coaled);
         add("hint.siphon", "Hold {UTILITY} at water to fill the siphon, elsewhere to pour",
                 () -> "tool.siphon".equals(run.player().utility()) && !home() && (held > 0 || liquidNear), () -> poured);
-        add("hint.boiler_coal", "A boiler wants coal first. {INTERACT} puts it in", () -> wants(boiler) == Want.COAL, () -> coaled);
         add("hint.boiler_water", "Now water: pour it in, or dig it a channel", () -> wants(boiler) == Want.WATER, () -> watered);
         add("hint.boiler_hold", "Stay close until it holds. Drill it if it stalls", () -> wants(boiler) == Want.COMPANY, () -> heldOut);
         add("hint.pour", "Molten gold pays more here than thrown nuggets", () -> crucible != null && !crucible.state().equals("open"),
