@@ -3,14 +3,14 @@ package io.worxbend.lodeember.client.screen;
 import io.worxbend.lodeember.core.api.EnemyView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.GateView;
+import io.worxbend.lodeember.core.api.Prop;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunView;
+import io.worxbend.lodeember.core.api.Stat;
 import io.worxbend.lodeember.core.build.StructureDef;
 import io.worxbend.lodeember.core.build.StructureTypes;
 import io.worxbend.lodeember.core.cell.CellEvents;
 import io.worxbend.lodeember.core.cell.Mat;
-import io.worxbend.lodeember.core.meta.BuildingDef;
-import io.worxbend.lodeember.core.meta.Buildings;
 import io.worxbend.lodeember.core.phys.Body;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * The tips of game-design.md section 17, one at a time. A tip shows while it applies and for a few seconds after, until
@@ -30,19 +31,23 @@ final class Hints {
     private static final int AIRTIME = 15 * 60;
     private static final int LOOK_EVERY = 15;
     private static final int ORE_REACH = 80;
+    private static final int SITE = 170;
+
+    /** What a boiler waits for. */
+    enum Want { COAL, WATER, FIRE, COMPANY, NOTHING }
 
     private final class Hint {
         final String id;
-        final String text;
+        final Supplier<String> says;
         final BooleanSupplier when;
         final BooleanSupplier done;
         long wanted = -LINGER;
         boolean finished;
         int shown;
 
-        Hint(String id, String text, BooleanSupplier when, BooleanSupplier done) {
+        Hint(String id, Supplier<String> says, BooleanSupplier when, BooleanSupplier done) {
             this.id = id;
-            this.text = text;
+            this.says = says;
             this.when = when;
             this.done = done;
         }
@@ -62,10 +67,23 @@ final class Hints {
     private boolean gateFound;
     private boolean gatePowered;
     private boolean banked;
-    private boolean bought;
     private boolean built;
     private boolean spar;
     private boolean teleported;
+    /** The nearest boiler and crucible within {@link #SITE}, or null. */
+    private Prop boiler;
+    private Prop crucible;
+    private boolean coaled;
+    private boolean watered;
+    private boolean heldOut;
+    private boolean liquidNear;
+    /** What the tool on {UTILITY} held when last looked at, and its name. */
+    private int held;
+    private String tool;
+    private boolean poured;
+    private boolean goldPoured;
+    private boolean thrown;
+    private boolean blown;
     private float restX;
     private float restY;
     private long restSince;
@@ -80,22 +98,30 @@ final class Hints {
         add("hint.siege", "Start the Ascender with {INTERACT} and hold the base", () -> run.phase() == RunPhase.SURGE && home(),
                 () -> run.phase() == RunPhase.SIEGE || run.phase() == RunPhase.EXTRACTED);
         add("hint.shoot", "{FIRE} to fire", () -> enemyNear(), () -> killed);
+        add("hint.boiler_coal", "A boiler wants coal first. {INTERACT} puts it in", () -> wants(boiler) == Want.COAL, () -> coaled);
+        add("hint.siphon", "Hold {UTILITY} at water to fill the siphon, elsewhere to pour",
+                () -> "tool.siphon".equals(run.player().utility()) && !home() && (held > 0 || liquidNear), () -> poured);
+        add("hint.boiler_water", "Now water: pour it in, or dig it a channel", () -> wants(boiler) == Want.WATER, () -> watered);
+        add("hint.boiler_hold", "Stay close until it holds. Drill it if it stalls", () -> wants(boiler) == Want.COMPANY, () -> heldOut);
+        add("hint.pour", "Molten gold pays more here than thrown nuggets", () -> crucible != null && !crucible.state().equals("open"),
+                () -> goldPoured);
+        add("hint.satchel", "{UTILITY} throws a charge, once more sets it off",
+                () -> "tool.satchel".equals(run.player().utility()) && run.player().utilityAmount() > 0 && !home(), () -> blown);
         add("hint.drill", "Hold {DRILL} to drill", () -> run.phase() != RunPhase.BRIEF && depth() > -60 && !home() || dug > 0, () -> dug >= 100);
         add("hint.ore", "Ore glints. Drill it, then walk over the nuggets", () -> oreNear.contains(Mat.IRON),
                 () -> run.bag().contents().values().stream().mapToInt(Integer::intValue).sum() >= 5);
         add("hint.gate", "Feed it ore with {INTERACT}, or stand by and crank it. Cranking is loud", () -> gateFound && nearUnpowered(), () -> gatePowered);
         add("hint.bag", "Bag filling up. Loot is only safe at the Vault: take the gate home",
-                () -> run.bag().used() >= 0.7f * run.bag().capacity(), () -> banked);
-        add("hint.upgrade", "Spend it now: {INTERACT} at a building. Upgrades work right away", () -> banked && home() && affordable(), () -> bought);
-        add("hint.coal", "Coal burns. Keep fire away, or don't", () -> oreNear.contains(Mat.COAL),
+                () -> !home() && run.bag().used() >= 0.7f * run.bag().capacity(), () -> banked);
+        add("hint.coal", "Coal burns. One spark sets the vein alight", () -> oreNear.contains(Mat.COAL),
                 () -> carried("res.coal") >= 5 || coalBurnt >= 40);
-        add("hint.gold", "Gold melts. Molten gold pays half again if you siphon it", () -> oreNear.contains(Mat.GOLD), () -> carried("res.gold") >= 5);
+        add("hint.gold", "Gold melts. It pays double if you siphon it", () -> oreNear.contains(Mat.GOLD), () -> carried("res.gold") >= 5);
         add("hint.blastspar", "Heat sets it off. Wet it, or tap the drill", () -> oreNear.contains(Mat.BLASTSPAR),
                 () -> carried("res.blastspar") >= 5 || spar);
         add("hint.rimeglass", "Fire ruins it. Explosives do not", () -> oreNear.contains(Mat.RIMEGLASS), () -> carried("res.rimeglass") >= 5);
         add("hint.ember", "Too hot to drill. Quench it first", () -> oreNear.contains(Mat.EMBER), () -> carried("res.ember") >= 5);
-        add("hint.recall", "Stuck? Hold {RECALL} to recall. It costs half your bag",
-                () -> run.phase() == RunPhase.OBJECTIVE && !home() && tick - restSince > 20 * 60, () -> teleported);
+        hints.add(new Hint("hint.recall", () -> "Stuck? Hold {RECALL} to recall. It costs " + recallCost(run.stats().get(Stat.RECALL_LOSS)) + " your bag",
+                () -> run.phase() == RunPhase.OBJECTIVE && !home() && tick - restSince > 20 * 60, () -> teleported));
         add("hint.build", "{BUILD} to build. Structures cost ore from your bag", this::canBuild, () -> built);
         for (Hint h : hints) {
             h.finished = run.profile().hintsDone().contains(h.id);
@@ -104,11 +130,11 @@ final class Hints {
 
     /** All texts, for tests. */
     List<String> texts() {
-        return hints.stream().map(h -> h.text).toList();
+        return hints.stream().map(h -> h.says.get()).toList();
     }
 
     private void add(String id, String text, BooleanSupplier when, BooleanSupplier done) {
-        hints.add(new Hint(id, text, when, done));
+        hints.add(new Hint(id, () -> text, when, done));
     }
 
     void event(GameEvent event) {
@@ -118,9 +144,9 @@ final class Hints {
             case GameEvent.GateFound _ -> gateFound = true;
             case GameEvent.GatePowered _ -> gatePowered = true;
             case GameEvent.Banked _ -> banked = true;
-            case GameEvent.Acquired a -> bought |= !a.id().startsWith("up.");
             case GameEvent.StructureBuilt b -> built |= !b.type().startsWith("str.rampart");
             case GameEvent.Teleported _ -> teleported = true;
+            case GameEvent.Exploded _ -> blown |= thrown;
             case GameEvent.Reaction r -> {
                 coalBurnt += r.type() == CellEvents.Type.ORE_BURNT && r.mat() == Mat.COAL ? 1 : 0;
                 spar |= r.type() == CellEvents.Type.FUSE_BLOWN;
@@ -150,6 +176,8 @@ final class Hints {
             return;
         }
         lookForOre(b);
+        lookAtSites(b);
+        lookAtTool();
         for (Hint h : hints) {
             if (h.finished) {
                 continue;
@@ -171,7 +199,7 @@ final class Hints {
     /** The tip to show now, with keys as {@code {ACTION}}, or null. */
     String current() {
         Hint now = showing();
-        return now == null ? null : now.text;
+        return now == null ? null : now.says.get();
     }
 
     private Hint showing() {
@@ -183,8 +211,68 @@ final class Hints {
         return null;
     }
 
+    /** "half" or "a quarter of", as {@code RECALL_LOSS} has it. */
+    static String recallCost(float share) {
+        return share >= 0.5f ? "half" : share == 0.25f ? "a quarter of" : Math.round(share * 100) + "% of";
+    }
+
+    /** Read from what it says and shows, as the player does. */
+    static Want wants(Prop boiler) {
+        if (boiler == null) {
+            return Want.NOTHING;
+        }
+        return switch (boiler.state()) {
+            case "work", "broken" -> Want.COMPANY;
+            case "idle" -> boiler.prompt() == null ? Want.WATER : boiler.prompt().startsWith("Put in coal") ? Want.COAL : Want.FIRE;
+            default -> Want.NOTHING;
+        };
+    }
+
+    private void lookAtSites(Body b) {
+        Prop last = boiler;
+        boiler = near(b, "prop.boiler");
+        crucible = near(b, "prop.crucible");
+        if (last != null && boiler != null && last.id() == boiler.id()) {
+            Want before = wants(last);
+            Want now = wants(boiler);
+            coaled |= before == Want.COAL && now != Want.COAL;
+            watered |= before == Want.WATER && (now == Want.FIRE || now == Want.COMPANY);
+            heldOut |= before == Want.COMPANY && now == Want.NOTHING;
+        }
+    }
+
+    private Prop near(Body b, String type) {
+        Prop best = null;
+        double least = SITE;
+        for (Prop p : run.props()) {
+            double d = p.type().equals(type) ? Math.hypot(p.x() - b.centerX(), p.y() - b.centerY()) : SITE;
+            // One that is done has nothing more to say while another waits.
+            if (d < least && (best == null || !p.state().equals("open") || best.state().equals("open"))) {
+                least = d;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    private void lookAtTool() {
+        String now = run.player().utility();
+        int amount = run.player().utilityAmount();
+        if (now != null && now.equals(tool) && amount < held) {
+            if (now.equals("tool.siphon")) {
+                poured = true;
+                goldPoured |= crucible != null;
+            } else {
+                thrown = true;
+            }
+        }
+        tool = now;
+        held = amount;
+    }
+
     private void lookForOre(Body b) {
         oreNear.clear();
+        liquidNear = false;
         int cx = (int) b.centerX();
         int cy = (int) b.centerY();
         for (int dy = -ORE_REACH; dy <= ORE_REACH; dy += 5) {
@@ -192,7 +280,9 @@ final class Hints {
                 int x = cx + dx;
                 int y = cy + dy;
                 if (dx * dx + dy * dy <= ORE_REACH * ORE_REACH && x >= 0 && y >= 0 && x < run.world().w && y < run.world().h) {
-                    oreNear.add(run.world().mat(x, y));
+                    int mat = run.world().mat(x, y);
+                    oreNear.add(mat);
+                    liquidNear |= mat == Mat.WATER || mat == Mat.MOLTEN_GOLD;
                 }
             }
         }
@@ -224,15 +314,6 @@ final class Hints {
         Body b = run.player().body();
         for (GateView g : run.gates()) {
             if (!g.powered() && !g.dead() && Math.abs(g.x() - b.centerX()) < 200 && Math.abs(g.y() - b.footY()) < 120) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean affordable() {
-        for (BuildingDef d : Buildings.ALL.all()) {
-            if (BuildingScreen.refusal(d, run.profile()) == null) {
                 return true;
             }
         }

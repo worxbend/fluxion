@@ -14,6 +14,11 @@ public interface TargetGroup {
     int FIRST_STRUCTURE = 1_000;
     int FIRST_ENEMY = 1_000_000;
 
+    /** Source of damage nobody caused but a material that blew up. No target ever has this id. */
+    static int ofMaterial(int mat) {
+        return -mat;
+    }
+
     /**
      * The first target a shot by {@code attacker} meets on a segment, or {@link #NONE}. Fills {@code out} with the entry
      * point and distance only when it returns a target.

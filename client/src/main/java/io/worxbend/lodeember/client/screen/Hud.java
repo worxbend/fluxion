@@ -23,17 +23,23 @@ import io.worxbend.lodeember.core.api.PlayerView;
 import io.worxbend.lodeember.core.api.Prop;
 import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.api.RunPhase;
+import io.worxbend.lodeember.core.api.RunView;
 import io.worxbend.lodeember.core.api.Status;
 import io.worxbend.lodeember.core.enemy.EnemyTypes;
+import io.worxbend.lodeember.core.meta.BuildingDef;
+import io.worxbend.lodeember.core.meta.Buildings;
 import io.worxbend.lodeember.core.meta.Resources;
 import io.worxbend.lodeember.core.meta.SideJob;
 import io.worxbend.lodeember.core.phys.Body;
 import io.worxbend.lodeember.core.player.Tools;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiPredicate;
 
 /** Everything over the picture while playing, laid out as in art-audio.md 9.1. Reads the run and changes nothing. */
 final class Hud {
@@ -44,6 +50,17 @@ final class Hud {
     /** Room for an arrow, its icon and a distance of four digits. */
     static final int POINTER_W = 36;
     static final int POINTER_H = 30;
+    private static final int THREAT = 14;
+    /** Contracts whose task line changes as they go on, so it stays. */
+    private static final Set<String> LONG_TASKS = Set.of("msn.boilers", "msn.crucible");
+    /** Ticks after which a step of the guide folds away where the interface is large. */
+    private static final int FOLD = 360;
+    private static final float FULL_BAG = 0.6f;
+    private static final int TASK_ARROWS = 2;
+    /** How far away a cache or shrine that has been seen still gets an arrow. */
+    private static final int FIND = 300;
+    /** Ticks the line and arrow to the shop stay after coming home. */
+    private static final int OFFER = 25 * 60;
 
     private static final class Line {
         final String text;
@@ -66,9 +83,17 @@ final class Hud {
     private final Guide guide;
     private final SideJob side;
     private final MaterialColors colors = new MaterialColors();
+    private final Dangers dangers = new Dangers();
     private final List<Line> notices = new ArrayList<>();
     /** The prompt as last drawn, which markers leave free. */
     private float[] promptAt;
+    /** Panels of this frame, in the same form. */
+    private final List<float[]> panels = new ArrayList<>();
+    /** Hints and captions as last drawn, in the same form. */
+    private final List<float[]> texts = new ArrayList<>();
+    /** Steps of the guide that have been open once. */
+    private final Set<Guide.Step> seen = new HashSet<>();
+    private int stepAge;
     /** What this frame's edge markers must not cover: middle x and y, half width, half height. */
     private final List<float[]> pointed = new ArrayList<>();
     private String banner;
@@ -77,6 +102,8 @@ final class Hud {
     private int levelAge = 1000;
     private int hitAge = 1000;
     private int taskAge;
+    private int offerAge;
+    private final Waypoint waypoint = new Waypoint();
     private int fullAge = 1000;
     private String task = "";
     private float ghost = 1;
@@ -105,6 +132,7 @@ final class Hud {
             case GameEvent.Notice n -> notice(n.id());
             case GameEvent.LevelUp _ -> levelAge = 0;
             case GameEvent.EnemyHurt _ -> hitAge = 0;
+            case GameEvent.PlayerHurt h -> dangers.hurt(h);
             case GameEvent.Banked b -> say("+" + b.units() + " in the Vault", Palette.FUNGUS[4]);
             case GameEvent.GateFound _ -> say("Gate found", Palette.FUNGUS[4]);
             case GameEvent.GatePowered _ -> say("The gate has power", Palette.FUNGUS[4]);
@@ -148,11 +176,18 @@ final class Hud {
     void tick() {
         tick++;
         hints.tick();
+        dangers.tick();
         if (guide != null && guide.tick()) {
             services.audio().ui("sfx.bank_tick");
         }
+        stepAge++;
+        if (guide != null && guide.now() != null && seen.add(guide.now())) {
+            stepAge = 0;
+        }
         // Whoever turns hints off half way is left alone at once.
-        hints.leaveOut(guiding() ? Guide.TEACHES : Set.of());
+        hints.leaveOut(guiding() ? guide.silent() : Set.of());
+        shopping();
+        waypoint.tick(run.player().body());
         PlayerView p = run.player();
         float health = p.health() / p.maxHealth();
         ghost = health >= ghost ? health : Math.max(health, ghost - 1 / 30f);
@@ -178,6 +213,28 @@ final class Hud {
         spread = Math.max(0, spread - 0.25f);
     }
 
+    /** Whoever comes home rich, or starts rich, is told once per visit what to spend it on. */
+    private void shopping() {
+        Body b = run.player().body();
+        boolean open = run.phase() == RunPhase.BRIEF || run.phase() == RunPhase.DEPLOY || run.phase() == RunPhase.OBJECTIVE;
+        if (!open || !services.settings().hints || guiding() || !run.layout().inBase(b.centerX(), b.footY())) {
+            offerAge = 0;
+            return;
+        }
+        if (offerAge < OFFER) {
+            offerAge++;
+        }
+    }
+
+    Waypoint waypoint() {
+        return waypoint;
+    }
+
+    /** What to buy now, or null. */
+    private BuildingDef offered() {
+        return offerAge == 0 || offerAge == OFFER ? null : Goals.affordable(run.profile());
+    }
+
     private boolean guiding() {
         return guide != null && services.settings().hints && guide.now() != null;
     }
@@ -200,12 +257,15 @@ final class Hud {
         int h = c.h();
         boolean compact = w < 400;
         lowHealth(c);
+        panels.clear();
+        vitals(c);
+        int tasks = contract(c);
+        panels.add(box(c.w() - 154, 0, 154, tasks));
         if (!announcing()) {
             pointers(c);
         }
         promptAt = null;
-        vitals(c);
-        int tasks = contract(c);
+        texts.clear();
         if (!compact || !build.on()) {
             slots(c, 5, h - 29);
         }
@@ -220,6 +280,8 @@ final class Hud {
             above = hint(c, above);
         }
         captions(c, Math.min(h - 42, compact ? above - 14 : h));
+        Body b = run.player().body();
+        dangers.draw(c, b, screenX(c, b.centerX()), screenY(c, b.centerY()), services.settings().reduceFlashes);
         reticle(c);
     }
 
@@ -261,7 +323,13 @@ final class Hud {
         y = status(c, y, Status.OILED, Glyph.OILED, "Oiled");
         y = status(c, y, Status.WET, Glyph.WET, "Wet");
         y = status(c, y, Status.CHILLED, Glyph.CHILLED, "Chilled");
-        status(c, y, Status.CORRODED, Glyph.CORRODED, "Corroded");
+        y = status(c, y, Status.CORRODED, Glyph.CORRODED, "Corroded");
+        panels.add(box(0, 0, y > 42 ? 70 : 0, y));
+    }
+
+    /** Middle and half sizes of a rectangle. */
+    static float[] box(float x, float y, float w, float h) {
+        return new float[] {x + w / 2, y + h / 2, w / 2, h / 2};
     }
 
     private int status(Canvas c, int y, int bit, Glyph glyph, String name) {
@@ -301,11 +369,9 @@ final class Hud {
             rgb = Palette.FLESH[5];
         } else if (run.phase() == RunPhase.BRIEF || run.phase() == RunPhase.DEPLOY) {
             left = "Safe at the base";
-        } else if (run.director().beat() == DirectorView.Beat.SURGE) {
-            left = "Surge";
-            rgb = Palette.FLESH[5];
         } else {
-            left = "Surge in " + Texts.clock(run.director().untilSurge());
+            left = wave(run.director());
+            rgb = run.director().beat() == DirectorView.Beat.SURGE ? Palette.FLESH[5] : rgb;
         }
         c.bar(x + 5, 21, w - 10, 2, share, Palette.EMBER);
         c.text(left, x + 5, 27, rgb);
@@ -323,7 +389,7 @@ final class Hud {
         if (guiding() && !announcing()) {
             return steps(c, x, y, w);
         }
-        if (!announcing() && (taskAge < 600 || run.phase() == RunPhase.SURGE || run.phase() == RunPhase.SIEGE)) {
+        if (!announcing() && (taskAge < 600 || LONG_TASKS.contains(run.spec().contractId()) || run.phase() == RunPhase.SURGE || run.phase() == RunPhase.SIEGE)) {
             for (String line : PixelFont.wrap(task, w)) {
                 int wide = PixelFont.width(line);
                 c.fill(x + w - wide - 3, y - 2, wide + 6, 10, Palette.INK[0], 0.55f);
@@ -334,11 +400,24 @@ final class Hud {
         return y;
     }
 
+    /** What the swarm is up to. "Surge" is only what comes after the contract; what comes again and again is a wave. */
+    static String wave(DirectorView director) {
+        return switch (director.beat()) {
+            // The director is off, as at the start of a first expedition: there is nothing to count down to.
+            case CALM -> "Quiet for now";
+            case SURGE -> "Wave";
+            case LULL, BUILD -> "Wave in " + Texts.clock(director.untilSurge());
+        };
+    }
+
     /** The step of the first expedition. Returns where it ends. */
     private int steps(Canvas c, int x, int y, int w) {
         Guide.Step step = guide.now();
         List<String> lines = Rich.wrap(services.bindings(), step.text(), w - 12);
-        int tall = 20 + lines.size() * 12 + (step.share() == null ? 0 : 5);
+        if (c.w() < 400 && stepAge > FOLD) {
+            lines = List.of();
+        }
+        int tall = (lines.isEmpty() ? 16 : 20) + lines.size() * 12 + (step.share() == null ? 0 : 5);
         c.panel(x, y, w, tall);
         // Lights up when a step is done, so that the eye finds the next one.
         float glow = 1 - guide.sinceStep() / 60f;
@@ -349,7 +428,7 @@ final class Hud {
         String count = guide.count();
         c.text(PixelFont.fit(step.title(), w - 16 - PixelFont.width(count)), x + 6, y + 5, Palette.EMBER[5]);
         c.textRight(count, x + w - 6, y + 5, Palette.BONE[3]);
-        int row = y + 18;
+        int row = y + (lines.isEmpty() ? 15 : 18);
         for (String line : lines) {
             Rich.draw(c, services.bindings(), line, x + 6, row, Palette.BONE[5]);
             row += 12;
@@ -496,7 +575,8 @@ final class Hud {
             return line;
         }
         boolean compact = c.w() < 400;
-        String text = "{INTERACT} " + f.prompt();
+        String text = "{INTERACT} " + (Buildings.ALL.has(f.type()) && !f.type().equals("bld.ascender")
+                ? Goals.prompt(Buildings.ALL.get(f.type()), run.profile()) : f.prompt());
         int w = Rich.width(services.bindings(), text);
         float x = compact ? (c.w() - w) / 2f : Math.clamp(screenX(c, f.x()) - w / 2f, 8, Math.max(8, c.w() - w - 8));
         float y = compact ? line : Math.clamp(screenY(c, f.y() - f.h()) - 18, below + 6, c.h() - 74);
@@ -522,6 +602,9 @@ final class Hud {
     /** Returns the top edge of what it wrote. */
     private int hint(Canvas c, int y) {
         String text = services.settings().hints ? hints.current() : null;
+        if (text == null && offered() != null) {
+            text = Goals.offer(run.profile());
+        }
         if (text == null) {
             return y + 13;
         }
@@ -531,6 +614,7 @@ final class Hud {
         for (String line : lines) {
             int width = Rich.width(services.bindings(), line);
             c.fill((c.w() - width) / 2f - 5, row - 3, width + 10, 13, Palette.INK[0], 0.6f);
+            texts.add(box((c.w() - width) / 2f - 5, row - 3, width + 10, 13));
             Rich.centered(c, services.bindings(), line, c.w() / 2f, row, Palette.BONE[5]);
             row += 13;
         }
@@ -557,6 +641,7 @@ final class Hud {
             boolean arrow = l.toX() != 0 || l.toY() != 0;
             int w = PixelFont.width(l.text()) + (arrow ? 11 : 0) + 6;
             c.fill(5, y - 2, w, 12, Palette.INK[0], 0.8f);
+            texts.add(box(5, y - 2, w, 12));
             c.text(l.text(), 8, y, Palette.BONE[5]);
             if (arrow) {
                 c.glyph(Glyph.arrow(l.toX(), l.toY()), w - 5, y, Palette.EMBER[5], 1);
@@ -588,83 +673,207 @@ final class Hud {
 
     private void pointers(Canvas c) {
         Body b = run.player().body();
-        boolean fleeing = run.phase() == RunPhase.SURGE;
         pointed.clear();
+        pointed.addAll(panels);
+        pointed.addAll(texts);
         if (promptAt != null) {
             pointed.add(promptAt);
         }
+        // Nothing may stand in front of the player.
+        pointed.add(box(screenX(c, b.centerX()) - 18, screenY(c, b.centerY()) - 20, 36, 40));
+        threats(c);
+        if (waypoint.isSet()) {
+            point(c, waypoint.x(), waypoint.y(), Glyph.MARK, Palette.WATER[5], true);
+        }
         Marker lead = guiding() ? guide.now().where().get() : null;
+        BuildingDef shop = offered();
+        if (lead == null && shop != null) {
+            lead = run.props().stream().filter(p -> p.type().equals(shop.id())).findFirst().map(p -> new Marker("guide", p.x(), p.y() - p.h()))
+                    .orElse(null);
+        }
         if (lead != null) {
             // One arrow at a time while learning.
             point(c, lead.x(), lead.y() - 6, Glyph.TARGET, Palette.EMBER[6], true);
             return;
         }
-        for (Marker m : run.markers()) {
-            switch (m.type()) {
-                case "home" -> {
-                    if (fleeing) {
-                        point(c, m.x(), m.y() - 20, Glyph.HOME, Palette.FUNGUS[4], true);
-                    }
-                }
-                case "vein" -> point(c, m.x(), m.y(), Glyph.VEIN, Palette.BRASS[5], false);
-                default -> point(c, m.x(), m.y() - 10, Glyph.TARGET, Palette.EMBER[5], false);
+        boolean fleeing = run.phase() == RunPhase.SURGE;
+        int shown = 0;
+        for (Marker m : tasks(run)) {
+            if (shown == TASK_ARROWS) {
+                break;
+            }
+            shown++;
+            boolean home = m.type().equals("home");
+            boolean vein = m.type().equals("vein");
+            float y = m.y() - (home ? 20 : vein ? 0 : 10);
+            Glyph glyph = home ? Glyph.HOME : vein ? Glyph.VEIN : Glyph.TARGET;
+            int rgb = home ? Palette.FUNGUS[4] : vein ? Palette.BRASS[5] : Palette.EMBER[5];
+            if (shown == 1) {
+                point(c, m.x(), y, glyph, rgb, home, home ? null : remaining());
+            } else {
+                small(c, m.x(), y, glyph, rgb);
             }
         }
+        if (fleeing || run.bag().used() >= FULL_BAG * run.bag().capacity() || run.player().health() < 0.5f * run.player().maxHealth()) {
+            GateView next = gate(b, fleeing);
+            if (next != null) {
+                point(c, next.x(), next.y() - 30, Glyph.GATE, Palette.FUNGUS[4], false);
+            }
+        }
+        Prop find = fleeing ? null : find(run, view::explored);
+        if (find != null && !inView(c, screenX(c, find.x()), screenY(c, find.y() - 6))) {
+            small(c, find.x(), find.y() - 6, MapScreen.sign(find), Palette.BONE[4]);
+        }
+    }
+
+    /** What the contract asks to go to, nearest first; on the run only the way home. */
+    static List<Marker> tasks(RunView run) {
+        Body b = run.player().body();
+        boolean fleeing = run.phase() == RunPhase.SURGE;
+        return run.markers().stream().filter(m -> m.type().equals("home") == fleeing)
+                .sorted(Comparator.comparingDouble(m -> Math.hypot(m.x() - b.centerX(), m.y() - b.centerY()))).toList();
+    }
+
+    /** The nearest cache or shrine that has been seen and not used, or null. */
+    static Prop find(RunView run, BiPredicate<Integer, Integer> explored) {
+        Body b = run.player().body();
+        Prop best = null;
+        double least = FIND;
+        for (Prop p : run.props()) {
+            double d = Math.hypot(p.x() - b.centerX(), p.y() - b.centerY());
+            if (d < least && MapScreen.sign(p) != null && !MapScreen.used(p) && explored.test(p.x(), p.y() - 4)) {
+                least = d;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    /** "2 left" where the same has to be done in several places. */
+    private String remaining() {
+        int left = run.mission().target() - run.mission().done();
+        return run.spec().contractId().equals("msn.boilers") && left > 1 ? left + " left" : null;
+    }
+
+    /** Before the Deep wakes the nearest gate of this layer that is or can be powered, after that any that can still be cranked. */
+    private GateView gate(Body b, boolean fleeing) {
         GateView next = null;
         float nearest = Float.MAX_VALUE;
         int tier = run.layout().tierAt((int) b.centerX(), (int) b.centerY());
         for (GateView g : run.gates()) {
-            // Before the surge the way to an unknown gate, after it the way to any that can still be cranked.
             boolean wanted = fleeing ? g.found() && !g.dead() && g.y() < b.footY() + 60 && !g.id().equals("gate.base")
-                    : !g.found() && tier > 0 && run.layout().tierAt(g.x(), g.y() - 8) == tier;
+                    : !g.dead() && tier > 0 && run.layout().tierAt(g.x(), g.y() - 8) == tier;
             float d = (float) Math.hypot(g.x() - b.centerX(), g.y() - b.centerY());
             if (wanted && d < nearest) {
                 nearest = d;
                 next = g;
             }
         }
-        if (next != null) {
-            point(c, next.x(), next.y() - 30, Glyph.GATE, Palette.FUNGUS[4], false);
+        return next;
+    }
+
+    /** Attacks from outside the picture. They come first, so everything else has to make room for them. */
+    private void threats(Canvas c) {
+        for (EnemyView e : Dangers.threats(run, view.worldX(0), view.worldY(0), view.worldX(0) + Canvas.W, view.worldY(0) + Canvas.H)) {
+            float dx = screenX(c, e.body().centerX()) - c.w() / 2f;
+            float dy = screenY(c, e.body().centerY()) - c.h() / 2f;
+            float[] at = edge(c, dx, dy, THREAT, THREAT);
+            pointed.add(new float[] {at[0], at[1], THREAT / 2f, THREAT / 2f});
+            plate(c, at[0] - 6, at[1] - 6, 13, 13);
+            c.glyph(Glyph.arrow(dx, dy), at[0] - 3, at[1] - 3, Palette.HOSTILE, 1);
         }
     }
 
-    /** At the edge an arrow, the icon and the distance; in view a small bobbing icon, unless the thing shows itself. */
-    private void point(Canvas c, float worldX, float worldY, Glyph glyph, int rgb, boolean always) {
-        float x = screenX(c, worldX);
-        float y = screenY(c, worldY);
+    /** Where at the edge something of this size can stand that points along dx, dy and covers nothing. */
+    private float[] edge(Canvas c, float dx, float dy, int w, int h) {
         int marginX = 26;
         int top = 62;
-        // Above the hint and the build legend.
-        int bottom = c.h() - (c.w() < 400 ? 80 : 76);
-        boolean inside = x > 8 && x < c.w() - 8 && y > 8 && y < c.h() - 8;
-        if (inside) {
+        // Above the build legend, with large text only just above the slots: hints are kept free one by one.
+        int bottom = c.h() - (c.w() < 400 ? 48 : 76) - (h - POINTER_H) / 2;
+        float cx = c.w() / 2f;
+        float cy = c.h() / 2f;
+        // At most 1: what is in the picture but below a panel is pointed at from beside the panel.
+        float t = Math.min(1, Math.min(dx == 0 ? 9 : (cx - marginX) / Math.abs(dx), dy == 0 ? 9 : (dy < 0 ? cy - top : bottom - cy) / Math.abs(dy)));
+        return makeRoom(pointed, cx + dx * t, cy + dy * t, marginX, c.w() - marginX, top, bottom, w, h);
+    }
+
+    private void point(Canvas c, float worldX, float worldY, Glyph glyph, int rgb, boolean always) {
+        point(c, worldX, worldY, glyph, rgb, always, null);
+    }
+
+    /**
+     * At the edge an arrow, the icon and the distance; in view a small bobbing icon, unless the thing shows itself.
+     *
+     * @param note one more line below the distance, or null
+     */
+    private void point(Canvas c, float worldX, float worldY, Glyph glyph, int rgb, boolean always, String note) {
+        float x = screenX(c, worldX);
+        float y = screenY(c, worldY);
+        if (inView(c, x, y)) {
             if (glyph != Glyph.GATE || always) {
                 float bob = services.settings().reduceMotion ? 0 : Math.round(Math.sin(tick * 0.08) * 1.5);
                 c.glyph(glyph, x - 3, y - 14 + bob);
             }
             return;
         }
-        float cx = c.w() / 2f;
-        float cy = c.h() / 2f;
-        float dx = x - cx;
-        float dy = y - cy;
-        float t = Math.min(dx == 0 ? 9 : (cx - marginX) / Math.abs(dx), dy == 0 ? 9 : (dy < 0 ? cy - top : bottom - cy) / Math.abs(dy));
-        float ex = cx + dx * t;
-        float ey = cy + dy * t;
-        float[] free = makeRoom(pointed, ex, ey, marginX, c.w() - marginX, top, bottom);
-        ex = free[0];
-        ey = free[1];
-        pointed.add(new float[] {ex, ey, POINTER_W / 2f, POINTER_H / 2f});
         Body b = run.player().body();
         String far = Math.round(Math.hypot(worldX - b.centerX(), worldY - b.centerY())) + " m";
-        c.glyph(Glyph.arrow(dx, dy), ex - 3, ey - 13, Palette.INK[0], 0.8f);
+        float dx = x - c.w() / 2f;
+        float dy = y - c.h() / 2f;
+        int high = POINTER_H + (note == null ? 0 : 10);
+        int wide = Math.max(POINTER_W, note == null ? 0 : PixelFont.width(note) + 6);
+        float[] free = edge(c, dx, dy, wide, high);
+        float ex = free[0];
+        float ey = free[1] - high / 2f + POINTER_H / 2f;
+        pointed.add(new float[] {free[0], free[1], wide / 2f, high / 2f});
+        int text = Math.max(PixelFont.width(far), note == null ? 0 : PixelFont.width(note));
+        plate(c, ex - text / 2f - 3, ey - 16, text + 6, high);
         c.glyph(Glyph.arrow(dx, dy), ex - 4, ey - 14, rgb, 1);
         c.glyph(glyph, ex - 4, ey - 4);
         c.labelCentered(far, ex, ey + 6, rgb, 1);
+        if (note != null) {
+            c.labelCentered(note, ex, ey + 16, Palette.BONE[4], 1);
+        }
+    }
+
+    /** The same for what comes second: only a dim arrow and the icon, and nothing in view but the icon. */
+    private void small(Canvas c, float worldX, float worldY, Glyph glyph, int rgb) {
+        float x = screenX(c, worldX);
+        float y = screenY(c, worldY);
+        if (inView(c, x, y)) {
+            c.glyph(glyph, x - 3, y - 14);
+            return;
+        }
+        float dx = x - c.w() / 2f;
+        float dy = y - c.h() / 2f;
+        float[] at = edge(c, dx, dy, 22, 13);
+        pointed.add(new float[] {at[0], at[1], 11, 6.5f});
+        plate(c, at[0] - 10, at[1] - 5, 20, 11);
+        c.glyph(Glyph.arrow(dx, dy), at[0] - 8, at[1] - 3, Palette.mix(rgb, Palette.INK[1], 0.35f), 1);
+        c.glyph(glyph, at[0] + 1, at[1] - 3);
+    }
+
+    /** In the picture and not below a panel. */
+    private boolean inView(Canvas c, float x, float y) {
+        boolean inside = x > 8 && x < c.w() - 8 && y > 8 && y < c.h() - 8;
+        for (float[] p : panels) {
+            inside &= Math.abs(p[0] - x) > p[2] || Math.abs(p[1] - y + 10) > p[3];
+        }
+        return inside;
+    }
+
+    /** The dark ground that makes a colour readable on any rock, as behind prompts. */
+    private static void plate(Canvas c, float x, float y, float w, float h) {
+        c.fill(x, y, w, h, Palette.INK[0], 0.75f);
     }
 
     /** The nearest place along the edge where an arrow with its distance covers nothing of what is taken: middle x and y, half width, half height. */
     static float[] makeRoom(List<float[]> taken, float x, float y, float left, float right, float top, float bottom) {
+        return makeRoom(taken, x, y, left, right, top, bottom, POINTER_W, POINTER_H);
+    }
+
+    /** The same for something w wide and h high. */
+    static float[] makeRoom(List<float[]> taken, float x, float y, float left, float right, float top, float bottom, int w, int h) {
         boolean sideways = y <= top + 1 || y >= bottom - 1;
         for (int step = 0; step < 400; step++) {
             int off = (step & 1) == 0 ? step / 2 : -(step + 1) / 2;
@@ -672,13 +881,30 @@ final class Hud {
             float ay = sideways ? y : y + off;
             boolean free = ax >= left && ax <= right && ay >= top && ay <= bottom;
             for (float[] o : taken) {
-                free &= Math.abs(o[0] - ax) >= o[2] + POINTER_W / 2f || Math.abs(o[1] - ay) >= o[3] + POINTER_H / 2f;
+                free &= Math.abs(o[0] - ax) >= o[2] + w / 2f || Math.abs(o[1] - ay) >= o[3] + h / 2f;
             }
             if (free) {
                 return new float[] {ax, ay};
             }
         }
-        return new float[] {x, y};
+        // No room along the edge, as beside a tall panel: the nearest place further in.
+        float[] best = {x, y};
+        float least = Float.MAX_VALUE;
+        for (float ay = top; ay <= bottom; ay += 2) {
+            for (float ax = left; ax <= right; ax += 2) {
+                float far = Math.abs(ax - x) + Math.abs(ay - y);
+                boolean free = far < least;
+                for (int i = 0; free && i < taken.size(); i++) {
+                    float[] o = taken.get(i);
+                    free = Math.abs(o[0] - ax) >= o[2] + w / 2f || Math.abs(o[1] - ay) >= o[3] + h / 2f;
+                }
+                if (free) {
+                    least = far;
+                    best = new float[] {ax, ay};
+                }
+            }
+        }
+        return best;
     }
 
     private void reticle(Canvas c) {

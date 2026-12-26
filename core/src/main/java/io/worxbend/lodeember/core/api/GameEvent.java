@@ -29,8 +29,20 @@ public sealed interface GameEvent {
     /** @param cost director price, which is also the glimmer paid */
     record EnemyKilled(String type, int cost, float x, float y) implements GameEvent {}
 
-    /** Hits at once; damage from materials and effects added up and reported at most twice a second. */
-    record PlayerHurt(float amount, Damage.Kind kind) implements GameEvent {}
+    /**
+     * Hits at once; damage from materials and effects added up by cause and reported at most twice a second, and always
+     * before {@link PlayerDied}. The amounts add up to the health and shield lost.
+     *
+     * @param by what did it: an enemy type ({@code enm.*}, {@code boss.*}), {@code str.*}, a material ({@code mat.lava};
+     *     {@code mat.water} for drowning), {@code self} for the player's own blasts, shots and arcs, {@code fx.burning}
+     *     for burning on, {@code cave_in} for what falls from above; null if nobody knows
+     * @param x where it came from, or NaN if it has no direction, as burning and choking
+     */
+    record PlayerHurt(float amount, Damage.Kind kind, String by, float x, float y) implements GameEvent {
+        public PlayerHurt(float amount, Damage.Kind kind) {
+            this(amount, kind, null, Float.NaN, Float.NaN);
+        }
+    }
 
     record PlayerDied() implements GameEvent {}
 

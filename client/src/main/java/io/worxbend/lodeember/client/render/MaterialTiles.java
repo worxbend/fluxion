@@ -104,9 +104,10 @@ final class MaterialTiles {
     }
 
     private static float sandstone(int x, int y) {
-        float v = 2.7f + wave(25, y, N.centred(x, y, 22, 12, 7) * 9) * 0.9f + N.grain(x, y, 1, 8) * 0.9f;
+        // Quiet bands: they lie behind everything that crawls in the Tar Hollows.
+        float v = 2.6f + wave(25, y, N.centred(x, y, 22, 12, 7) * 9) * 0.45f + N.grain(x, y, 1, 8) * 0.6f;
         boolean bed = y * 23 / SIZE != (y - 1) * 23 / SIZE;
-        return bed && TileNoise.at(x / 8, y, 3) > 0.3f ? v - 1.4f : v;
+        return bed && TileNoise.at(x / 8, y, 3) > 0.3f ? v - 0.8f : v;
     }
 
     private static float basalt(int x, int y) {

@@ -44,6 +44,9 @@ public final class RenderScenarios {
         structures(all);
         objects(all);
         gallery(all);
+        for (int tier = 1; tier <= 4; tier++) {
+            foes(all, tier);
+        }
         swarm(all);
         boss(all);
         fireworks(all);
@@ -230,6 +233,27 @@ public final class RenderScenarios {
             int[] status = {Status.BURNING, Status.OILED, Status.WET, Status.CHILLED, Status.CORRODED, Status.FROZEN};
             for (int k = 0; k < status.length; k++) {
                 s.enemy("enm.borer", "run", 0, 310 + k * 34, FLOOR - 170, false, 0, -1, status[k]);
+            }
+        }));
+    }
+
+    /** Every creature before the solid rock of a layer, from the edge of the lamp's light into the dark: for measuring contrast. */
+    private static void foes(Registry<Scenario> all, int tier) {
+        int[] rock = {Mat.LOAM, Mat.SANDSTONE, Mat.ICE, Mat.BASALT};
+        all.add(Scenario.named("foes_tier" + tier, "Every creature against the rock of layer " + tier).withWorld(new Cavern(tier)).withSetup(run -> {
+            int x = Cavern.X;
+            int y = new Cavern(tier).y();
+            for (int cy = y + 60; cy < y + 200; cy++) {
+                for (int cx = x + 235; cx < x + 440; cx++) {
+                    run.world().put(cx, cy, rock[tier - 1]);
+                }
+            }
+            Staged s = hover(run, Staged.begin(run), x + 215, y + 122, x + 340, y + 128);
+            String[] kinds = {"enm.skitterling", "enm.cindertick", "enm.borer", "enm.spitter", "enm.gasbag", "enm.magmaw", "enm.lodeback", "enm.rimeback"};
+            for (int i = 0; i < 16; i++) {
+                String kind = kinds[i % 8];
+                boolean flies = kind.equals("enm.gasbag") || kind.equals("enm.spitter");
+                s.enemy(kind, flies ? "drift" : i % 8 > 5 ? "walk" : "run", 0, x + 255 + i / 4 * 46, y + 92 + i % 4 * 30, true, 0, -1, 0);
             }
         }));
     }

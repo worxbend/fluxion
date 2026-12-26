@@ -67,6 +67,10 @@ final class PhaseSystem {
         return seals;
     }
 
+    Map<String, Integer> crate() {
+        return crateUnits > 0 ? Map.of(crateOre, crateUnits) : Map.of();
+    }
+
     void seal(String ore, int units) {
         crateOre = ore;
         crateUnits = units;

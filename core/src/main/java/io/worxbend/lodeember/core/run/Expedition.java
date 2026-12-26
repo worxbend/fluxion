@@ -52,9 +52,12 @@ import io.worxbend.lodeember.core.player.Prospector;
 import io.worxbend.lodeember.core.util.Rng;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
@@ -95,10 +98,17 @@ public final class Expedition implements Run, RunContext {
     private boolean closed;
     private long tick;
     private int kills;
+    /** Assist: factor on all damage to the player. */
+    private final float damageTaken;
+    /** Health and shield lost, by cause. Told to the summary, never asked by the simulation. */
+    private final Map<String, Float> hurtBy = new TreeMap<>();
+    private String lastHurtBy;
+    private String killedBy;
     private PlayerInput input = PlayerInput.NONE;
 
     private Expedition(RunSetup setup, WorldGen.Result made) {
         spec = setup.spec();
+        damageTaken = setup.damageTaken();
         // Counted from here, so a crash after the first save is an expedition left early.
         Profile profile = setup.profile().withRunStarted();
         world = made.world();
@@ -124,6 +134,8 @@ public final class Expedition implements Run, RunContext {
         blasts = new BlastQueue(this);
         targets = new TargetRouter(player, structures, swarm);
         events.on(GameEvent.EnemyKilled.class, _ -> kills++);
+        events.on(GameEvent.PlayerHurt.class, this::count);
+        events.on(GameEvent.PlayerDied.class, _ -> killedBy = lastHurtBy);
         base.welcome();
         base.outfit();
         player.teleport(layout.baseX(), layout.groundY());
@@ -163,6 +175,13 @@ public final class Expedition implements Run, RunContext {
         phases.tick();
         reportFailedSave();
         tick++;
+    }
+
+    private void count(GameEvent.PlayerHurt h) {
+        lastHurtBy = h.by();
+        if (h.by() != null) {
+            hurtBy.merge(h.by(), h.amount(), Float::sum);
+        }
     }
 
     void reportFailedSave() {
@@ -356,6 +375,16 @@ public final class Expedition implements Run, RunContext {
     }
 
     @Override
+    public Map<String, Integer> crate() {
+        return phases.crate();
+    }
+
+    @Override
+    public float damageTaken() {
+        return damageTaken;
+    }
+
+    @Override
     public Terrain terrain() {
         return terrain;
     }
@@ -493,7 +522,10 @@ public final class Expedition implements Run, RunContext {
 
     @Override
     public RunSummary summary() {
-        return new RunSummary(loot.wonByMethod(), loot.unitsLost(), bank.broughtHome(), kills, phases.reward(), phases.seals());
+        Map<String, Integer> hurt = new TreeMap<>();
+        hurtBy.forEach((by, amount) -> hurt.put(by, Math.max(1, Math.round(amount))));
+        return new RunSummary(loot.wonByMethod(), loot.unitsLost(), bank.broughtHome(), kills, phases.reward(), phases.seals(), killedBy,
+                Collections.unmodifiableMap(hurt));
     }
 
     @Override

@@ -1,10 +1,12 @@
 package io.worxbend.lodeember.core.player;
 
 import io.worxbend.lodeember.core.api.Damage;
+import io.worxbend.lodeember.core.api.EnemyView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.RunContext;
 import io.worxbend.lodeember.core.api.Stat;
 import io.worxbend.lodeember.core.api.Status;
+import io.worxbend.lodeember.core.api.StructureView;
 import io.worxbend.lodeember.core.api.TargetGroup;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.cell.Materials;
@@ -14,7 +16,6 @@ import io.worxbend.lodeember.core.combat.Sweep;
 import io.worxbend.lodeember.core.phys.Blast;
 import io.worxbend.lodeember.core.phys.Body;
 import io.worxbend.lodeember.core.util.Rng;
-import java.util.Arrays;
 
 /** Health, air, effects, the rock shield and revives, by game-design.md 2.2 and 2.3. */
 final class Vitals {
@@ -71,8 +72,10 @@ final class Vitals {
     private int revived;
     private int barrierCells;
     private int calmTicks = REARM_TICKS;
-    /** Damage from materials and effects not reported yet, by kind. */
-    private final float[] unreported = new float[Damage.Kind.values().length];
+    /** Damage from materials and effects not reported yet, by cause: a material touched, {@link #ABLAZE}, or one breathed. */
+    private final float[] unreported = new float[2 * Mat.MAX + 1];
+    private static final int ABLAZE = Mat.MAX;
+    private static final int BREATHED = Mat.MAX + 1;
     private float sinceReport;
 
     Vitals(RunContext ctx, Body body) {
@@ -121,15 +124,15 @@ final class Vitals {
         int mat = effects.contactMat();
         boolean hot = Materials.is(mat, Materials.HOT);
         if (mat != Mat.STEAM || ctx.stats().rank("up.iron_lungs") == 0) {
-            wear(effects.contactDamage() * (hot ? fireTaken * HEAT_SHARE : 1), Damage.Kind.FIRE);
+            wear(effects.contactDamage() * (hot ? fireTaken * HEAT_SHARE : 1), mat);
         }
-        wear(effects.acidDamage() * ACID_SHARE, Damage.Kind.ACID);
+        wear(effects.acidDamage() * ACID_SHARE, Mat.ACID);
         float burn = effects.burnDamage() * AFTERBURN * (effects.has(Status.OILED) ? OIL_RELIEF : 1) * fireTaken * (alight > BURNS_DOWN ? EMBERS : 1);
         alight = effects.has(Status.BURNING) ? alight + dt : 0;
         if (ctx.stats().rank("up.ember_heart") > 0) {
             burn = Math.min(burn, barrier + Math.max(0, health - EMBER_HEART_FLOOR));
         }
-        wear(burn, Damage.Kind.FIRE);
+        wear(burn, ABLAZE);
     }
 
     /** Heat protection from the base and from cards adds up, but nobody becomes fireproof. */
@@ -149,7 +152,7 @@ final class Vitals {
         boolean gasp = air > 0 && air <= dt || air <= -1;
         air = air <= -1 ? 0 : air - dt;
         if (air <= 0) {
-            wear(DROWN * dt, Damage.Kind.DROWNING);
+            wear(DROWN * dt, BREATHED + head);
         }
         if (gasp) {
             ctx.events().cue("sfx.drown_tick", body.centerX(), body.y);
@@ -178,32 +181,106 @@ final class Vitals {
     }
 
     /** Damage that ignores the pause between hits. */
-    private void wear(float amount, Damage.Kind kind) {
+    private void wear(float amount, int cause) {
         if (amount > 0 && grace == 0 && !dead()) {
-            unreported[kind.ordinal()] += amount;
-            lose(amount);
+            float less = amount * ctx.damageTaken();
+            unreported[cause] += Math.min(less, barrier + health);
+            lose(less);
         }
     }
 
     private void report(float dt) {
         sinceReport += dt;
-        if (sinceReport < REPORT_EVERY) {
-            return;
-        }
-        float sum = 0;
-        int most = 0;
-        for (int i = 0; i < unreported.length; i++) {
-            sum += unreported[i];
-            most = unreported[i] > unreported[most] ? i : most;
-        }
-        if (sum > 0) {
-            ctx.events().emit(new GameEvent.PlayerHurt(sum, Damage.Kind.values()[most]));
-            Arrays.fill(unreported, 0);
+        if (sinceReport >= REPORT_EVERY && reportAll()) {
             sinceReport = 0;
         }
     }
 
+    /** One event for each cause, the worst last, so that a death is put down to it. False if there was nothing to tell. */
+    private boolean reportAll() {
+        boolean any = false;
+        for (int worst = least(); worst >= 0; worst = least()) {
+            float amount = unreported[worst];
+            unreported[worst] = 0;
+            any = true;
+            if (worst == ABLAZE) {
+                ctx.events().emit(new GameEvent.PlayerHurt(amount, Damage.Kind.FIRE, "fx.burning", Float.NaN, Float.NaN));
+            } else if (worst >= BREATHED) {
+                ctx.events().emit(new GameEvent.PlayerHurt(amount, Damage.Kind.DROWNING, Materials.id(worst - BREATHED), Float.NaN, Float.NaN));
+            } else {
+                touched(worst, amount);
+            }
+        }
+        return any;
+    }
+
+    private int least() {
+        int at = -1;
+        for (int i = 0; i < unreported.length; i++) {
+            at = unreported[i] > 0 && (at < 0 || unreported[i] < unreported[at]) ? i : at;
+        }
+        return at;
+    }
+
+    /** Points to the middle of the cells of that material around the body, if they are still there. */
+    private void touched(int mat, float amount) {
+        float x = 0;
+        float y = 0;
+        int n = 0;
+        int left = (int) Math.floor(body.x);
+        int top = (int) Math.floor(body.y);
+        for (int yy = top - 2; yy < top + body.h + 2; yy++) {
+            for (int xx = left - 2; xx < left + body.w + 2; xx++) {
+                if (ctx.world().mat(xx, yy) == mat) {
+                    x += xx + 0.5f;
+                    y += yy + 0.5f;
+                    n++;
+                }
+            }
+        }
+        ctx.events().emit(new GameEvent.PlayerHurt(amount, mat == Mat.ACID ? Damage.Kind.ACID : Damage.Kind.FIRE, Materials.id(mat),
+                n == 0 ? Float.NaN : x / n, n == 0 ? Float.NaN : y / n));
+    }
+
     void hit(Damage d) {
+        EnemyView enemy = null;
+        for (EnemyView e : ctx.swarm().living()) {
+            enemy = e.id() == d.source() ? e : enemy;
+        }
+        if (enemy != null) {
+            hit(d, enemy.body().centerX(), enemy.body().centerY());
+        } else if (d.kind() != Damage.Kind.BLAST && Math.abs(d.pushX()) + Math.abs(d.pushY()) > 1) {
+            // A shot whose maker is gone: it pushes away from where it came.
+            float far = 40 / (float) Math.sqrt(d.pushX() * d.pushX() + d.pushY() * d.pushY());
+            hit(d, body.centerX() - d.pushX() * far, body.centerY() - d.pushY() * far);
+        } else if (d.kind() == Damage.Kind.CRUSH) {
+            hit(d, body.centerX(), body.y - 20);
+        } else {
+            hit(d, Float.NaN, Float.NaN);
+        }
+    }
+
+    /** Whoever a source id belongs to, by its lasting name. */
+    private String nameOf(Damage d) {
+        int source = d.source();
+        if (source == TargetGroup.PLAYER) {
+            return "self";
+        }
+        if (source >= TargetGroup.FIRST_ENEMY) {
+            return ctx.swarm().typeOf(source);
+        }
+        if (source >= TargetGroup.FIRST_STRUCTURE) {
+            for (StructureView s : ctx.structures()) {
+                if (s.id() == source) {
+                    return s.type();
+                }
+            }
+            return null;
+        }
+        return source < 0 ? Materials.id(-source) : d.kind() == Damage.Kind.CRUSH ? "cave_in" : null;
+    }
+
+    private void hit(Damage d, float fromX, float fromY) {
         // A chill without a blow, as from a cold burst, is no hit: it asks for no pause and is not stopped by one.
         if (d.amount() <= 0 && !dead() && grace == 0) {
             effects.apply(d.status(), d.statusSeconds());
@@ -218,13 +295,16 @@ final class Vitals {
             body.onGround = false;
         }
         float amount = d.amount() * effects.taken(d.kind())
-                * (d.kind() == Damage.Kind.FIRE ? fireTaken() : 1);
+                * (d.kind() == Damage.Kind.FIRE ? fireTaken() : 1) * ctx.damageTaken();
         if (amount <= 0) {
             return;
         }
         shield = HIT_PAUSE;
         sinceHit = 0;
-        ctx.events().emit(new GameEvent.PlayerHurt(amount, d.kind()));
+        if (amount >= barrier + health) {
+            reportAll();
+        }
+        ctx.events().emit(new GameEvent.PlayerHurt(Math.min(amount, barrier + health), d.kind(), nameOf(d), fromX, fromY));
         lose(amount);
     }
 
@@ -239,7 +319,7 @@ final class Vitals {
         float d = Math.max(1, (float) Math.sqrt(dx * dx + dy * dy));
         float push = BLAST_PUSH * share / d;
         float worst = WORST_BLAST * ctx.stats().get(Stat.MAX_HEALTH);
-        hit(new Damage(Math.min(worst, b.damage() * share * own), Damage.Kind.BLAST, b.source(), dx * push, dy * push, 0, 0));
+        hit(new Damage(Math.min(worst, b.damage() * share * own), Damage.Kind.BLAST, b.source(), dx * push, dy * push, 0, 0), b.x(), b.y());
     }
 
     private void lose(float amount) {
@@ -253,6 +333,7 @@ final class Vitals {
         if (revived < Math.round(ctx.stats().get(Stat.REVIVES))) {
             revive();
         } else {
+            reportAll();
             ctx.events().cue("sfx.death", body.centerX(), body.centerY());
             ctx.events().emit(new GameEvent.PlayerDied());
         }

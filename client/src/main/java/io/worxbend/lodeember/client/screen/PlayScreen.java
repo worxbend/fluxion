@@ -41,6 +41,7 @@ public final class PlayScreen implements Screen {
     private boolean lostFocus;
     private BiPredicate<Integer, Integer> revealed = (_, _) -> false;
     private int kept;
+    private final Pace pace = new Pace();
     private int sinceEnd;
 
     /** @param script plays instead of the person at the keyboard; may be null */
@@ -79,7 +80,7 @@ public final class PlayScreen implements Screen {
             return;
         }
         PlayerInput input = script != null ? script.input(run.tick(), run) : hands(in);
-        if (renderer.holdsTime()) {
+        if (renderer.holdsTime() || !pace.due(services.settings().speed())) {
             kept |= input.buttons() & PRESSES;
             return;
         }
@@ -215,6 +216,10 @@ public final class PlayScreen implements Screen {
     /** Shows more of the map than has been seen, for scenarios. */
     void reveal(BiPredicate<Integer, Integer> spots) {
         revealed = spots;
+    }
+
+    Waypoint waypoint() {
+        return hud.waypoint();
     }
 
     BuildMode buildMode() {

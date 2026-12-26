@@ -28,7 +28,10 @@ import java.util.Arrays;
 final class Actors {
     private static final int LINKS = 7;
     /** What enemies and loot shine by themselves: nobody should be bitten by something that cannot be seen. */
-    private static final float LIFT = 0.45f;
+    private static final float LIFT = 0.6f;
+    /** The lit upper edge of every creature. */
+    private static final int RIM = Palette.BONE[3];
+    private static final float RIM_GLOW = 0.4f;
     /** Vertex alpha that asks the shader for the picture with its own glow. */
     private static final float PICTURE = 1;
     private static final int BUILD_IN = 8;
@@ -275,14 +278,30 @@ final class Actors {
             nugget(run, n);
         }
         for (EnemyView e : run.enemies()) {
-            enemy(e);
+            if (!covers(e, run.player().body())) {
+                enemy(e);
+            }
         }
         lift(0);
         player(run);
+        // What sits on the player must be seen to be shaken off.
+        lift(LIFT);
+        for (EnemyView e : run.enemies()) {
+            if (covers(e, run.player().body())) {
+                enemy(e);
+            }
+        }
+        lift(0);
         shots(run);
         debris(run.debris());
         effects.particles.draw(this::fill);
         flourishes(run);
+    }
+
+    private static boolean covers(EnemyView e, Body b) {
+        Body o = e.body();
+        // Large ones would hide the player instead.
+        return o.w * o.h <= 2 * b.w * b.h && o.x < b.x + b.w && o.x + o.w > b.x && o.y < b.y + b.h && o.y + o.h > b.y;
     }
 
     /** Least glow of the pictures drawn from now on. */
@@ -473,6 +492,12 @@ final class Actors {
             for (int k = 0; k < 4; k++) {
                 body(r, b, e.upX(), e.upY(), k == 0 ? 1 : k == 1 ? -1 : 0, k == 2 ? 1 : k == 3 ? -1 : 0, Palette.HOSTILE, 0.35f);
             }
+        } else {
+            // A dark rim for light rock, and light on the upper edge for dark rock: one of them always stands out.
+            for (int k = 0; k < 3; k++) {
+                body(r, b, e.upX(), e.upY(), k == 0 ? 1 : k == 1 ? -1 : 0, k == 2 ? 1 : 0, Palette.INK[0], 0.2f);
+            }
+            body(r, b, e.upX(), e.upY(), 0, -1, RIM, RIM_GLOW);
         }
         if (struck) {
             body(r, b, e.upX(), e.upY(), 0, 0, Palette.BONE[5], 0.3f);

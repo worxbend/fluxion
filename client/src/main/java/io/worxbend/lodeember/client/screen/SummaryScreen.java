@@ -10,12 +10,14 @@ import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.api.RunSummary;
-import io.worxbend.lodeember.core.meta.Buildings;
+import io.worxbend.lodeember.core.api.RunView;
 import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.ResourceDef;
 import io.worxbend.lodeember.core.meta.Resources;
+import io.worxbend.lodeember.core.phys.Body;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -30,11 +32,30 @@ public final class SummaryScreen extends UiScreen {
      * All the screen needs, copied so that the run can go.
      *
      * @param lost what was in the bag of a failed run
+     * @param damageTaken the assist, 1 for none
+     * @param next what to buy or save for, see {@link Goals#next}, or null
+     * @param crate the sealed crate is among the lost
+     * @param own the one thing in hand that can hurt its owner, see {@link Causes#own}
      */
-    record Outcome(RunPhase end, RunSpec spec, RunSummary summary, Map<String, Integer> lost, Map<String, Integer> vault, long ticks) {
+    record Outcome(RunPhase end, RunSpec spec, RunSummary summary, Map<String, Integer> lost, Map<String, Integer> vault, long ticks,
+            String own, String next, float damageTaken,
+            boolean crate) {
         static Outcome of(Run run) {
-            Map<String, Integer> bag = run.phase() == RunPhase.EXTRACTED ? Map.of() : Map.copyOf(run.bag().contents());
-            return new Outcome(run.phase(), run.spec(), run.summary(), bag, Map.copyOf(run.profile().bank()), run.tick());
+            Map<String, Integer> gone = new HashMap<>();
+            Map<String, Integer> crate = crateLost(run);
+            if (run.phase() != RunPhase.EXTRACTED) {
+                gone.putAll(run.bag().contents());
+                crate.forEach((ore, n) -> gone.merge(ore, n, Integer::sum));
+            }
+            return new Outcome(run.phase(), run.spec(), run.summary(), Map.copyOf(gone), Map.copyOf(run.profile().bank()), run.tick(),
+                    Causes.own(run.player()), Goals.next(run.profile()), run.damageTaken(), !crate.isEmpty());
+        }
+
+        /** The sealed crate goes with whoever dies, or leaves from anywhere but the base. */
+        static Map<String, Integer> crateLost(RunView run) {
+            Body b = run.player().body();
+            boolean safe = run.phase() == RunPhase.EXTRACTED || run.phase() == RunPhase.ABANDONED && run.layout().inBase(b.centerX(), b.footY());
+            return safe ? Map.of() : run.crate();
         }
 
         /** Shown once the last thing in the mountain is dead on its hardest day. */
@@ -152,10 +173,13 @@ public final class SummaryScreen extends UiScreen {
         c.fill(x + 8, y + 17, w - 16, 1, Palette.BONE[2], 1);
         int column = w / 2 - 14;
         int step = compact ? 10 : 12;
-        for (int i = 0; i < rows.size(); i++) {
+        // A win always says what comes next, if need be instead of how the ore was won.
+        int room = out.end() == RunPhase.EXTRACTED ? (h - 18 - advised(column).size() * 10 - 25) / step : rows.size();
+        List<Row> table = shown(compact, room);
+        for (int i = 0; i < table.size(); i++) {
             float progress = Math.clamp((shown - i * LINE_TICKS) / (float) LINE_TICKS, 0, 1);
             if (progress > 0) {
-                Row r = rows.get(i);
+                Row r = table.get(i);
                 c.text(r.name(), x + 8, y + 23 + i * step, Palette.INK[1]);
                 c.textRight(Integer.toString(Math.round(r.count() * progress)), x + 8 + column, y + 23 + i * step, r.rgb());
             }
@@ -165,15 +189,22 @@ public final class SummaryScreen extends UiScreen {
         if (out.end() == RunPhase.EXTRACTED) {
             row = list(c, "Reward", out.summary().reward().units(), right, row, x + w - 8, Palette.FUNGUS[2]) + 5;
         } else if (!out.lost().isEmpty()) {
-            row = list(c, "Lost with the bag", out.lost(), right, row, x + w - 8, Palette.FLESH[3]) + 5;
+            row = list(c, out.crate() ? "Lost: the bag and the crate" : "Lost with the bag", out.lost(), right, row, x + w - 8, Palette.FLESH[3]) + 5;
         }
         list(c, out.end() == RunPhase.EXTRACTED ? "In the Vault" : "Safe in the Vault", out.vault(), right, row, x + w - 8, Palette.INK[1]);
-        c.text("Seed " + out.spec().seed(), x + 8, y + h - 13, Palette.LEATHER[3]);
-        String advice = advice(out.end(), out.spec(), out.summary().banked(), out.vault(), out.lost().values().stream().mapToInt(i -> i).sum());
-        if (advice != null && counted()) {
-            List<String> lines = PixelFont.wrap(advice, column);
+        int y1 = y + 25 + (counted() ? table.size() : 0) * step;
+        if (counted() && out.summary().killedBy() != null) {
+            y1 = cause(c, x + 8, y1, column);
+        }
+        String assist = assist(out.damageTaken(), services.settings().speed());
+        String seed = "Seed " + out.spec().seed();
+        String foot = assist == null ? seed : seed + "   " + assist;
+        c.text(PixelFont.width(foot) > column ? PixelFont.fit(assist == null ? seed : assist, column) : foot, x + 8, y + h - 13, Palette.LEATHER[3]);
+        if (counted()) {
+            List<String> lines = advised(column);
             int line = y + h - 18 - lines.size() * 10;
-            for (String l : lines) {
+            // A cause of death says more than general advice.
+            for (String l : line >= y1 ? lines : List.<String>of()) {
                 c.text(l, x + 8, line, Palette.EMBER[2]);
                 line += 10;
             }
@@ -181,17 +212,59 @@ public final class SummaryScreen extends UiScreen {
         stamps(c, right, y + h - (compact ? 28 : 34));
     }
 
-    /** One thing to do differently, or to do next. Null for those who know. */
-    static String advice(RunPhase end, RunSpec spec, int banked, Map<String, Integer> vault, int lost) {
+    /** "Assist: damage 50%, speed 80%", or null if none was used. */
+    static String assist(float damage, float speed) {
+        List<String> parts = new ArrayList<>();
+        if (damage < 0.995f) {
+            parts.add("damage " + Math.round(damage * 100) + "%");
+        }
+        if (speed < 0.995f) {
+            parts.add("speed " + Math.round(speed * 100) + "%");
+        }
+        return parts.isEmpty() ? null : "Assist: " + String.join(", ", parts);
+    }
+
+    /** With large text the cause of death needs the room of how the ore was won. */
+    private List<Row> shown(boolean compact, int room) {
+        int most = compact && out.summary().killedBy() != null ? 2 : Math.max(2, room);
+        return rows.subList(Math.max(0, rows.size() - most), rows.size());
+    }
+
+    private List<String> advised(int column) {
+        String advice = advice(out.end(), out.spec(), out.summary().banked(), out.next(), out.lost().values().stream().mapToInt(i -> i).sum());
+        return advice == null ? List.of() : PixelFont.wrap(advice, column);
+    }
+
+    /** What did it, what helps against it, and what hurt most. Returns where it ends. */
+    private int cause(Canvas c, int x, int y, int width) {
+        String by = out.summary().killedBy();
+        int row = y;
+        for (String l : PixelFont.wrap(Causes.death(by, out.own()), width)) {
+            c.text(l, x, row, Palette.FLESH[3]);
+            row += 10;
+        }
+        for (String l : PixelFont.wrap(Causes.of(by).counter(), width)) {
+            c.text(l, x, row, Palette.INK[1]);
+            row += 10;
+        }
+        row += 2;
+        for (String l : PixelFont.wrap("Most damage: " + Causes.most(out.summary().hurtBy(), 3), width)) {
+            c.text(l, x, row, Palette.LEATHER[3]);
+            row += 10;
+        }
+        return row;
+    }
+
+    /** One thing to do differently, or to do next. Null after a win with nothing left to build. */
+    static String advice(RunPhase end, RunSpec spec, int banked, String next, int lost) {
         if (end == RunPhase.EXTRACTED) {
-            return spec.firstRun() ? "Well done. Two Seals raise the Hearth and open deeper contracts." : null;
+            return spec.firstRun() && next != null ? "Well done. " + next : next;
         }
         if (banked == 0) {
             return lost == 0 ? "Stay close to the shaft at first. The contract waits for you."
                     : "Bank earlier: at 40 ore wake a gate, go home and step on the Vault pad.";
         }
-        boolean rich = Buildings.ALL.all().stream().anyMatch(d -> d.startLevel() == 0 && d.cost(1).coveredBy(vault));
-        return rich ? "You can afford a new building. Buy it first thing next time." : "Every banked bag makes the next run easier.";
+        return next != null && next.startsWith("You can afford") ? next + ". Buy it first thing next time." : "Every banked bag makes the next run easier.";
     }
 
     /** Amounts in a grid of three columns. Returns where it ends. */

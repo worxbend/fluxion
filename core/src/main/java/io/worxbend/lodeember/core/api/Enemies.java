@@ -15,6 +15,11 @@ public interface Enemies extends TargetGroup {
 
     List<? extends EnemyView> living();
 
+    /** What kind of enemy an id belongs to or once did, long after its death; null if it never was one. */
+    default String typeOf(int id) {
+        return null;
+    }
+
     /** Pushes walkers away, for gate arrivals. */
     void repel(int x, int y, int radius);
 }

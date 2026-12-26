@@ -134,7 +134,7 @@ public final class BlastQueue {
             sumX += pocket[i] & 0xFFFF;
             sumY += pocket[i] >>> 16;
         }
-        Blast b = new Blast((int) (sumX / (n + 1)), (int) (sumY / (n + 1)), radius, power, damage, TargetGroup.NONE, true);
+        Blast b = new Blast((int) (sumX / (n + 1)), (int) (sumY / (n + 1)), radius, power, damage, TargetGroup.ofMaterial(mat), true);
         echoes.add(new Echo(b.x(), b.y(), radius + 40, mat, now + ECHO_TICKS));
         return b;
     }

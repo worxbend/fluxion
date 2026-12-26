@@ -43,6 +43,8 @@ public final class Swarm implements Enemies {
     private List<Enemy> living = List.of();
     private List<StructureView> structures = List.of();
     private int nextId = FIRST_ENEMY;
+    /** Type of every enemy there ever was, by id from {@link #FIRST_ENEMY}: damage may arrive after its maker is gone. */
+    private final List<String> types = new ArrayList<>();
     private int refund;
     private boolean besieged;
     private boolean surging;
@@ -333,6 +335,7 @@ public final class Swarm implements Enemies {
     }
 
     private void add(Enemy e, int x, int footY) {
+        types.add(e.type());
         e.body.placeFeet(x, footY);
         List<Enemy> more = new ArrayList<>(living);
         more.add(e);
@@ -353,6 +356,12 @@ public final class Swarm implements Enemies {
     @Override
     public List<? extends EnemyView> living() {
         return living;
+    }
+
+    @Override
+    public String typeOf(int id) {
+        int at = id - FIRST_ENEMY;
+        return at >= 0 && at < types.size() ? types.get(at) : null;
     }
 
     @Override

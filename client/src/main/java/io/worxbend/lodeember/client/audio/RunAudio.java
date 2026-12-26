@@ -58,6 +58,7 @@ public final class RunAudio {
     private long lastPickup = -1000;
     private int combo;
     private long lastDanger = -QUIET_AFTER;
+    private long lastHurt = -1;
     private boolean leaving;
     private boolean arriving;
     private String track;
@@ -91,6 +92,11 @@ public final class RunAudio {
             case GameEvent.EnemyKilled k -> at(deathOf(k.type()), k.x(), k.y(), 1, run);
             case GameEvent.PlayerHurt h -> {
                 lastDanger = tick;
+                if (lastHurt == tick) {
+                    return;
+                }
+                // Several causes may be told at once; one cry is enough.
+                lastHurt = tick;
                 out.play(h.kind() == Damage.Kind.DROWNING ? "sfx.drown_tick" : "sfx.hurt",
                         Math.clamp(0.5f + h.amount() / 30, 0.5f, 1), 0, natural());
             }

@@ -89,7 +89,7 @@ Glow is 0 to 1, stored in the alpha channel of the world texture.
 | `mat.sand` | SAND | 2.6 + 1.7g, no large shapes | 0 |
 | `mat.gravel` | SLATE | 2 px clumps, 2.6 + 2.6g | 0 |
 | `mat.stone` | SLATE | boulders 15 x 10 | 0 |
-| `mat.sandstone` | OCHRE | strata every 10 px, broken dark lines | 0 |
+| `mat.sandstone` | OCHRE | quiet strata every 10 px, broken dark lines. Rows 4 px apart differ by 1.12 on average (it was 1.26 and hid the swarm) | 0 |
 | `mat.basalt` | BASALT | 8 px vertical columns, joints every 19 px, wobble | 0 |
 | `mat.quartz` | STEEL, 26% to `#8a6a90` | large rhombic facets with bright edges; kept dull so gold stands out | 0 |
 | `mat.obsidian` | CHITIN 1 | flat black-violet, thin bright conchoidal lines | 0 |
@@ -256,7 +256,16 @@ All at 480x270, in this order:
 1. **World**: RGBA texture, alpha = glow. Background layers, then cells, then sprites, into *albedo* and *glow* targets.
 2. **Light grid**: 1 light cell = 4 x 4 px, screen plus 32 px margin = 136 x 84, RGB floats, on the CPU. Seed each cell with the strongest glow inside it x 0.95, plus point lights. Then sweep, taking the maximum of 8 neighbours x transmission: **0.945 in open air, 0.70 in full rock**, mixed by the solid share, to the power 1.414 on diagonals. 4 double sweeps. Upload as a float or RGBA8 texture, sample bilinearly at pixel centres, blur by 3 px.
 3. **Headlamp**: separate, because it needs sharp shadows. Cone about the aim direction, full to 0.30 rad and gone at 0.62; `0.95 exp(-d/240)`, plus a round pool `0.80 exp(-d/100)`; both forced to 0 by d = 200 as the game design requires. March each pixel in 2 px steps; each solid step keeps 90%, so light bites a few pixels into rock. Colour `1.0 .90 .70`.
-   Enemies and loose loot always glow at 0.45, so that they can be made out in the dark.
+   Enemies and loose loot always glow at 0.6, so that they can be made out in the dark. Creatures also get a dark 1 px rim (INK 0) at the sides and below, against light rock, and a lit one (BONE 3, glow 0.8) on the upper edge, against dark rock. Measured on the scenarios `foes_tier1` to `foes_tier4` (every creature before solid rock, WCAG contrast of the better of body and rim to the rock around it, worst and median of 16):
+
+   | Layer | before | with rims |
+   |---|---|---|
+   | Rootloam | 1.4, 1.7 | 5.6, 7.1 |
+   | Tar Hollows | 1.3, 1.4 | 5.1, 6.0 |
+   | Rimevault | 1.2, 1.6 | 3.3, 5.1 |
+   | Emberdeep | 1.5, 1.8 | 5.8, 7.4 |
+
+   Bodies alone stay at 1.0 to 2.8: do not remove the rims.
 4. **Compose**: `light = ambient + min(1.2, 1.8 x grid) + lamp + halos`; above 0.95 only 22% of the excess counts. `colour = albedo x light x (1 - 1.1 x glow) + glow colour x 0.92`.
 5. **Bloom**: glow above 0.35, blurred at radius 5 (x 0.22) and 18 (x 0.50).
 6. **Grade**: vignette to -42% in corners, highlight shoulder from 0.75, black lifted to about `#010103`, fixed grain of +/-1%. Ordered 4x4 dither of 3.5% on light, so gradients band like pixel art.
@@ -344,13 +353,20 @@ Coordinates are on the 480x270 canvas, origin top left. **Panel style**: INK 0 o
 | Fuel | 5, 17, 72, 7 | flame, 58 px bar; turns FLESH 5 below 20% |
 | Level | 5, 29 | "Lv 7" |
 | Air, status effects | 5, 41, 90, 9 | only while relevant: icon and shrinking bar |
-| Contract | 329, 6, 146, 33 | name, count, bar, "Surge in 0:42", depth |
-| Gate compass | screen edge | teal arrow and distance once in a gate's biome |
+| Contract | 329, 6, 146, 33 | name, count, bar, "Wave in 0:42", "Wave" or, while the director is off, "Quiet for now"; depth. Below it the task line: 10 s after a change, for The Pour and Cold Boilers always |
+| Task arrows | screen edge | at most 2, on a dark plate: the nearest with icon and distance, the next one small and dim without a number. Cold Boilers adds "2 left" |
+| Gate compass | screen edge | teal arrow and distance, only with a bag 60% full, below half health or once the Deep is awake |
 | Tool slots | 5, 241, 106, 24 | weapon 1, weapon 2, drill (RMB), utility (F) with charges. Reload sweeps across the slot |
 | Bag | 339, 250, 136, 15 | top 3 ores, total / capacity. At 70% the total turns EMBER 5; full pulses and says "Bag full" |
 | Hint line | centre, y 222 | one line, BONE 5, action key drawn as a cap |
 | Boss bar | 120, 250, 210, 8 | replaces nothing; name above |
 | Reticle | mouse | four 4 px ticks and a dot; opens with spread, closes on hit; shows drill reach as a ring while RMB is held |
+
+**Hits have a side.** Every hit with a place of origin shows a red arc of 50 degrees, 2 px thick, 26 px from the player's middle, for 0.5 s; more damage, stronger arc; at most 3. With "Fewer flashes" it swells and fades instead of jumping. Attacks about to come from outside the picture (lit cindertick, borer in its tell, charging lodeback, leaping magmaw, within 260 px) get a small pink arrow at the edge, at most 2, placed before every other arrow. Small enemies on top of the player are drawn in front of him.
+
+**Nothing on nothing.** Arrows keep clear of the contract and guide panels, the vitals, the player, the prompt, hints and captions (`Hud.makeRoom`); if the edge is full they move inwards. With large text the guide folds to its title and bar 6 s after a new step and unfolds for the next.
+
+**Words.** "Wave" is what the director sends every 90 s. "Surge" is the phase after the contract and is never written in the interface: it is called "The Deep is awake".
 
 The centre 280 x 180 px stays clear apart from the hint line, damage numbers and the reticle. Below 25% health the vignette turns red and slow, without flashing.
 
@@ -363,13 +379,15 @@ The centre 280 x 180 px stays clear apart from the hint line, damage numbers and
 | **Title** | live simulated cave behind (lava, rain, sand), logo at 240, 62, menu column at x = 40: Play, Upgrades and records, Settings, Quit. Embers react to the pointer. First start goes straight to Play |
 | **Contracts** | world dimmed 60%. Three paper cards, 132 x 170 at y = 44, x = 24, 174, 324, pinned with ember tacks: name, biome strip painted with its real textures, objective with icon, reward, Seals, Hazard. Below: seed and "Start" |
 | **Building** | panel on the right, 220 x 230 at 252, 20, so the building stays visible on the left. Level pips, what the next level changes as "1100 -> 1450", costs as icon with have / need. Missing amounts in FLESH 5 with a minus sign. Hold E 0.4 s to buy; the new part slams onto the building with dust |
-| **Forge, Workshop** | same panel with recipe rows, 196 x 20: icon, name, one line on what it does to material, cost or "Equip 1 / 2" |
+| **Forge, Workshop** | same panel with recipe rows, 196 x 20: icon, name, one line on what it does to material, always the price, or "1 2" to equip. The recipe with the focus opens a box beside the panel: damage per second with the reload in it, reach and magazine as bars, the weapon in hand as a pale line below each, the whole text and have / need. Locked recipes can be looked at too and say which level they need. With large text the box takes the place of the Vault list. "Health 100 > 110" also for a building that is not there yet |
 | **Level-up** | world frozen and desaturated 50%. Three cards, 124 x 150 at y = 60, x = 42, 178, 314: 16 px icon at 2x, name, effect, rank pips. Rarity by frame **and** corner count: common steel 0, rare brass 1, epic ember 2. Keys 1 2 3, R to reroll. Input ignored for the first 15 ticks to stop accidental picks |
-| **Map** | explored world at 1:8 (256 x 768), scrolls vertically, 256 x 230 window at 112, 20. Material colours, biome names at the left, gates as teal rings (hollow if unpowered), base, contract marks, player. Choosing a gate from a gate uses this same screen |
+| **Map** | explored world at 1:8 (256 x 768), scrolls vertically, 256 x 230 window at 112, 20. The legend stands in the right margin; with large text there is none. The pointer names what it is on, with its depth, in the line below. Enter or a click sets or takes away one mark of the player's own; the HUD points to it until 40 px away. Caches and shrines show once their place has been seen, dim when used; the nearest unused one within 300 px gets a small arrow. A pulsing ring around the player (still with "Less motion"). Material colours, biome names at the left, gates as teal rings (hollow if unpowered), base, contract marks, player. Choosing a gate from a gate uses this same screen |
 | **Build mode** | strip of 6 at bottom centre, pixel ghost: teal if valid, FLESH hatch if not, reason in the hint line |
-| **Pause** | left column: Resume, Map, Settings, Leave expedition (states exactly what is lost), Quit to title. Right: current upgrades as icons |
-| **Settings** | tabs: Video, Sound, Controls, Accessibility. Rows 14 px, changes apply at once |
-| **Summary** | ore counted up by method (drilled, melted, blasted, lost), Seals stamped onto paper, kills, time, seed. On death: "Lost with the bag" list, then "Safe in the Vault" list. Skippable with any key after 0.5 s |
+| **Pause** | left column: Resume, Map, Settings, How to play, Leave expedition (states exactly what is lost: units in the bag, and the sealed crate by name unless at the base), Quit to title, on a panel. Right: current upgrades as icons. A menu below another one shows only its backdrop |
+| **How to play** | tabs, in two rows: The job, Staying alive, Ores, Creatures (each with its own first picture), Contracts, Tools and building, Controls (every action with the keys it has now) |
+| **Settings** | tabs: Video, Sound, Controls, Accessibility, Assists. Rows 14 px, changes apply at once. The mouse sets a bar where it clicks or drags, in steps of 5%; keys move it by 10%. `<` goes back, `>` on. Volumes let themselves be heard. A key that has a job already asks: swap, keep both or cancel |
+| **First start** | the question about flashing lights, with text size, captions, enemy outline and a way to all settings. Escape does not answer it |
+| **Summary** | ore counted up by method (drilled, melted, blasted, lost), Seals stamped onto paper, kills, time, seed. On death, under the counts: what killed the player, one line on what helps against it (the same sentence as in the handbook, `Causes`), and the three largest sources of damage; large text drops how the ore was won to make room. On the right "Lost with the bag", or "Lost: the bag and the crate" with both added up, then "Safe in the Vault". Skippable with any key after 0.5 s |
 
 ### 9.3 Accessibility
 

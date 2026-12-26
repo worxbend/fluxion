@@ -70,6 +70,25 @@ class SettingsFileTest {
     }
 
     @Test
+    void assistsSurviveARestartAndStayInTheirRange() {
+        Path file = dir.resolve("settings.json");
+        Settings s = new Settings();
+        s.damageTaken = 0.7f;
+        s.gameSpeed = 0.8f;
+        new SettingsFile(file).save(s, new Bindings());
+        Settings t = new Settings();
+        new SettingsFile(file).load(t, new Bindings());
+        assertEquals(0.7f, t.damage());
+        assertEquals(1, t.speed(), "a tool counts ticks");
+        t.live(true);
+        assertEquals(0.8f, t.speed());
+        t.damageTaken = 0;
+        t.gameSpeed = 0;
+        assertEquals(0.5f, t.damage(), "nobody becomes immortal by editing a file");
+        assertEquals(0.6f, t.speed());
+    }
+
+    @Test
     void capturesTouchNoFile() {
         SettingsFile none = new SettingsFile(null);
         none.save(new Settings(), new Bindings());

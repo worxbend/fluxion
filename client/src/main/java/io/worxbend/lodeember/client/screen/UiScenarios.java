@@ -1,14 +1,18 @@
 package io.worxbend.lodeember.client.screen;
 
+import com.badlogic.gdx.Input.Keys;
 import io.worxbend.lodeember.client.app.Screen;
 import io.worxbend.lodeember.client.app.Services;
 import io.worxbend.lodeember.client.gfx.Canvas;
+import io.worxbend.lodeember.client.input.Action;
 import io.worxbend.lodeember.client.input.InputState;
 import io.worxbend.lodeember.core.api.BagView;
 import io.worxbend.lodeember.core.api.Card;
 import io.worxbend.lodeember.core.api.Channel;
 import io.worxbend.lodeember.core.api.Cost;
+import io.worxbend.lodeember.core.api.Damage;
 import io.worxbend.lodeember.core.api.DirectorView;
+import io.worxbend.lodeember.core.api.EnemyView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.GateView;
 import io.worxbend.lodeember.core.api.Marker;
@@ -30,6 +34,7 @@ import io.worxbend.lodeember.core.gen.WorldGen;
 import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.meta.SaveStores;
+import io.worxbend.lodeember.core.phys.Body;
 import io.worxbend.lodeember.core.run.Expedition;
 import io.worxbend.lodeember.core.run.RunSetup;
 import io.worxbend.lodeember.core.scenario.Arena;
@@ -64,8 +69,14 @@ public final class UiScenarios {
         SCREENS.put("ui-video", "Settings, video");
         SCREENS.put("ui-sound", "Settings, sound");
         SCREENS.put("ui-controls", "Settings, controls");
+        SCREENS.put("ui-assists", "Settings, assists");
+        SCREENS.put("ui-key-taken", "A key that has a job already");
         SCREENS.put("ui-access", "Settings, accessibility");
         SCREENS.put("ui-hud", "The HUD with everything lit");
+        SCREENS.put("ui-hurt", "Hits from three sides and two attacks from outside the picture");
+        SCREENS.put("ui-boilers", "Three boilers to find, the bag nearly full");
+        SCREENS.put("ui-shop", "At the base with enough in the Vault for a purchase");
+        SCREENS.put("ui-finds", "A mark set on the map and a cache that has been seen");
         SCREENS.put("ui-surge", "The HUD in the surge");
         SCREENS.put("ui-siege", "The HUD in the siege, health low");
         SCREENS.put("ui-gate", "Feeding a gate");
@@ -77,11 +88,17 @@ public final class UiScenarios {
         SCREENS.put("ui-leave", "What leaving costs");
         SCREENS.put("ui-briefing", "The board at the base");
         SCREENS.put("ui-handbook", "How to play, first page");
+        SCREENS.put("ui-handbook-creatures", "Handbook, creatures");
+        SCREENS.put("ui-handbook-tools", "Handbook, tools and building");
+        SCREENS.put("ui-handbook-controls", "Handbook, controls");
         SCREENS.put("ui-handbook-ores", "How to play, ores");
         SCREENS.put("ui-first-shift", "What a newcomer reads before the first drop");
         SCREENS.put("ui-hearth", "Hearth panel");
         SCREENS.put("ui-vault", "Vault panel");
         SCREENS.put("ui-forge", "Forge panel");
+        SCREENS.put("ui-recipe", "Forge panel, a recipe looked at");
+        SCREENS.put("ui-recipe-far", "Forge panel, the mortar before it is open");
+        SCREENS.put("ui-recipe-locked", "Workshop panel, a recipe that is not open yet");
         SCREENS.put("ui-workshop", "Workshop panel");
         SCREENS.put("ui-medbay", "Medbay panel, not built yet");
         SCREENS.put("ui-drafting", "Drafting Hall panel");
@@ -113,11 +130,12 @@ public final class UiScenarios {
             case "title" -> new TitleScreen(services);
             case "contracts" -> new ContractsScreen(services, veteran(), _ -> board(seed));
             case "summary" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.FAILED, spec,
-                    new RunSummary(Map.of("DRILLED", 142, "BLASTED", 19), 12, 64, 87, Cost.FREE, 0),
-                    Map.of("res.iron", 41, "res.gold", 17, "res.blastspar", 9, "res.coal", 3), veteran().bank(), 60 * 731));
+                    new RunSummary(Map.of("DRILLED", 142, "BLASTED", 19), 12, 64, 87, Cost.FREE, 0, "enm.skitterling",
+                            Map.of("enm.skitterling", 64, "mat.fire", 22, "self", 11, "mat.acid", 4)),
+                    Map.of("res.iron", 41, "res.gold", 17, "res.blastspar", 9, "res.coal", 3), veteran().bank(), 60 * 731, null, Goals.next(veteran()), 0.5f, true));
             case "ui-extracted" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.EXTRACTED, board(seed).get(2),
                     new RunSummary(Map.of("DRILLED", 181, "MELTED", 66, "BLASTED", 48, "RIG", 40, "SHOT", 6), 23, 341, 412,
-                            ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343));
+                            ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343, null, Goals.next(veteran().withBank(Map.of("res.iron", 300))), 1, false));
             case "ui-ending" -> new EndingScreen(services, 60 * 1711);
             case "ui-first" -> new FirstStartScreen(services);
             case "ui-loading" -> new LoadingScreen(services, spec, veteran(), (_, progress) -> {
@@ -129,6 +147,9 @@ public final class UiScenarios {
                     () -> { });
             case "ui-records" -> over(services, new RecordsScreen(services, veteran()));
             case "ui-handbook" -> over(services, new HandbookScreen(services, true));
+            case "ui-handbook-creatures" -> over(services, new HandbookScreen(services, true, HandbookScreen.Page.CREATURES));
+            case "ui-handbook-tools" -> over(services, new HandbookScreen(services, true, HandbookScreen.Page.TOOLS));
+            case "ui-handbook-controls" -> over(services, new HandbookScreen(services, true, HandbookScreen.Page.CONTROLS));
             case "ui-handbook-ores" -> over(services, new HandbookScreen(services, true, HandbookScreen.Page.ORES));
             case "ui-first-shift" -> new LoadingScreen(services, RunSpec.first(seed), Profile.fresh(seed), (_, progress) -> {
                 progress.accept(0.6);
@@ -137,6 +158,16 @@ public final class UiScenarios {
             case "ui-video" -> over(services, new SettingsScreen(services, "VIDEO"));
             case "ui-sound" -> over(services, new SettingsScreen(services, "SOUND"));
             case "ui-controls" -> over(services, new SettingsScreen(services, "CONTROLS"));
+            case "ui-key-taken" -> new Opening(services, new TitleScreen(services), () -> {
+                services.bindings().set(Action.JUMP, 1, Keys.D);
+                services.screens().push(new SettingsScreen(services, "CONTROLS"));
+                services.screens().push(new KeyTakenScreen(services, Action.RELOAD, 0, Keys.D, Action.RIGHT));
+            });
+            case "ui-assists" -> {
+                services.settings().damageTaken = 0.7f;
+                services.settings().gameSpeed = 0.8f;
+                yield over(services, new SettingsScreen(services, "ASSISTS"));
+            }
             case "ui-access" -> over(services, new SettingsScreen(services, "ACCESS"));
             default -> play(name, services, seed);
         };
@@ -207,6 +238,59 @@ public final class UiScenarios {
         }
     }
 
+    /** An enemy in one pose. */
+    private record Foe(String type, String anim, Body body) implements EnemyView {
+        @Override
+        public int id() {
+            return 1_000_000 + anim.hashCode() % 1000;
+        }
+
+        @Override
+        public float health01() {
+            return 1;
+        }
+
+        @Override
+        public int status() {
+            return 0;
+        }
+
+        @Override
+        public int animTick() {
+            return 0;
+        }
+
+        @Override
+        public boolean facingLeft() {
+            return true;
+        }
+
+        @Override
+        public int upX() {
+            return 0;
+        }
+
+        @Override
+        public int upY() {
+            return -1;
+        }
+    }
+
+    private static Body at(int x, int footY) {
+        Body b = new Body(8, 6);
+        b.placeFeet(x, footY);
+        return b;
+    }
+
+    private static Screen looking(UiScreen screen, String at) {
+        screen.buttons.focus(at);
+        return screen;
+    }
+
+    private static Prop focus(Run run, String type) {
+        return run.props().stream().filter(p -> p.type().equals(type)).findFirst().orElseThrow();
+    }
+
     private static Bag bag() {
         Map<String, Integer> units = new LinkedHashMap<>();
         units.put("res.ember", 6);
@@ -223,7 +307,7 @@ public final class UiScenarios {
         Profile profile = veteran();
         services.settings().captions = name.equals("ui-surge");
         Expedition real = Expedition.start(new RunSetup(RunSpec.first(seed), profile, SaveStores.memory(profile), gen), _ -> { });
-        if (!wide && !name.equals("ui-siege")) {
+        if (!wide && !name.equals("ui-siege") && !name.equals("ui-shop")) {
             real.player().teleport(arena.baseX() + 250, arena.groundY());
         }
         if (wide) {
@@ -234,7 +318,7 @@ public final class UiScenarios {
         int y = Math.round(real.player().body().footY());
         Staged s = new Staged(real).with("bag", bag()).with("level", 7).with("xp01", 0.62f).with("rerollsLeft", 1)
                 .with("mission", new Mission("Ore Quota: Iron", "Mine iron and bring it to the Vault", 36, 60))
-                .with("director", new Threat(DirectorView.Beat.CALM, 42, 3)).with("phase", RunPhase.OBJECTIVE)
+                .with("director", new Threat(DirectorView.Beat.LULL, 42, 3)).with("phase", RunPhase.OBJECTIVE)
                 .with("stats", new Ranks(real.stats(), Map.of("up.iron_lungs", 1, "up.conductor", 1, "up.blood_iron", 2, "up.prospector", 1)))
                 .with("offer", List.of()).with("props", List.of()).with("markers", List.of());
         s.with("player", hero(real.player(), 0.72f, 0));
@@ -249,6 +333,22 @@ public final class UiScenarios {
                 events.add(new GameEvent.Notice("msg.cannot_pay"));
                 events.add(new GameEvent.Banked(42));
             }
+            case "ui-hurt" -> {
+                s.with("markers", List.of(new Marker("objective", x + 900, y + 10)));
+                s.with("enemies", List.of(new Foe("enm.cindertick", "fuse", at(x + 250, y)), new Foe("enm.borer", "telegraph", at(x - 80, y - 210)),
+                        new Foe("enm.skitterling", "run", at(x + 3, y)), new Foe("enm.skitterling", "run", at(x - 40, y))));
+                events.add(new GameEvent.PlayerHurt(4, Damage.Kind.MELEE, "enm.skitterling", x - 40, y - 4));
+                events.add(new GameEvent.PlayerHurt(18, Damage.Kind.BLAST, "enm.cindertick", x + 60, y - 50));
+                events.add(new GameEvent.PlayerHurt(9, Damage.Kind.FIRE, "mat.lava", x, y + 8));
+            }
+            case "ui-boilers" -> {
+                s.with("spec", new RunSpec(seed, "msn.boilers", 1, "res.coal", 3, 1, false));
+                s.with("mission", new Mission("Cold Boilers", "Coal 4/20, water 120/400", 1, 3));
+                s.with("markers", List.of(new Marker("objective", x + 700, y + 60), new Marker("objective", x - 420, y + 340)));
+            }
+            case "ui-shop" -> s.with("phase", RunPhase.BRIEF).with("props", real.props()).with("profile",
+                    Profile.fresh(1).withBank(Map.of("res.iron", 44, "res.coal", 31)).withHints(Set.of("hint.move", "hint.ore", "hint.shoot")))
+                    .with("spec", board(seed).get(0)).with("focus", focus(real, "bld.vault"));
             case "ui-surge" -> {
                 s.with("phase", RunPhase.SURGE).with("tideY", y + 214).with("channel", new Channel("crank", 0.4f));
                 s.with("mission", new Mission("Ore Quota: Iron", "Get back to the base and start the Ascender", 60, 60));
@@ -264,16 +364,46 @@ public final class UiScenarios {
                 events.add(new GameEvent.Notice("msg.bag_full"));
             }
             case "ui-gate" -> top = p -> new GateScreen(services, p, "gate.t1_a");
-            case "ui-map" -> top = p -> new MapScreen(services, p, false);
+            case "ui-map" -> {
+                s.with("props", List.of(new Prop(1, "poi.cache", null, x + 420, y - 60, 20, 14, "idle", 0, null), new Prop(2, "poi.cache", null, x - 380, y + 120, 20, 14, "open", 0, null),
+                        new Prop(3, "poi.shrine", null, x - 300, y - 260, 20, 30, "idle", 0, null)));
+                s.with("markers", List.of(new Marker("home", real.layout().baseX() + 168, real.layout().groundY()), new Marker("objective", x + 240, y + 330),
+                        new Marker("vein", x - 560, y - 40)));
+                top = p -> {
+                    p.waypoint().toggle(x + 600, y + 200, 0);
+                    return new MapScreen(services, p, false);
+                };
+            }
+            case "ui-finds" -> {
+                s.with("props", List.of(new Prop(1, "poi.cache", null, x + 40, y + 260, 20, 14, "idle", 0, null)));
+                s.with("markers", List.of(new Marker("objective", x + 700, y + 60)));
+                s.with("spec", board(seed).get(1));
+                top = p -> {
+                    p.waypoint().toggle(x - 600, y + 20, 0);
+                    return null;
+                };
+            }
             case "ui-travel" -> {
                 s.with("focus", new Prop(1, "prop.gate", "gate.t1_b", x, y, 58, 60, "open", 1, "Travel"));
                 top = p -> new MapScreen(services, p, true);
             }
             case "ui-levelup" -> s.with("offer", List.of(new Card("up.blood_iron", 2), new Card("up.conductor", 1), new Card("up.rock_shield", 1)));
             case "ui-pause" -> top = p -> new PauseScreen(services, p);
-            case "ui-leave" -> top = p -> new ConfirmScreen(services, "Leave now?", PauseScreen.loss(p.run()), "Leave", () -> { });
+            case "ui-leave" -> {
+                s.with("crate", Map.of("res.iron", 60));
+                top = p -> new ConfirmScreen(services, "Leave now?", PauseScreen.loss(p.run()), "Leave", () -> { });
+            }
             case "ui-briefing" -> top = p -> new BriefingScreen(services, p.run());
             case "ui-build" -> { }
+            case "ui-recipe" -> top = p -> looking(new BuildingScreen(services, p, "bld.forge"), "wpn.flamer");
+            case "ui-recipe-far" -> {
+                s.with("profile", Profile.fresh(1).withBank(Map.of("res.iron", 90)));
+                top = p -> looking(new BuildingScreen(services, p, "bld.forge"), "wpn.mortar");
+            }
+            case "ui-recipe-locked" -> {
+                s.with("profile", Profile.fresh(1).withBank(Map.of("res.iron", 90)));
+                top = p -> looking(new BuildingScreen(services, p, "bld.workshop"), "tool.siphon");
+            }
             default -> top = p -> new BuildingScreen(services, p, "bld." + name.substring(3));
         }
         PlayScreen play = new PlayScreen(services, s.run(), (_, run) -> new PlayerInput(name.equals("ui-hud") ? PlayerInput.DRILL : 0,

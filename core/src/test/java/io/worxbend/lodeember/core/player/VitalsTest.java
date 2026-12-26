@@ -134,7 +134,7 @@ class VitalsTest {
                 s.fill(146, 316, 154, 320, Mat.LAVA).ticks(1);
             }
             assertTrue((s.run.player().status() & Status.BURNING) != 0);
-            assertTrue(s.events.stream().filter(e -> e instanceof GameEvent.PlayerHurt).count() <= 2, "reported twice a second at most");
+            assertTrue(s.events.stream().filter(e -> e instanceof GameEvent.PlayerHurt h && "mat.lava".equals(h.by())).count() <= 2, "each cause is reported twice a second at most");
             return full - s.run.player().health();
         }
     }
