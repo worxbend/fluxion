@@ -10,8 +10,11 @@ import io.worxbend.lodeember.client.input.Action;
 import io.worxbend.lodeember.client.input.Bindings;
 import io.worxbend.lodeember.core.api.BagView;
 import io.worxbend.lodeember.core.api.Bonus;
+import io.worxbend.lodeember.core.api.DirectorView;
 import io.worxbend.lodeember.core.api.GameEvent;
+import io.worxbend.lodeember.core.api.Marker;
 import io.worxbend.lodeember.core.api.Run;
+import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.api.Stat;
 import io.worxbend.lodeember.core.cell.Mat;
@@ -86,6 +89,38 @@ class PlayTextsTest {
         float[] at = Hud.makeRoom(List.of(prompt), 250, 62, 26, 454, 62, 194);
         assertTrue(Math.abs(at[0] - 240) >= 80 + Hud.POINTER_W / 2f, "moved beside it, not under it");
         assertEquals(62, at[1]);
+    }
+
+    @Test
+    void arrowsStayOffThePanelsWithLargeText() {
+        // The contract panel with a whole step of the guide below it, on the 320 x 180 canvas.
+        List<float[]> taken = new ArrayList<>(List.of(Hud.box(166, 0, 154, 120), Hud.box(0, 0, 70, 64)));
+        for (float[] want : new float[][] {{294, 80}, {294, 100}, {200, 62}, {26, 62}, {160, 62}}) {
+            float[] at = Hud.makeRoom(taken, want[0], want[1], 26, 294, 62, 100);
+            for (float[] o : taken) {
+                assertTrue(Math.abs(o[0] - at[0]) >= o[2] + Hud.POINTER_W / 2f || Math.abs(o[1] - at[1]) >= o[3] + Hud.POINTER_H / 2f,
+                        at[0] + "," + at[1] + " for " + want[0] + "," + want[1]);
+            }
+        }
+    }
+
+    private record Director(Beat beat, float untilSurge, float minute) implements DirectorView {}
+
+    @Test
+    void nobodyCountsDownToNothing() {
+        assertEquals("Quiet for now", Hud.wave(real.director()), "at the base the swarm is off");
+        assertEquals("Wave in 0:42", Hud.wave(new Director(DirectorView.Beat.BUILD, 42, 1)));
+        assertEquals("Wave", Hud.wave(new Director(DirectorView.Beat.SURGE, 0, 1)));
+    }
+
+    @Test
+    void theNearestTaskComesFirstAndTheWayHomeOnlyInTheFlight() {
+        int x = Math.round(real.player().body().centerX());
+        int y = Math.round(real.player().body().centerY());
+        List<Marker> all = List.of(new Marker("home", x, y), new Marker("objective", x + 900, y), new Marker("vein", x - 300, y), new Marker("objective", x + 100, y));
+        Staged s = new Staged(real).with("markers", all).with("phase", RunPhase.OBJECTIVE);
+        assertEquals(List.of(all.get(3), all.get(2), all.get(1)), Hud.tasks(s.run()));
+        assertEquals(List.of(all.get(0)), Hud.tasks(s.with("phase", RunPhase.SURGE).run()));
     }
 
     @Test
@@ -180,7 +215,7 @@ class PlayTextsTest {
         }
         assertEquals("Try your legs", fresh.now().title());
         // Somebody who starts by banking ore needs no word about drilling and gates.
-        Guide quick = new Guide(new Staged(real).with("phase", io.worxbend.lodeember.core.api.RunPhase.SIEGE).with("siegeLeft", 40f).run());
+        Guide quick = new Guide(new Staged(real).with("phase", RunPhase.SIEGE).with("siegeLeft", 40f).run());
         for (int i = 0; i < 12; i++) {
             quick.tick();
         }
@@ -199,10 +234,10 @@ class PlayTextsTest {
 
     @Test
     void aLossComesWithAdvice() {
-        var failed = io.worxbend.lodeember.core.api.RunPhase.FAILED;
+        var failed = RunPhase.FAILED;
         assertTrue(SummaryScreen.advice(failed, RunSpec.first(1), 0, Map.of(), 45).startsWith("Bank earlier"));
         assertTrue(SummaryScreen.advice(failed, RunSpec.first(1), 60, Map.of("res.iron", 60, "res.coal", 20), 5).startsWith("You can afford"));
-        assertNull(SummaryScreen.advice(io.worxbend.lodeember.core.api.RunPhase.EXTRACTED, new RunSpec(1, "msn.haul", 2, "res.gold", 3, 1, false), 9,
+        assertNull(SummaryScreen.advice(RunPhase.EXTRACTED, new RunSpec(1, "msn.haul", 2, "res.gold", 3, 1, false), 9,
                 Map.of(), 0));
     }
 
@@ -216,7 +251,7 @@ class PlayTextsTest {
     void aHintStaysUntilItIsFollowedAndNeverComesBack() {
         List<String> learned = new ArrayList<>();
         real.player().teleport(arena.baseX() + 300, arena.groundY());
-        Hints h = new Hints(new Staged(real).with("phase", io.worxbend.lodeember.core.api.RunPhase.OBJECTIVE)
+        Hints h = new Hints(new Staged(real).with("phase", RunPhase.OBJECTIVE)
                 .with("profile", new Profile(Map.of(), Map.of(), Set.of(), Map.of(), 0, 0, 0, 1, Set.of("hint.move"), 1)).run(), learned::add);
         ticks(h, 20);
         assertEquals("Hold {DRILL} to drill", h.current(), "walking was learnt in an earlier run");

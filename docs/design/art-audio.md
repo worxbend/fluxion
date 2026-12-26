@@ -344,8 +344,9 @@ Coordinates are on the 480x270 canvas, origin top left. **Panel style**: INK 0 o
 | Fuel | 5, 17, 72, 7 | flame, 58 px bar; turns FLESH 5 below 20% |
 | Level | 5, 29 | "Lv 7" |
 | Air, status effects | 5, 41, 90, 9 | only while relevant: icon and shrinking bar |
-| Contract | 329, 6, 146, 33 | name, count, bar, "Surge in 0:42", depth |
-| Gate compass | screen edge | teal arrow and distance once in a gate's biome |
+| Contract | 329, 6, 146, 33 | name, count, bar, "Wave in 0:42", "Wave" or, while the director is off, "Quiet for now"; depth. Below it the task line: 10 s after a change, for The Pour and Cold Boilers always |
+| Task arrows | screen edge | at most 2, on a dark plate: the nearest with icon and distance, the next one small and dim without a number. Cold Boilers adds "2 left" |
+| Gate compass | screen edge | teal arrow and distance, only with a bag 60% full, below half health or once the Deep is awake |
 | Tool slots | 5, 241, 106, 24 | weapon 1, weapon 2, drill (RMB), utility (F) with charges. Reload sweeps across the slot |
 | Bag | 339, 250, 136, 15 | top 3 ores, total / capacity. At 70% the total turns EMBER 5; full pulses and says "Bag full" |
 | Hint line | centre, y 222 | one line, BONE 5, action key drawn as a cap |
@@ -353,6 +354,10 @@ Coordinates are on the 480x270 canvas, origin top left. **Panel style**: INK 0 o
 | Reticle | mouse | four 4 px ticks and a dot; opens with spread, closes on hit; shows drill reach as a ring while RMB is held |
 
 **Hits have a side.** Every hit with a place of origin shows a red arc of 50 degrees, 2 px thick, 26 px from the player's middle, for 0.5 s; more damage, stronger arc; at most 3. With "Fewer flashes" it swells and fades instead of jumping. Attacks about to come from outside the picture (lit cindertick, borer in its tell, charging lodeback, leaping magmaw, within 260 px) get a small pink arrow at the edge, at most 2, placed before every other arrow. Small enemies on top of the player are drawn in front of him.
+
+**Nothing on nothing.** Arrows keep clear of the contract and guide panels, the vitals, the player, the prompt, hints and captions (`Hud.makeRoom`); if the edge is full they move inwards. With large text the guide folds to its title and bar 6 s after a new step and unfolds for the next.
+
+**Words.** "Wave" is what the director sends every 90 s. "Surge" is the phase after the contract and is never written in the interface: it is called "The Deep is awake".
 
 The centre 280 x 180 px stays clear apart from the hint line, damage numbers and the reticle. Below 25% health the vignette turns red and slow, without flashing.
 

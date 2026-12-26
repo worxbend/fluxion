@@ -73,6 +73,7 @@ public final class UiScenarios {
         SCREENS.put("ui-access", "Settings, accessibility");
         SCREENS.put("ui-hud", "The HUD with everything lit");
         SCREENS.put("ui-hurt", "Hits from three sides and two attacks from outside the picture");
+        SCREENS.put("ui-boilers", "Three boilers to find, the bag nearly full");
         SCREENS.put("ui-surge", "The HUD in the surge");
         SCREENS.put("ui-siege", "The HUD in the siege, health low");
         SCREENS.put("ui-gate", "Feeding a gate");
@@ -291,7 +292,7 @@ public final class UiScenarios {
         int y = Math.round(real.player().body().footY());
         Staged s = new Staged(real).with("bag", bag()).with("level", 7).with("xp01", 0.62f).with("rerollsLeft", 1)
                 .with("mission", new Mission("Ore Quota: Iron", "Mine iron and bring it to the Vault", 36, 60))
-                .with("director", new Threat(DirectorView.Beat.CALM, 42, 3)).with("phase", RunPhase.OBJECTIVE)
+                .with("director", new Threat(DirectorView.Beat.LULL, 42, 3)).with("phase", RunPhase.OBJECTIVE)
                 .with("stats", new Ranks(real.stats(), Map.of("up.iron_lungs", 1, "up.conductor", 1, "up.blood_iron", 2, "up.prospector", 1)))
                 .with("offer", List.of()).with("props", List.of()).with("markers", List.of());
         s.with("player", hero(real.player(), 0.72f, 0));
@@ -313,6 +314,11 @@ public final class UiScenarios {
                 events.add(new GameEvent.PlayerHurt(4, Damage.Kind.MELEE, "enm.skitterling", x - 40, y - 4));
                 events.add(new GameEvent.PlayerHurt(18, Damage.Kind.BLAST, "enm.cindertick", x + 60, y - 50));
                 events.add(new GameEvent.PlayerHurt(9, Damage.Kind.FIRE, "mat.lava", x, y + 8));
+            }
+            case "ui-boilers" -> {
+                s.with("spec", new RunSpec(seed, "msn.boilers", 1, "res.coal", 3, 1, false));
+                s.with("mission", new Mission("Cold Boilers", "Coal 4/20, water 120/400", 1, 3));
+                s.with("markers", List.of(new Marker("objective", x + 700, y + 60), new Marker("objective", x - 420, y + 340)));
             }
             case "ui-surge" -> {
                 s.with("phase", RunPhase.SURGE).with("tideY", y + 214).with("channel", new Channel("crank", 0.4f));
