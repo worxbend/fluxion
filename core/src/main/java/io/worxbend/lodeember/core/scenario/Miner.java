@@ -334,7 +334,8 @@ final class Miner implements Scenario.Script {
         if (next == null) {
             return;
         }
-        boolean hungry = next.prompt() != null && next.prompt().startsWith("Put in coal");
+        String asks = next.prompt() == null ? "" : next.prompt();
+        boolean hungry = asks.startsWith("Put in coal");
         String fuel = run.spec().tier() > 2 ? "res.iron" : "res.coal";
         if (hungry && run.bag().count(fuel) < missing(next.prompt()) * (run.spec().tier() > 2 ? 2 : 1)) {
             collect(fuel);
@@ -348,7 +349,7 @@ final class Miner implements Scenario.Script {
             return;
         }
         PlayerView p = run.player();
-        if (next.prompt() == null && next.state().equals("idle") && "tool.siphon".equals(p.utility())) {
+        if (asks.startsWith("Needs water") && "tool.siphon".equals(p.utility())) {
             fetchWater(next);
             return;
         }

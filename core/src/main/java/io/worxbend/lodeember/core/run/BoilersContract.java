@@ -11,11 +11,11 @@ import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.enemy.EnemyTypes;
 import io.worxbend.lodeember.core.gen.Place;
 import io.worxbend.lodeember.core.meta.ContractTypes;
-import io.worxbend.lodeember.core.meta.ResourceDef;
 import io.worxbend.lodeember.core.meta.Resources;
 import io.worxbend.lodeember.core.phys.Body;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /** {@code msn.boilers}: feed three boilers coal and water, light them and defend each until it holds pressure. */
 final class BoilersContract implements Contract {
@@ -34,12 +34,17 @@ final class BoilersContract implements Contract {
     private static final int DRILL_REACH = 28;
     private static final float BITE = 0.8f;
 
+    /** What burns instead of coal, cheapest first. */
+    private static final List<String> SUBSTITUTES = List.of("res.iron", "res.blastspar", "res.rimeglass", "res.gold", "res.ember");
+
     private static final class Boiler {
         final Place at;
         float coal;
         int water;
         float condensed;
         boolean dry;
+        /** Coal was asked for and there was none, so the prompt now offers other ore. */
+        boolean offered;
         boolean lit;
         boolean done;
         float held;
@@ -86,6 +91,7 @@ final class BoilersContract implements Contract {
                 continue;
             }
             if (!b.lit) {
+                b.offered &= distance(b) <= STAY;
                 fillWater(b);
             } else {
                 suffer(b);
@@ -208,28 +214,52 @@ final class BoilersContract implements Contract {
         }
     }
 
-    /** Puts in coal, or twice as much of any other ore. */
+    /**
+     * Puts in coal and nothing else. Only when that was not enough does the prompt offer twice as much of another ore,
+     * and only the next press burns it: nobody loses gold to a key pressed out of habit.
+     */
     private void feed(Boiler b) {
-        int before = missing(b);
-        shovel(b, "res.coal", 1);
-        for (ResourceDef r : Resources.ALL.all()) {
-            if (r.ore() != 0 && !r.id().equals("res.coal")) {
-                shovel(b, r.id(), 2);
-            }
-        }
-        if (missing(b) == before) {
+        int coal = Math.min(run.loot().count("res.coal"), missing(b));
+        String other = coal == 0 && b.offered ? substitute() : null;
+        if (coal > 0) {
+            shovel(b, "res.coal", coal, coal);
+        } else if (other != null) {
+            int worth = worth(b, other);
+            shovel(b, other, 2 * worth, worth);
+        } else if (substitute() == null) {
             run.notice("msg.cannot_pay");
-        } else {
-            run.events().cue("sfx.ore_chip", b.at.x(), b.at.y());
         }
+        b.offered = missing(b) > 0;
     }
 
-    private void shovel(Boiler b, String id, int perCoal) {
-        int units = Math.min(run.loot().count(id), missing(b) * perCoal);
-        if (units > 0) {
-            run.loot().take(id, units);
-            b.coal += units / (float) perCoal;
+    private void shovel(Boiler b, String id, int units, int coal) {
+        run.loot().take(id, units);
+        b.coal += coal;
+        run.events().cue("sfx.ore_chip", b.at.x(), b.at.y());
+    }
+
+    /** The cheapest ore in the bag that can stand in for coal, or null. */
+    private String substitute() {
+        for (String id : SUBSTITUTES) {
+            if (run.loot().count(id) >= 2) {
+                return id;
+            }
         }
+        return null;
+    }
+
+    /** How much of the missing coal an ore in the bag makes up for, two units for one. */
+    private int worth(Boiler b, String id) {
+        return Math.min(run.loot().count(id) / 2, missing(b));
+    }
+
+    private String coalPrompt(Boiler b) {
+        String other = b.offered && run.loot().count("res.coal") == 0 ? substitute() : null;
+        if (other == null) {
+            return "Put in coal, " + missing(b) + " missing";
+        }
+        int worth = worth(b, other);
+        return "Burn " + 2 * worth + " " + Resources.ALL.get(other).name().toLowerCase(Locale.ROOT) + " instead of " + worth + " coal";
     }
 
     private int missing(Boiler b) {
@@ -250,6 +280,8 @@ final class BoilersContract implements Contract {
             feed(b);
         } else if (filled(b) && !b.lit) {
             light(b);
+        } else if (!b.lit) {
+            run.notice("msg.needs_water");
         }
     }
 
@@ -318,8 +350,8 @@ final class BoilersContract implements Contract {
             Boiler b = boilers.get(i);
             String state = b.stalled() ? "broken" : b.done ? "open" : b.lit ? "work" : "idle";
             float value = b.done ? 1 : b.lit ? b.held / needs.holdSeconds() : b.water / (float) needs.waterCells();
-            String prompt = b.done || b.lit || missing(b) == 0 && !filled(b) ? null
-                    : missing(b) > 0 ? "Put in coal, " + missing(b) + " missing" : "Light the boiler";
+            String prompt = b.done || b.lit ? null : missing(b) > 0 ? coalPrompt(b) : filled(b) ? "Light the boiler"
+                    : "Needs water, " + (needs.waterCells() - b.water) + " more: pour it with {UTILITY}";
             out.add(new Spot(new Prop(5000 + i, "prop.boiler", null, b.at.x(), b.at.y(), 2 * HALF_W, H, state, value, prompt),
                     HALF_W + 14, () -> use(b)));
         }
@@ -345,6 +377,7 @@ final class BoilersContract implements Contract {
         for (Boiler b : boilers) {
             h = h * 31 + Float.floatToIntBits(b.coal);
             h = h * 31 + b.water;
+            h = h * 31 + (b.lit ? 1 : 0) + (b.done ? 2 : 0) + (b.dry ? 4 : 0) + (b.offered ? 8 : 0);
             h = h * 31 + Float.floatToIntBits(b.held);
             h = h * 31 + Float.floatToIntBits(b.health);
             h = h * 31 + Float.floatToIntBits(b.repair) + Float.floatToIntBits(b.bite) + Float.floatToIntBits(b.condensed);

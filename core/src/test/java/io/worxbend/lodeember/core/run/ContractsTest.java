@@ -22,6 +22,7 @@ import io.worxbend.lodeember.core.scenario.Arena;
 import io.worxbend.lodeember.core.scenario.Scenario;
 import io.worxbend.lodeember.core.scenario.Scenarios;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** The three other contracts, the vein guard, places of interest, and the way out. */
@@ -180,6 +181,44 @@ class ContractsTest {
             assertTrue(used >= (900 - before) / 8 - 1, "used " + used);
             assertEquals(RunPhase.SURGE, run.phase());
             assertEquals(900, run.mission().done());
+        }
+    }
+
+    @Test
+    void aPressTakesCoalOnlyAndNamesWhatWouldBurnInstead() {
+        try (Expedition run = RunRules.scenario("boilers")) {
+            RunRules.idle(run, 2);
+            Prop b = props(run, "prop.boiler").getFirst();
+            run.player().teleport(b.x(), b.y());
+            run.loot().empty();
+            run.loot().stow("res.coal", 3);
+            run.loot().stow("res.gold", 40);
+            run.loot().stow("res.iron", 7);
+            RunRules.idle(run, 1);
+            assertEquals("Put in coal, 8 missing", run.focus().prompt());
+            press(run);
+            assertEquals(Map.of("res.gold", 40, "res.iron", 7), run.bag().contents(), "coal only");
+            assertEquals("Burn 6 iron instead of 3 coal", run.focus().prompt());
+            // Whoever walks away and comes back is asked again.
+            run.player().teleport(b.x() + 150, b.y());
+            RunRules.idle(run, 2);
+            run.player().teleport(b.x(), b.y());
+            RunRules.idle(run, 2);
+            assertEquals("Put in coal, 5 missing", run.focus().prompt());
+            press(run);
+            assertEquals(Map.of("res.gold", 40, "res.iron", 7), run.bag().contents());
+            press(run);
+            assertEquals(Map.of("res.gold", 40, "res.iron", 1), run.bag().contents(), "one kind in a press");
+            assertEquals("Burn 4 gold instead of 2 coal", run.focus().prompt());
+            press(run);
+            assertEquals(Map.of("res.gold", 36, "res.iron", 1), run.bag().contents());
+
+            String prompt = run.focus().prompt();
+            assertTrue(prompt.matches("Needs water, \\d+ more: pour it with \\{UTILITY}"), prompt);
+            RunRules.events(run);
+            press(run);
+            assertTrue(RunRules.noticed(run, "msg.needs_water"));
+            assertEquals(36, run.bag().count("res.gold"));
         }
     }
 
