@@ -90,7 +90,7 @@ final class Goals {
         return best;
     }
 
-    /** What a building says when one stands before it: "Forge: level 2 ready", "Forge: needs Hearth 2". */
+    /** What a building says when one stands before it: "Forge: level 2 ready", "Forge 2: after Hearth 2". */
     static String prompt(BuildingDef d, Profile profile) {
         int level = profile.level(d.id());
         String refusal = BuildingScreen.refusal(d, profile);
@@ -100,10 +100,15 @@ final class Goals {
         if (level >= d.maxLevel()) {
             return d.name() + ": fully upgraded";
         }
+        int seals = seals(d, profile);
+        if (seals > 0) {
+            return named(d, profile) + ": after " + seals + " more Seal" + (seals > 1 ? "s" : "");
+        }
+        if (!refusal.startsWith("Not enough")) {
+            return named(d, profile) + ": after Hearth " + (level + 1);
+        }
         List<String> ores = ores(missing(d, profile));
-        String need = refusal.startsWith("Not enough") ? "needs " + (ores.size() > 2 ? "more ore" : and(ores))
-                : refusal.replace("Needs", "needs").replace("Hearth level", "Hearth");
-        return d.name() + ": " + need;
+        return named(d, profile) + ": " + (ores.size() > 2 ? "a little more ore" : and(ores)) + " to go";
     }
 
     /** "Medbay" while it is not there, "Medbay 2" for a level. */

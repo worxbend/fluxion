@@ -12,7 +12,9 @@ import io.worxbend.lodeember.core.api.BagView;
 import io.worxbend.lodeember.core.api.Bonus;
 import io.worxbend.lodeember.core.api.DirectorView;
 import io.worxbend.lodeember.core.api.GameEvent;
+import io.worxbend.lodeember.core.api.GateView;
 import io.worxbend.lodeember.core.api.Marker;
+import io.worxbend.lodeember.core.api.MissionView;
 import io.worxbend.lodeember.core.api.Prop;
 import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.api.RunPhase;
@@ -348,11 +350,11 @@ class PlayTextsTest {
     @Test
     void buildingsSayInFrontOfThemWhatTheyWait() {
         BuildingDef forge = Buildings.ALL.get("bld.forge");
-        assertEquals("Forge: needs Hearth 2", Goals.prompt(forge, Profile.fresh(1)));
+        assertEquals("Forge 2: after Hearth 2", Goals.prompt(forge, Profile.fresh(1)));
         Map<String, Integer> two = Map.of("bld.hearth", 2);
-        assertEquals("Forge: needs 40 iron and 20 coal", Goals.prompt(forge, profile(Map.of("res.iron", 50, "res.coal", 30), two, 2)));
+        assertEquals("Forge 2: 40 iron and 20 coal to go", Goals.prompt(forge, profile(Map.of("res.iron", 50, "res.coal", 30), two, 2)));
         assertEquals("Forge: level 2 ready", Goals.prompt(forge, profile(Map.of("res.iron", 90, "res.coal", 50), two, 2)));
-        assertEquals("Hearth: needs 2 Seals", Goals.prompt(Buildings.ALL.get("bld.hearth"), Profile.fresh(1)));
+        assertEquals("Hearth 2: after 2 more Seals", Goals.prompt(Buildings.ALL.get("bld.hearth"), Profile.fresh(1)));
     }
 
     private static Guide.Step after(Guide g) {
@@ -477,6 +479,164 @@ class PlayTextsTest {
         assertEquals(List.of(), learned);
     }
 
+    private void putCoal() {
+        for (int i = 0; i < 20; i++) {
+            for (int j = 0; j < 20; j++) {
+                real.world().put(arena.baseX() + 340 + i, arena.groundY() + 5 + j, Mat.COAL);
+            }
+        }
+    }
+
+    private Hints learningCoal(Staged s) {
+        real.player().teleport(arena.baseX() + 300, arena.groundY());
+        putCoal();
+        Set<String> known = Set.of("hint.move", "hint.drill", "hint.recall", "hint.wake", "hint.siege", "hint.shoot");
+        return new Hints(s.with("phase", RunPhase.OBJECTIVE).with("profile", Profile.fresh(1).withHints(known)).run(), _ -> { });
+    }
+
+    private static final String COAL = "Coal burns. One spark sets the vein alight";
+
+    @Test
+    void anOreIsExplainedBrieflyAndTwice() {
+        Hints h = learningCoal(new Staged(real));
+        int longest = 0;
+        int row = 0;
+        int times = 0;
+        for (int i = 0; i < 120 * 60; i++) {
+            h.tick();
+            row = COAL.equals(h.current()) ? row + 1 : 0;
+            times += row == 1 ? 1 : 0;
+            longest = Math.max(longest, row);
+        }
+        assertEquals(2, times);
+        assertTrue(longest > 200 && longest <= 300, "ticks: " + longest);
+    }
+
+    @Test
+    void noOreIsExplainedInAFightOrOnceTheDeepIsAwake() {
+        Staged s = new Staged(real);
+        Hints h = learningCoal(s);
+        ticks(h, 20);
+        assertEquals(COAL, h.current());
+        s.with("phase", RunPhase.SURGE);
+        assertNull(h.current(), "at once, without lingering");
+        ticks(h, 400);
+        assertNull(h.current());
+        Staged fight = new Staged(real);
+        Hints other = learningCoal(fight);
+        real.swarm().spawn("enm.skitterling", arena.baseX() + 360, arena.groundY());
+        ticks(other, 60);
+        assertNull(other.current());
+    }
+
+    @Test
+    void whoStandsAtABoilerIsNotStuck() {
+        real.player().teleport(arena.baseX() + 300, arena.groundY());
+        List<Prop> boiler = List.of(new Prop(5000, "prop.boiler", null, arena.baseX() + 330, arena.groundY(), 40, 40, "idle", 0, null));
+        Set<String> known = Set.of("hint.move", "hint.wake", "hint.siege", "hint.shoot", "hint.drill", "hint.ore", "hint.boiler_water");
+        Staged s = new Staged(real).with("phase", RunPhase.OBJECTIVE).with("profile", Profile.fresh(1).withHints(known)).with("props", boiler);
+        Hints h = new Hints(s.run(), _ -> { });
+        for (int i = 0; i < 90 * 60; i++) {
+            h.tick();
+            assertNull(h.current());
+        }
+        s.with("props", List.of());
+        ticks(h, 39 * 60);
+        assertNull(h.current());
+        ticks(h, 2 * 60);
+        assertTrue(h.current().startsWith("Stuck?"), h.current());
+        s.with("props", boiler);
+        ticks(h, 15);
+        assertNull(h.current());
+    }
+
+    @Test
+    void whoHasWonIsSentToTheAscender() {
+        real.player().teleport(arena.baseX() + 300, arena.groundY());
+        putCoal();
+        Staged s = new Staged(real).with("phase", RunPhase.SIEGE).with("siegeLeft", 0f);
+        Hints h = new Hints(s.run(), _ -> { });
+        ticks(h, 20);
+        assertEquals("You have won. Board the Ascender to be paid", h.current());
+    }
+
+    @Test
+    void theWordAboutFightingGivesWay() {
+        real.player().teleport(arena.baseX() + 300, arena.groundY());
+        real.swarm().spawn("enm.skitterling", arena.baseX() + 360, arena.groundY());
+        Staged s = new Staged(real).with("phase", RunPhase.OBJECTIVE).with("profile", Profile.fresh(1));
+        Guide g = new Guide(s.run());
+        g.event(new GameEvent.Dug(Mat.STONE, 150, 0, 0));
+        assertEquals("Defend yourself", after(g).title());
+        g.event(new GameEvent.EnemyKilled("enm.glutton", 1, 0, 0));
+        assertEquals(0, g.now().share().get(), "a glutton is no practice");
+        int x = arena.baseX() + 300;
+        s.with("gates", List.of(new GateView("gate.t1_a", x + 50, arena.groundY(), true, false, 0, false)));
+        assertEquals("Fill your pockets", after(g).title(), "a gate at hand");
+        s.with("gates", List.of());
+        assertEquals("Defend yourself", after(g).title());
+        for (int i = 0; i < 12 * 60; i++) {
+            g.tick();
+        }
+        assertEquals("Fill your pockets", g.now().title(), "said for long enough");
+        Guide other = new Guide(s.run());
+        other.event(new GameEvent.GatePowered("gate.t1_a"));
+        assertEquals("Take it home", after(other).title());
+    }
+
+    @Test
+    void theSiegeCountsItsWaves() {
+        Staged s = new Staged(real).with("phase", RunPhase.SIEGE).with("siegeLeft", 75f);
+        Guide g = new Guide(s.run());
+        assertTrue(after(g).text().startsWith("Wave 1 of 3."), g.now().text());
+        s.with("siegeLeft", 49f);
+        assertTrue(after(g).text().startsWith("Wave 2 of 3."), g.now().text());
+        s.with("siegeLeft", 1f);
+        assertTrue(after(g).text().startsWith("Wave 3 of 3."), g.now().text());
+        assertEquals(74 / 75f, g.now().share().get(), 0.001f);
+    }
+
+    private record Goal(String title, String task, int done, int target) implements MissionView {}
+
+    @Test
+    void feedingAGateShowsWhatItCostsTheQuota() {
+        Staged s = new Staged(real).with("mission", new Goal("", "", 122, 200));
+        assertEquals("Quota 122 > 102", GateScreen.quota(s.run(), "res.iron", 20));
+        assertEquals("", GateScreen.quota(s.run(), "res.coal", 10));
+        assertEquals("", GateScreen.quota(s.with("spec", new RunSpec(1, "msn.boilers", 1, "res.coal", 3, 1, false)).run(), "res.coal", 10));
+    }
+
+    @Test
+    void warningsComeBeforePraise() {
+        assertEquals(Notices.Rank.WARNING, Notices.rank("msg.siege_all"));
+        assertEquals(Notices.Rank.WARNING, Notices.rank("msg.wave_flood"));
+        assertEquals(Notices.Rank.WARNING, Notices.rank("msg.wake_warning"));
+        assertEquals(Notices.Rank.PRAISE, Notices.rank("msg.joy.seen.enm.borer"));
+        assertEquals(Notices.Rank.NEWS, Notices.rank("msg.joy.layer_dust"));
+        assertEquals(Notices.Rank.NEWS, Notices.rank("msg.bag_full"));
+        Notices n = new Notices();
+        for (String praise : List.of("Gate found", "The gate has power", "First kill: Borer", "One too many")) {
+            n.say(praise, 0, Notices.Rank.PRAISE);
+        }
+        assertEquals(List.of("Gate found"), said(n));
+        for (int i = 0; i <= 150; i++) {
+            n.tick();
+        }
+        assertEquals(List.of("The gate has power"), said(n), "the next one after the first has gone");
+        n.say("Bag full", 0, Notices.Rank.NEWS);
+        assertEquals(List.of("Bag full", "The gate has power"), said(n));
+        n.say("All of them now", 0, Notices.Rank.WARNING);
+        assertEquals(List.of("All of them now", "Bag full"), said(n), "out of the way");
+        for (int i = 0; i <= 150; i++) {
+            n.tick();
+        }
+        assertEquals(List.of(), said(n), "nor does it come back");
+    }
+
+    private static List<String> said(Notices n) {
+        return n.shown().stream().map(Notices.Line::text).toList();
+    }
+
     @Test
     void aRecallCostsWhatTheGatehouseSays() {
         assertEquals("half", Hints.recallCost(0.5f));
@@ -486,7 +646,7 @@ class PlayTextsTest {
     @Test
     void oreNearbyIsExplainedForAsLongAsItIsNear() {
         Profile skilled = new Profile(Map.of(), Map.of(), Set.of(), Map.of(), 0, 0, 0, 1, Set.of("hint.move", "hint.drill"), 1);
-        Hints h = new Hints(new Staged(real).with("profile", skilled).run(), _ -> { });
+        Hints h = new Hints(new Staged(real).with("phase", RunPhase.OBJECTIVE).with("profile", skilled).run(), _ -> { });
         ticks(h, 20);
         assertNull(h.current());
         for (int x = 0; x < 20; x++) {

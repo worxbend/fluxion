@@ -29,6 +29,11 @@ final class Guide {
     private static final int POCKET = 40;
     private static final int KILLS = 3;
     private static final int LOOK_EVERY = 6;
+    private static final int WAVES = 3;
+    private static final String GLUTTON = "enm.glutton";
+    /** Ticks the word about fighting stays at most, and px from a gate at which the gate matters more. */
+    private static final int FIGHT = 12 * 60;
+    private static final int AT_GATE = 60;
     /** px at which a chest is pointed out, and at which it is forgotten again. */
     private static final int CHEST_SEEN = 200;
     private static final int CHEST_LOST = 260;
@@ -56,6 +61,9 @@ final class Guide {
     private int sinceStep = 1000;
     private long tick;
     private int kills;
+    private int fought;
+    /** The longest charge of the Ascender seen, to tell how much of it is over. */
+    private float charge;
     private int dug;
     private float flown;
     private float lastY = Float.NaN;
@@ -78,7 +86,7 @@ final class Guide {
         add("Fill your pockets", "Iron glints. Drill it and walk over the nuggets. Bring together " + POCKET + " ore",
                 () -> banked || powered || run.bag().used() >= POCKET, () -> run.bag().used() / (float) POCKET, () -> marker("objective"));
         pocket = steps.getLast();
-        add("Wake a gate", "Gates take you home. {INTERACT} feeds it 20 ore. Out of ore? Stay close and it cranks", () -> powered || banked,
+        add("Wake a gate", "Gates take you home. The guild pays for the first one: {INTERACT} wakes it", () -> powered || banked,
                 null, () -> gate(false));
         add("Take it home", "{INTERACT} at the gate, choose the base, then step on the Vault pad. Until then death takes it all", () -> banked,
                 null, () -> home() ? prop("prop.vault_pad") : gate(true));
@@ -89,8 +97,9 @@ final class Guide {
                 () -> home() && run.phase() == RunPhase.SURGE || run.phase() == RunPhase.SIEGE, () -> null);
         after("Start the Ascender", "{INTERACT} at the tall machine on the right. It needs time to charge",
                 () -> run.phase() == RunPhase.SIEGE, () -> prop("prop.ascender"));
-        after("Hold the base", "They come in three waves. Stay at the base until the Ascender is ready",
-                () -> run.phase() == RunPhase.SIEGE && run.siegeLeft() == 0, () -> null);
+        BooleanSupplier held = () -> run.phase() == RunPhase.SIEGE && run.siegeLeft() == 0;
+        steps.add(new Step("Hold the base", () -> "Wave " + wave() + " of " + WAVES + ". Stay at the base until the Ascender is ready", held, held,
+                this::held, () -> null));
         after("Board it", "{INTERACT} at the Ascender. Everything in your bag comes along", () -> run.phase().ended(),
                 () -> prop("prop.ascender"));
     }
@@ -144,8 +153,12 @@ final class Guide {
     void event(GameEvent event) {
         switch (event) {
             case GameEvent.Dug d -> dug += d.cells();
-            case GameEvent.EnemyKilled _ -> kills++;
-            case GameEvent.GatePowered _ -> powered = true;
+            // A glutton is a prize: it teaches nothing about fighting.
+            case GameEvent.EnemyKilled k -> kills += k.type().equals(GLUTTON) ? 0 : 1;
+            case GameEvent.GatePowered _ -> {
+                powered = true;
+                fought = FIGHT;
+            }
             case GameEvent.Banked _ -> banked = true;
             case GameEvent.Acquired a -> {
                 bought |= !a.id().startsWith("up.");
@@ -159,6 +172,8 @@ final class Guide {
     boolean tick() {
         tick++;
         sinceStep++;
+        fought += now() == fight ? 1 : 0;
+        charge = run.phase() == RunPhase.SIEGE ? Math.max(charge, run.siegeLeft()) : 0;
         Body b = run.player().body();
         if (!Float.isNaN(lastY) && !b.onGround && b.y < lastY && run.player().anim().equals("fly")) {
             flown += lastY - b.y;
@@ -192,8 +207,9 @@ final class Guide {
         if (home() || run.phase() != RunPhase.OBJECTIVE) {
             return steps.get(at);
         }
-        boolean near = (kills < KILLS || found != null) && enemyNear();
-        return near && kills < KILLS ? fight : !near && found != null ? chest : steps.get(at);
+        boolean teach = kills < KILLS && fought < FIGHT;
+        boolean near = (teach || found != null) && enemyNear();
+        return near && teach && !atGate() ? fight : !near && found != null ? chest : steps.get(at);
     }
 
     /** For example "3/12"; fights and chests come when they come and have no number. */
@@ -204,6 +220,25 @@ final class Guide {
 
     int sinceStep() {
         return sinceStep;
+    }
+
+    private boolean atGate() {
+        Body b = run.player().body();
+        for (GateView g : run.gates()) {
+            if (!g.dead() && Math.hypot(g.x() - b.centerX(), g.y() - b.footY()) < AT_GATE) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** How much of the siege is over, 0 to 1. */
+    private float held() {
+        return charge == 0 ? 0 : 1 - run.siegeLeft() / charge;
+    }
+
+    private int wave() {
+        return Math.min(WAVES, 1 + (int) (held() * WAVES));
     }
 
     private int killed() {
@@ -222,7 +257,7 @@ final class Guide {
         Body b = run.player().body();
         for (EnemyView e : run.enemies()) {
             // A glutton is a prize and no danger.
-            if (!e.type().equals("enm.glutton") && Math.abs(e.body().centerX() - b.centerX()) < 200 && Math.abs(e.body().centerY() - b.centerY()) < 120) {
+            if (!e.type().equals(GLUTTON) && Math.abs(e.body().centerX() - b.centerX()) < 200 && Math.abs(e.body().centerY() - b.centerY()) < 120) {
                 return true;
             }
         }
