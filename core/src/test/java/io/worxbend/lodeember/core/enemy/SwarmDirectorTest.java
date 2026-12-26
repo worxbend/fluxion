@@ -455,4 +455,27 @@ class SwarmDirectorTest {
             return c.director.rate();
         }
     }
+
+    @Test
+    void the_first_fight_comes_after_five_seconds_and_is_a_pack_of_three() {
+        try (Cave c = new Cave(RunSpec.first(1), Mat.STONE, List.of())) {
+            c.fill(60, 440, 240, 100, Mat.AIR);
+            c.fill(740, 440, 240, 100, Mat.AIR);
+            c.run.player().teleport(520, Cave.FLOOR);
+            c.director.mode(Director.Mode.CYCLE);
+            pass(c, 4.9f);
+            assertEquals(0, c.director.spent());
+            List<Integer> packs = new ArrayList<>();
+            for (int i = 0; i < 5 * 60; i++) {
+                c.director.tick();
+                int n = c.swarm.living().size();
+                assertTrue(c.swarm.living().stream().allMatch(v -> v.type().equals("enm.skitterling")));
+                if (n > 0) {
+                    packs.add(n);
+                }
+                clear(c);
+            }
+            assertEquals(List.of(3), packs, "one pack, and nothing for a while");
+        }
+    }
 }

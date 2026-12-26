@@ -59,7 +59,7 @@ final class LootSystem implements Loot, BagView {
     @Override
     public void tick() {
         bagFullWait = Math.max(0, bagFullWait - RunContext.DT);
-        nuggets.tick(this::pickUp);
+        nuggets.tick(run.phase(), this::pickUp);
     }
 
     /** With 0 units: is there room for one? Else takes what fits. */

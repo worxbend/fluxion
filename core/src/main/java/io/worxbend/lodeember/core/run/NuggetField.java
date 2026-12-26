@@ -2,6 +2,7 @@ package io.worxbend.lodeember.core.run;
 
 import io.worxbend.lodeember.core.api.Nugget;
 import io.worxbend.lodeember.core.api.RunContext;
+import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.Stat;
 import io.worxbend.lodeember.core.cell.Kind;
 import io.worxbend.lodeember.core.cell.Materials;
@@ -21,6 +22,12 @@ final class NuggetField {
     private static final float MAX_FALL = 220;
     private static final float PULL = 260;
     private static final float TOUCH = 9;
+    /** Glimmer is a reward and no decision, so it comes from further away than ore. */
+    private static final float GLIMMER_REACH = 2;
+    /** In the siege nobody has time to sweep: it comes from all over the base, a moment after it was seen to fall. */
+    private static final float SIEGE_REACH = 400;
+    private static final int SIEGE_AGE = 40;
+    private static final float SIEGE_PULL = 170;
 
     /** Takes loot at the player's feet and returns how many units found a place. */
     interface Taker {
@@ -86,10 +93,11 @@ final class NuggetField {
         return best;
     }
 
-    void tick(Taker taker) {
+    void tick(RunPhase phase, Taker taker) {
         Body p = ctx.player().body();
         boolean alive = !ctx.player().dead();
-        float reach = ctx.stats().get(Stat.PICKUP_RADIUS);
+        float radius = ctx.stats().get(Stat.PICKUP_RADIUS);
+        boolean siege = phase == RunPhase.SIEGE;
         SimWindow window = SimWindow.around(ctx.world(), (int) p.centerX(), (int) p.centerY());
         for (Lump l : lumps) {
             if (!window.contains((int) l.x, (int) l.y)) {
@@ -99,6 +107,9 @@ final class NuggetField {
             float dx = p.centerX() - l.x;
             float dy = p.centerY() - l.y;
             float d = (float) Math.sqrt(dx * dx + dy * dy);
+            boolean glimmer = l.resourceId.equals(LootSystem.GLIMMER);
+            float near = glimmer ? radius * GLIMMER_REACH : radius;
+            float reach = glimmer && siege && l.age > SIEGE_AGE ? Math.max(near, SIEGE_REACH) : near;
             if (alive && l.age > 10 && d <= reach && taker.take(l.resourceId, 0, l.x, l.y) > 0) {
                 if (d <= TOUCH) {
                     l.units -= taker.take(l.resourceId, l.units, l.x, l.y);
@@ -106,7 +117,7 @@ final class NuggetField {
                     l.vy = 0;
                 } else {
                     // Straight through rock: loot in reach is never out of reach.
-                    float step = Math.min(d, PULL * RunContext.DT);
+                    float step = Math.min(d, (d > near ? SIEGE_PULL : PULL) * RunContext.DT);
                     l.x += dx / d * step;
                     l.y += dy / d * step;
                     l.vx = 0;

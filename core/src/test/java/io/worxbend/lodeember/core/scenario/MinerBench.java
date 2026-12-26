@@ -3,19 +3,47 @@ package io.worxbend.lodeember.core.scenario;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.run.Expedition;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
 /** Plays contracts with {@link Miner} and prints how it went. Arguments: contract, tier, first seed, seeds, health per second given. */
 final class MinerBench {
-    record Result(RunPhase end, float minutes, Map<String, Float> marks, float hurt, int kills, int level, Feel feel, String killed, String where) {}
+    record Result(RunPhase end, float minutes, Map<String, Float> marks, float hurt, int kills, int level, Feel feel, Pace pace, String killed, String where) {}
 
     /** What the time before the siege is like: kills, enemies in view on average, share of time with any, longest calm in seconds. */
     record Feel(int kills, float inView, float busy, int calm) {
         @Override
         public String toString() {
             return "before siege: kills %d, in view %.1f, busy %.0f%%, longest calm %d s".formatted(kills, inView, busy * 100, calm);
+        }
+    }
+
+    /** Rewards on the clock, in seconds: first ore, first kill, every level-up. And how much of the glimmer was picked up. */
+    private static final class Pace {
+        float ore = -1;
+        float kill = -1;
+        final List<Integer> levels = new ArrayList<>();
+        int collected;
+        int left;
+        float lowest = 1;
+
+        void see(GameEvent e, float second) {
+            switch (e) {
+                case GameEvent.PickedUp p when p.resourceId().equals("res.glimmer") -> collected += p.units();
+                case GameEvent.PickedUp _ -> ore = ore < 0 ? second : ore;
+                case GameEvent.EnemyKilled _ -> kill = kill < 0 ? second : kill;
+                case GameEvent.LevelUp _ -> levels.add(Math.round(second));
+                default -> { }
+            }
+        }
+
+        @Override
+        public String toString() {
+            return "first ore %.0f s, first kill %.0f s, levels at %s, glimmer %d of %d, lowest health %.0f%%".formatted(ore, kill, levels,
+                    collected, collected + left, lowest * 100);
         }
     }
 
@@ -29,9 +57,9 @@ final class MinerBench {
             // "cond.broken_gates" as the sixth argument sets a condition; any further word makes the run talk.
             String condition = args.length > 5 && args[5].startsWith("cond.") ? args[5] : null;
             Result r = play(args[0], tier, condition, seed, Float.parseFloat(args[4]), args.length > (condition == null ? 5 : 6));
-            System.out.printf("%s T%d seed %d: %s after %.1f min, hurt %.0f, kills %d, level %d, %s, killed %s, %s %s (%.0f s)%n", condition == null ? args[0] : args[0] + "+" + condition.substring(5),
+            System.out.printf("%s T%d seed %d: %s after %.1f min, hurt %.0f, kills %d, level %d, %s, %s, killed %s, %s %s (%.0f s)%n", condition == null ? args[0] : args[0] + "+" + condition.substring(5),
                     tier, seed, r.end,
-                    r.minutes, r.hurt, r.kills, r.level, r.feel, r.killed, r.marks, r.where, (System.nanoTime() - start) / 1e9);
+                    r.minutes, r.hurt, r.kills, r.level, r.feel, r.pace, r.killed, r.marks, r.where, (System.nanoTime() - start) / 1e9);
         }
     }
 
@@ -52,10 +80,12 @@ final class MinerBench {
             int calm = 0;
             int longest = 0;
             int before = 0;
+            Pace pace = new Pace();
             for (; t < 60 * 60 * 30 && !run.phase().ended(); t++) {
                 run.tick(miner.input(t, run));
                 run.player().heal(aid / 60);
                 float minute = t / 3600f;
+                pace.lowest = Math.min(pace.lowest, run.player().health() / run.player().maxHealth());
                 if (run.phase() == RunPhase.OBJECTIVE || run.phase() == RunPhase.SURGE) {
                     int near = inView(run);
                     out++;
@@ -66,6 +96,7 @@ final class MinerBench {
                     before = run.summary().kills();
                 }
                 run.drain(e -> {
+                    pace.see(e, minute * 60);
                     if (e instanceof GameEvent.PhaseChanged p) {
                         marks.put(p.to().name(), minute);
                     } else if (e instanceof GameEvent.PlayerHurt h) {
@@ -86,10 +117,11 @@ final class MinerBench {
                             run.mission().task(), run.enemies().size(), run.tideY(), boss(run));
                 }
             }
+            pace.left = run.nuggets().stream().filter(n -> n.resourceId().equals("res.glimmer")).mapToInt(n -> n.units()).sum();
             var b = run.player().body();
             float sum = hurt.values().stream().reduce(0f, Float::sum);
             return new Result(run.phase(), t / 3600f, marks, sum, run.summary().kills(), run.level(),
-                    new Feel(before, seen / (float) Math.max(1, out), busy / (float) Math.max(1, out), longest / 60),
+                    new Feel(before, seen / (float) Math.max(1, out), busy / (float) Math.max(1, out), longest / 60), pace,
                     killed.toString(),
                     "at %.0f,%.0f by %s".formatted(b.centerX(), b.footY(), new TreeMap<>(hurt)));
         }

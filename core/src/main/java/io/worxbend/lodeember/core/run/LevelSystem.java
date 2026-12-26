@@ -2,6 +2,7 @@ package io.worxbend.lodeember.core.run;
 
 import io.worxbend.lodeember.core.api.Card;
 import io.worxbend.lodeember.core.api.GameEvent;
+import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.Stat;
 import io.worxbend.lodeember.core.meta.Commissions;
 import io.worxbend.lodeember.core.meta.UpgradeDef;
@@ -18,6 +19,12 @@ import java.util.stream.Collectors;
 /** Glimmer, in-run levels and the cards they offer, game-design.md section 13. */
 final class LevelSystem {
     private static final int CARDS = 3;
+    /** The first two levels are cheap, so that a new expedition has a card in its hand at once. */
+    private static final int[] FIRST = {6, 10};
+    /** Every so many levels a hand without common cards. */
+    private static final int BETTER_EVERY = 5;
+    /** Ticks of fighting between two hands of cards in the siege. */
+    static final int SIEGE_BREAK = 240;
 
     private final Expedition run;
     private final Rng rng;
@@ -29,6 +36,8 @@ final class LevelSystem {
     private final int thanks;
     private int rerollsUsed;
     private List<Card> offer = List.of();
+    /** Ticks until the next hand may open, see {@link #SIEGE_BREAK}. */
+    private int rest;
 
     LevelSystem(Expedition run) {
         this.run = run;
@@ -42,7 +51,7 @@ final class LevelSystem {
     private static final int SKIP_HEAL = 20;
 
     static int glimmerFor(int level) {
-        return 12 + 4 * (level - 1);
+        return level <= FIRST.length ? FIRST[level - 1] : 12 + 4 * (level - 1);
     }
 
     void gain(int units) {
@@ -50,8 +59,8 @@ final class LevelSystem {
         while (glimmer >= glimmerFor(level)) {
             glimmer -= glimmerFor(level);
             level++;
-            choices.add(UpgradeDef.Rarity.COMMON);
-            // The cards lie on the table before anybody hears of the level.
+            choices.add(level % BETTER_EVERY == 0 ? UpgradeDef.Rarity.RARE : UpgradeDef.Rarity.COMMON);
+            // The cards lie on the table before anybody hears of the level, unless the siege makes them wait.
             open();
             run.player().heal(HEAL);
             run.events().emit(new GameEvent.LevelUp(level));
@@ -70,8 +79,28 @@ final class LevelSystem {
         open();
     }
 
+    /** Opens a hand that had to wait: when its time has come, or at once when the siege is over. */
+    void tick() {
+        rest = fighting() ? Math.max(0, rest - 1) : 0;
+        if (!choices.isEmpty() && offer.isEmpty() && rest == 0) {
+            open();
+            run.events().cue("sfx.level_up", run.player().body().centerX(), run.player().body().centerY());
+        }
+    }
+
+    private boolean fighting() {
+        return run.phase() == RunPhase.SIEGE && run.siegeLeft() > 0;
+    }
+
+    /** The hand is played. In the siege the next one waits, so that cards do not chop up the fight. */
+    private void close() {
+        offer = List.of();
+        choices.remove();
+        rest = fighting() ? SIEGE_BREAK : 0;
+    }
+
     private void open() {
-        if (!choices.isEmpty() && offer.isEmpty()) {
+        if (!choices.isEmpty() && offer.isEmpty() && rest == 0) {
             offer = deal(Set.of());
         }
     }
@@ -125,8 +154,7 @@ final class LevelSystem {
             return;
         }
         Card card = offer.get(index);
-        offer = List.of();
-        choices.remove();
+        close();
         run.sheet().addRank(card.upgradeId());
         float x = run.player().body().centerX();
         float y = run.player().body().centerY();
@@ -148,8 +176,7 @@ final class LevelSystem {
         if (offer.isEmpty()) {
             return;
         }
-        offer = List.of();
-        choices.remove();
+        close();
         run.player().heal(SKIP_HEAL);
         float x = run.player().body().centerX();
         float y = run.player().body().centerY();
@@ -180,7 +207,7 @@ final class LevelSystem {
 
     /** Choices still waiting and how good each must be; the open hand is hashed by its cards. */
     int hiddenState() {
-        int h = rerollsUsed;
+        int h = rerollsUsed * 31 + rest;
         for (UpgradeDef.Rarity least : choices) {
             h = h * 31 + least.ordinal() + 1;
         }

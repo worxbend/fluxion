@@ -83,7 +83,12 @@ final class ProgressScenarios {
 
     /** Scripts give input only, and a run waits for ever for its card. */
     private static void pickFirstCard(RunContext run) {
-        run.events().on(GameEvent.LevelUp.class, _ -> ((Run) run).command(new Command.PickCard(0)));
+        // Heard for every hand, also for one that the siege held back.
+        run.events().on(GameEvent.Cue.class, c -> {
+            if (c.id().equals("sfx.level_up")) {
+                ((Run) run).command(new Command.PickCard(0));
+            }
+        });
     }
 
     private static void spill(RunContext run) {

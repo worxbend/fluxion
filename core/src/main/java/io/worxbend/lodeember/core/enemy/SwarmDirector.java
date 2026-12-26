@@ -22,6 +22,9 @@ public final class SwarmDirector implements Director {
     static final float SURGE_SHARE = 0.40f;
     /** No spawns at the very start. */
     static final float QUIET = 20;
+    /** The first expedition was left alone before, until there was ore in the bag: then its first fight comes soon and is small. */
+    static final float FIRST_QUIET = 5;
+    private static final int FIRST_PACK = 3;
     /** Points that can be saved up. */
     static final float PURSE = 50;
     static final int LOUD_RADIUS = 18;
@@ -85,6 +88,10 @@ public final class SwarmDirector implements Director {
     private final Rng waves;
     private Mode mode = Mode.OFF;
     private Beat lastBeat = Beat.CALM;
+    /** Seconds of the clock without spawns. */
+    private final float quiet;
+    /** The small pack that opens the first expedition is still to come. */
+    private boolean opening;
     private float seconds;
     private float cycle;
     private float purse;
@@ -121,6 +128,8 @@ public final class SwarmDirector implements Director {
         this.ctx = ctx;
         rng = ctx.rng("director");
         waves = ctx.rng("waves");
+        opening = ctx.spec().firstRun();
+        quiet = opening ? FIRST_QUIET : QUIET;
         ctx.events().on(GameEvent.Exploded.class, e -> {
             if (e.radius() >= LOUD_RADIUS) {
                 noise(LOUD_POINTS);
@@ -251,7 +260,14 @@ public final class SwarmDirector implements Director {
 
     private void earn(int refund) {
         float points = refund;
-        if (seconds > QUIET || mode == Mode.SIEGE) {
+        if (opening && seconds > quiet) {
+            opening = false;
+            wish = EnemyTypes.ALL.get(FILLER);
+            pack = FIRST_PACK;
+            saving = 0;
+            purse = Math.max(purse, wish.cost() * pack);
+        }
+        if (seconds > quiet || mode == Mode.SIEGE) {
             float fresh = rate() * RunContext.DT * (mercy > 0 ? 0.5f : 1);
             if (mode == Mode.CYCLE && owed > 0) {
                 float back = Math.min(owed, fresh);
@@ -265,7 +281,7 @@ public final class SwarmDirector implements Director {
 
     @Override
     public void noise(int points) {
-        if (mode != Mode.CYCLE && mode != Mode.SURGE || seconds <= QUIET) {
+        if (mode != Mode.CYCLE && mode != Mode.SURGE || seconds <= quiet) {
             return;
         }
         // The next lull cannot give more than it has.
@@ -431,7 +447,7 @@ public final class SwarmDirector implements Director {
         h = h * 31 + (wish == null ? 0 : wish.id().hashCode());
         h = h * 31 + (line == null ? 0 : line.hashCode() + Float.floatToIntBits(lineWait));
         h = h * 31 + (theme == null ? 0 : theme.notice().hashCode());
-        for (int n : new int[] {pack, part, misses, elites, spent, giant ? 1 : 0}) {
+        for (int n : new int[] {pack, part, misses, elites, spent, giant ? 1 : 0, opening ? 1 : 0}) {
             h = h * 31 + n;
         }
         for (float f : new float[] {seconds, cycle, purse, borrowed, owed, saving, rest, wait, mercy, mercyWait}) {

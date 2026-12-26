@@ -59,7 +59,7 @@ Feel rules: input acts on the next tick; loose powder up to 6 px deep is walked 
 | Worst blast | one explosion takes at most 30% of maximum health |
 | Hurt invulnerability | 0.75 s against hits; damage from materials ignores it |
 | Air | 8 s with the head cell in liquid, powder, smoke or methane, then 8 damage/s; refills in 1.5 s |
-| Pickup radius | 28 for nuggets and glimmer |
+| Pickup radius | 28 for nuggets, twice that for glimmer; in the siege glimmer comes from 400 px |
 | Headlamp | radius 130 full light, fades out by 200; explored cells stay dimly visible |
 | Bag | 100 units (all resources weigh 1, except Em 2 and Hs 0) |
 | Healing | base (section 9), glow-cap plants (+20 each, 14 placed per biome), upgrades |
@@ -325,7 +325,7 @@ Hearth also needs total Seals earned: **level 2: 2, level 3: 6, level 4: 12, lev
 The threat clock starts when the player first leaves the safe zone and runs until the end, paused only by menus.
 
 - **Budget** per minute m (from 0): `28 + 3.5 x m` points up to minute 15, then x1.15 compounding per further minute. Multiplied by the Hazard factor.
-- **Cycle of 90 s**: Lull 35 s (30% of the budget), Build 30 s (30%), **Surge** 25 s (40%, with a horn, screen-edge pulse and drums). The first 20 s of a run are free of spawns. (Measured with 30 + 8 x m: a player without luck met a wall at minute 4 to 5 in every tier. (Measured with the first values, 20 + 7 x m and 45 s: a first contract had 16 to 38 kills before the siege and nobody in view more than half of the time.)
+- **Cycle of 90 s**: Lull 35 s (30% of the budget), Build 30 s (30%), **Surge** 25 s (40%, with a horn, screen-edge pulse and drums). The first 20 s of a run are free of spawns. On the first expedition the clock starts with 15 ore in the bag, is quiet for 5 s, and then brings exactly one pack of 3 skitterlings: a first fight that can be won. (Measured: first kill at 40 to 53 s before, 22 to 32 s now.) (Measured with 30 + 8 x m: a player without luck met a wall at minute 4 to 5 in every tier. (Measured with the first values, 20 + 7 x m and 45 s: a first contract had 16 to 38 kills before the siege and nobody in view more than half of the time.)
 - **Spawn mix** by the player's current biome, as weights:
 
 | Tier | skitterling | borer | cindertick | gasbag | spitter | rimeback | magmaw |
@@ -404,7 +404,13 @@ Paid from the bag. They persist until the expedition ends. A bore rig drops what
 
 ## 13. In-run level-ups
 
-Glimmer needed for level n to n+1: `12 + 4 x (n - 1)`. A level also heals 15. Kills give their cost; every 4 units mined give 1. (Measured with 14 + 5 x (n - 1): a run of the bot ended at level 4 to 12, too few choices for a build.)
+Glimmer needed for the next level:
+
+| Level | 1 | 2 | 3 | 4 | 5 | n |
+|---|---|---|---|---|---|---|
+| Glimmer | 6 | 10 | 20 | 24 | 28 | `12 + 4 x (n - 1)` |
+
+The first two are cheap, so that a card comes within seconds of the first ore. Every fifth level (5, 10, 15) deals rare or better. **Glimmer comes by itself, ore does not**: glimmer flies from twice the pickup radius, and in the siege from 400 px once it has lain for 40 ticks. Sweeping up ore stays a decision. (Measured before: 40 to 65 of 130 to 165 glimmer picked up on a first contract, now 95% and more; the bot ends it at level 7 or 8 instead of 3 or 4.) In the siege a further hand of cards opens 4 s after the last one at the earliest, so that cards do not chop up the fight; none is lost, and all that wait open when the siege is over. A level also heals 15. Kills give their cost; every 4 units mined give 1. (Measured with 14 + 5 x (n - 1): a run of the bot ended at level 4 to 12, too few choices for a build.)
 
 The game pauses and offers 3 different upgrades. Rarity weights: common 60, rare 30, epic 10. Picks last until the expedition ends. If fewer than 3 are left, the gap is filled with `up.field_ration`.
 
