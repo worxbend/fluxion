@@ -48,7 +48,7 @@ final class RunRules {
 
     /** What the feats earned in this run paid of a resource. */
     static int feats(Expedition run, String resource) {
-        return run.feats().stream().filter(FeatView::fresh).mapToInt(v -> Feats.pay(Feats.ALL.get(v.id()), run.profile()).units().getOrDefault(resource, 0)).sum();
+        return run.feats().stream().filter(FeatView::fresh).mapToInt(v -> v.paid().units().getOrDefault(resource, 0)).sum();
     }
 
     static boolean noticed(Expedition run, String id) {

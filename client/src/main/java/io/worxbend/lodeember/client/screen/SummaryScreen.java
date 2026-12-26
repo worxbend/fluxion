@@ -18,7 +18,6 @@ import io.worxbend.lodeember.core.meta.BuildingDef;
 import io.worxbend.lodeember.core.meta.Buildings;
 import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.Feats;
-import io.worxbend.lodeember.core.meta.Feats.Feat;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.meta.Purchases;
 import io.worxbend.lodeember.core.meta.ResourceDef;
@@ -44,7 +43,7 @@ public final class SummaryScreen extends UiScreen {
     /**
      * All the screen needs, copied so that the run can go.
      *
-     * @param profile as the run left it: what is in the Vault, what can be bought, and what a feat pays
+     * @param profile as the run left it: what is in the Vault, and what can be bought
      * @param lost what was in the bag of a failed run
      * @param damageTaken the assist, 1 for none
      * @param crate the sealed crate is among the lost
@@ -76,13 +75,13 @@ public final class SummaryScreen extends UiScreen {
         }
 
         /** The feats of this run, the proudest first. */
-        List<Feat> fresh() {
-            return feats.stream().filter(FeatView::fresh).map(v -> Feats.ALL.get(v.id())).sorted(Comparator.comparing(Feat::grade).reversed()).toList();
+        List<FeatView> fresh() {
+            return feats.stream().filter(FeatView::fresh).sorted(Comparator.comparing((FeatView v) -> Feats.ALL.get(v.id()).grade()).reversed()).toList();
         }
 
         /** What they paid in all. */
         Cost featPay() {
-            return fresh().stream().map(f -> Feats.pay(f, profile)).reduce(Cost.FREE, Cost::plus);
+            return fresh().stream().map(FeatView::paid).reduce(Cost.FREE, Cost::plus);
         }
 
         /** Shown once the last thing in the mountain is dead on its hardest day. */
@@ -546,14 +545,17 @@ public final class SummaryScreen extends UiScreen {
     private static List<Note> notes(Outcome out) {
         List<Note> all = new ArrayList<>();
         out.goals().stream().limit(3).forEach(g -> all.add(new Note(Glyph.CHECK, "Commission: " + g, g, Palette.FUNGUS[2], 0, null)));
-        List<Feat> fresh = out.fresh();
+        List<FeatView> fresh = out.fresh();
         if (!fresh.isEmpty()) {
             Cost sum = out.featPay();
             String told = sum.units().entrySet().stream().sorted(Comparator.comparingInt(e -> ORDER.indexOf(e.getKey()))).map(e -> e.getValue() + " " + Resources.ALL.get(e.getKey()).name().toLowerCase(Locale.ROOT))
                     .collect(Collectors.joining(", "));
             all.add(new Note(null, FEATS + " +" + told, FEATS + " +", Palette.LEATHER[3], 0, sum));
         }
-        fresh.forEach(f -> all.add(new Note(Glyph.SEAL, f.name(), f.name(), Palette.FUNGUS[2], 0, Feats.pay(f, out.profile()))));
+        fresh.forEach(v -> {
+            String name = Feats.ALL.get(v.id()).name();
+            all.add(new Note(Glyph.SEAL, name, name, Palette.FUNGUS[2], 0, v.paid()));
+        });
         FeatView near = nearly(out.feats());
         if (near != null) {
             String text = Feats.ALL.get(near.id()).name() + ": " + FeatsScreen.count(near);

@@ -1,5 +1,6 @@
 package io.worxbend.lodeember.core.run;
 
+import io.worxbend.lodeember.core.api.Cost;
 import io.worxbend.lodeember.core.api.FeatView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.PlayerView;
@@ -40,6 +41,8 @@ final class FeatTracker {
     private final Map<String, Integer> ammo = new HashMap<>();
     /** Those that had power at some time in this run. */
     private final Set<String> gates = new TreeSet<>();
+    /** What the feats of this run brought, by id. */
+    private final Map<String, Cost> paid = new HashMap<>();
     private boolean settled;
     /** What {@link #judge} saw last: nothing can be earned while neither a count nor the profile moved. */
     private boolean counted = true;
@@ -186,7 +189,9 @@ final class FeatTracker {
         for (Feat f : Feats.ALL.all()) {
             if (!Feats.earned(run.profile(), f) && Feats.done(f, run.profile(), this::value) >= f.target()) {
                 run.bank().change(run.profile().withRecord(f.id(), 1));
-                run.bank().reward(Feats.pay(f, run.profile()), 0);
+                Cost pay = Feats.pay(f, run.profile());
+                paid.put(f.id(), pay);
+                run.bank().reward(pay, 0);
                 run.notice("msg.joy." + f.id());
                 run.events().cue("sfx.feat", run.player().body().centerX(), run.player().body().centerY());
             }
@@ -201,7 +206,7 @@ final class FeatTracker {
             boolean earned = Feats.earned(p, f);
             int then = before ? f.target() : Math.min(f.target(), Feats.done(f, start, key -> start.records().getOrDefault(key, 0)));
             int done = earned ? f.target() : Math.min(f.target(), Feats.done(f, p, this::value));
-            return new FeatView(f.id(), then, done, f.target(), earned, earned && !before);
+            return new FeatView(f.id(), then, done, f.target(), earned, earned && !before, paid.getOrDefault(f.id(), Cost.FREE));
         }).toList();
     }
 

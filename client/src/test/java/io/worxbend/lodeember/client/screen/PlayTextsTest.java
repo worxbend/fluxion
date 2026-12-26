@@ -12,6 +12,7 @@ import io.worxbend.lodeember.client.input.Action;
 import io.worxbend.lodeember.client.input.Bindings;
 import io.worxbend.lodeember.core.api.BagView;
 import io.worxbend.lodeember.core.api.Bonus;
+import io.worxbend.lodeember.core.api.Cost;
 import io.worxbend.lodeember.core.api.DirectorView;
 import io.worxbend.lodeember.core.api.FeatView;
 import io.worxbend.lodeember.core.api.GameEvent;
@@ -322,11 +323,12 @@ class PlayTextsTest {
 
     @Test
     void theSummaryAddsUpWhatFeatsPaid() {
-        List<FeatView> feats = List.of(new FeatView("feat.dig", 0, 200, 200, true, true), new FeatView("feat.bank", 40, 40, 40, true, false),
-                new FeatView("feat.queen", 0, 1, 1, true, true), new FeatView("feat.chain", 0, 20, 20, true, true));
+        List<FeatView> feats = List.of(new FeatView("feat.dig", 0, 200, 200, true, true, Cost.of("20 Fe 10 Co")), new FeatView("feat.bank", 40, 40, 40, true, false),
+                new FeatView("feat.queen", 0, 1, 1, true, true, Cost.of("60 Fe")), new FeatView("feat.chain", 0, 20, 20, true, true, Cost.of("40 Fe 20 Co")));
         SummaryScreen.Outcome out = SummaryScreen.Outcome.of(new Staged(real).with("feats", feats).with("profile", profile(Map.of(), Map.of("bld.hearth", 3), 0)).run());
-        assertEquals(List.of("feat.queen", "feat.chain", "feat.dig"), out.fresh().stream().map(Feats.Feat::id).toList(), "gold first, the old one not at all");
-        assertEquals(Map.of("res.iron", 120, "res.coal", 30, "res.gold", 20), out.featPay().units());
+        assertEquals(List.of("feat.queen", "feat.chain", "feat.dig"), out.fresh().stream().map(FeatView::id).toList(), "gold first, the old one not at all");
+        // The queen fell before the third Hearth was built: what was paid counts, not what it would pay now.
+        assertEquals(Map.of("res.iron", 120, "res.coal", 30), out.featPay().units());
     }
 
     @Test

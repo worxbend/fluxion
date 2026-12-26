@@ -136,6 +136,18 @@ class FeatTrackerTest {
     }
 
     @Test
+    void whatAFeatPaidStaysAfterTheHearthHasGrown() {
+        try (Expedition run = start(Profile.fresh(1).withBuildings(Map.of("bld.hearth", 2)).withRecord("sum.kills", 2499))) {
+            chain(run, 1);
+            RunRules.idle(run, 1);
+            assertEquals(Map.of("res.iron", 60), view(run, "feat.exterminator").paid().units());
+            run.bank().change(run.profile().withBuildings(Map.of("bld.hearth", 3)));
+            assertEquals(Map.of("res.iron", 60), view(run, "feat.exterminator").paid().units());
+            assertEquals(Map.of(), view(run, "feat.queen").paid().units());
+        }
+    }
+
+    @Test
     void aGateThatIsCrankedAgainIsNoNewGate() {
         try (Expedition run = start(Profile.fresh(1))) {
             run.events().emit(new GameEvent.GatePowered("gate.t1_a"));

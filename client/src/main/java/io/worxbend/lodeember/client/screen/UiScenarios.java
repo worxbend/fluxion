@@ -258,7 +258,7 @@ public final class UiScenarios {
 
     /** The feats of the veteran after a run that earned some and moved others. */
     private static List<FeatView> career(Set<String> fresh, Set<String> moved) {
-        return Feats.all(veteran()).stream().map(v -> fresh.contains(v.id()) ? new FeatView(v.id(), 0, v.target(), v.target(), true, true)
+        return Feats.all(veteran()).stream().map(v -> fresh.contains(v.id()) ? new FeatView(v.id(), 0, v.target(), v.target(), true, true, Feats.pay(Feats.ALL.get(v.id()), veteran()))
                 : moved.contains(v.id()) ? new FeatView(v.id(), v.done() / 2, v.done(), v.target(), v.finished(), false) : v).toList();
     }
 
