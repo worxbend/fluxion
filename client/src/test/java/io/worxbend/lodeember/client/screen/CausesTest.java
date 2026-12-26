@@ -16,7 +16,8 @@ import org.junit.jupiter.api.Test;
 class CausesTest {
     @Test
     void everythingThatHurtsHasWords() {
-        EnemyTypes.ALL.all().forEach(e -> assertTrue(Causes.known(e.id()), e.id()));
+        // The glutton hurts nobody.
+        EnemyTypes.ALL.all().stream().filter(e -> !e.id().equals("enm.glutton")).forEach(e -> assertTrue(Causes.known(e.id()), e.id()));
         for (int m = 1; m < Materials.count(); m++) {
             if (Materials.TOUCH_DAMAGE[m] > 0) {
                 assertTrue(Causes.known(Materials.id(m)), Materials.id(m));

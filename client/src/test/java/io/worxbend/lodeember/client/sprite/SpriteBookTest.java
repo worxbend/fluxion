@@ -135,7 +135,9 @@ class SpriteBookTest {
                 }
             }
         });
-        EnemyTypes.ALL.all().stream().filter(d -> !d.id().equals("boss.mother_furnace"))
+        // The glutton is a prize, so it must not have it.
+        assertTrue(Arrays.stream(first("enm.glutton", null, false).rgba).noneMatch(c -> c == hostile));
+        EnemyTypes.ALL.all().stream().filter(d -> !d.id().equals("boss.mother_furnace") && !d.id().equals("enm.glutton"))
                 .forEach(d -> assertTrue(Arrays.stream(first(d.id(), null, false).rgba).anyMatch(c -> c == hostile), d.id()));
     }
 

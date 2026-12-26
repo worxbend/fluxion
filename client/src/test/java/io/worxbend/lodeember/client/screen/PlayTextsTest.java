@@ -379,6 +379,7 @@ class PlayTextsTest {
 
     @Test
     void aChestNearbyIsPointedOutUntilItIsOpenOrFarAway() {
+        real.player().teleport(arena.baseX() + 300, arena.groundY());
         Body b = real.player().body();
         for (int far : new int[] {150, 230, 300}) {
             Prop shut = new Prop(1000, "poi.cache", "res.iron", (int) b.centerX() + far, (int) b.centerY(), 20, 14, "idle", 0, "Open");
