@@ -69,8 +69,9 @@ and captions, and assists: less damage taken and a slower game. Assists cost not
 
 ## Install
 
-The packages bring their own Java. They need a graphics driver with OpenGL 3.2. Pick `amd64` for Intel and AMD, `arm64` for
-ARM.
+Get the newest version from the [releases page](https://github.com/worxbend/lode-and-ember/releases/latest);
+[CHANGELOG.md](CHANGELOG.md) says what is new. The packages bring their own Java. They need a graphics driver with OpenGL
+3.2. Pick `amd64` for Intel and AMD, `arm64` for ARM.
 
 | File | How to start it |
 |---|---|
@@ -117,15 +118,8 @@ The save and the settings are in `~/.local/share/lode-and-ember` (or `$XDG_DATA_
 Both architectures can be built on either one. The JDK and the AppImage tools are downloaded once, pinned by checksum in the
 script. The menu entry, description and launcher are in `packaging/`; the icon is drawn by the game's own code.
 
-A tag `v0.1.0` that matches the version in `build.gradle.kts` makes the release workflow build and try all packages on amd64
-and arm64 machines and put them on a draft release.
-
-What has been tried so far:
-
-- **amd64**: all three packages were run on one Linux machine with software drawing and no sound device.
-- **arm64**: the game itself is built, tested and photographed on a real arm64 machine by every push to `main`. The arm64
-  packages have only been run under emulation (QEMU).
-- **The release workflow** has not run yet.
+`scripts/release.sh 0.2.0` makes a release: GitHub tests the game, builds every package, starts each one on an amd64 or
+arm64 machine, with software drawing and no sound device, and publishes them. See [docs/releasing.md](docs/releasing.md).
 
 ## Licence
 
