@@ -65,6 +65,30 @@ class PlayTextsTest {
     }
 
     @Test
+    void markersAtTheEdgeNeverCoverEachOther() {
+        List<float[]> taken = new ArrayList<>();
+        for (float[] want : new float[][] {{240, 194}, {238, 194}, {250, 194}, {454, 100}, {454, 110}, {26, 62}, {27, 62}}) {
+            float[] at = Hud.makeRoom(taken, want[0], want[1], 26, 454, 62, 194);
+            taken.add(new float[] {at[0], at[1], Hud.POINTER_W / 2f, Hud.POINTER_H / 2f});
+        }
+        assertEquals(240, taken.getFirst()[0], "the first stays where it points");
+        for (float[] a : taken) {
+            assertTrue(a[0] >= 26 && a[0] <= 454 && a[1] >= 62 && a[1] <= 194);
+            for (float[] b : taken) {
+                assertTrue(a == b || Math.abs(a[0] - b[0]) >= Hud.POINTER_W || Math.abs(a[1] - b[1]) >= Hud.POINTER_H);
+            }
+        }
+    }
+
+    @Test
+    void markersLeaveThePromptFree() {
+        float[] prompt = {240, 62, 80, 9};
+        float[] at = Hud.makeRoom(List.of(prompt), 250, 62, 26, 454, 62, 194);
+        assertTrue(Math.abs(at[0] - 240) >= 80 + Hud.POINTER_W / 2f, "moved beside it, not under it");
+        assertEquals(62, at[1]);
+    }
+
+    @Test
     void numbersReadWell() {
         assertEquals("0:42", Texts.clock(41.2f));
         assertEquals("1:05", Texts.clock(65));

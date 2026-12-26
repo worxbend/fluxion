@@ -91,6 +91,16 @@ final class Rich {
         c.text(Bindings.name(code), x + 3, y, Palette.BONE[5]);
     }
 
+    /** A key without its cap, for small corners. Long names are cut to what fits. */
+    static void tag(Canvas c, int code, float x, float y, int width, int rgb) {
+        Glyph mouse = mouse(code);
+        if (mouse != null) {
+            c.glyph(mouse, x, y);
+        } else {
+            c.text(PixelFont.fit(Bindings.name(code), width), x, y, rgb);
+        }
+    }
+
     private static Glyph mouse(int code) {
         return switch (code) {
             case -1 -> Glyph.MOUSE_LEFT;

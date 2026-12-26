@@ -7,6 +7,7 @@ import io.worxbend.lodeember.client.gfx.Canvas;
 import io.worxbend.lodeember.client.gfx.Glyph;
 import io.worxbend.lodeember.client.gfx.Palette;
 import io.worxbend.lodeember.client.gfx.PixelFont;
+import io.worxbend.lodeember.client.input.Action;
 import io.worxbend.lodeember.client.render.GameRenderer;
 import io.worxbend.lodeember.client.render.MaterialColors;
 import io.worxbend.lodeember.core.api.BagView;
@@ -36,6 +37,9 @@ final class Hud {
     private static final int NOTICE = 150;
     private static final int BANNER = 120;
     private static final float TANK = 400;
+    /** Room for an arrow, its icon and a distance of four digits. */
+    static final int POINTER_W = 36;
+    static final int POINTER_H = 30;
 
     private static final class Line {
         final String text;
@@ -56,6 +60,10 @@ final class Hud {
     private final Hints hints;
     private final MaterialColors colors = new MaterialColors();
     private final List<Line> notices = new ArrayList<>();
+    /** The prompt as last drawn, which markers leave free. */
+    private float[] promptAt;
+    /** What this frame's edge markers must not cover: middle x and y, half width, half height. */
+    private final List<float[]> pointed = new ArrayList<>();
     private String banner;
     private String bannerAbout;
     private int bannerAge;
@@ -174,6 +182,7 @@ final class Hud {
         if (!announcing()) {
             pointers(c);
         }
+        promptAt = null;
         vitals(c);
         int tasks = contract(c);
         if (!compact || !build.on()) {
@@ -299,7 +308,7 @@ final class Hud {
             PlayerView.WeaponView w = weapon(i);
             int left = x + i * (SLOT + 2);
             slot(c, left, y, w == null ? null : w.id(), p.weaponSlot() == i);
-            c.text(Integer.toString(i + 1), left + 2, y + 2, p.weaponSlot() == i ? Palette.EMBER[5] : Palette.BONE[3]);
+            key(c, i == 0 ? Action.WEAPON_1 : Action.WEAPON_2, left, y, p.weaponSlot() == i ? Palette.EMBER[5] : Palette.BONE[3]);
             if (w == null) {
                 continue;
             }
@@ -313,8 +322,12 @@ final class Hud {
         }
         int drill = x + 2 * (SLOT + 2);
         slot(c, drill, y, "tool.drill", p.drilling());
+        key(c, Action.DRILL, drill, y, Palette.BONE[3]);
         int tool = x + 3 * (SLOT + 2);
         slot(c, tool, y, p.utility(), false);
+        if (p.utility() != null) {
+            key(c, Action.UTILITY, tool, y, Palette.BONE[3]);
+        }
         if ("tool.siphon".equals(p.utility())) {
             float level = Math.min(1, p.utilityAmount() / TANK);
             c.fill(tool + SLOT - 5, y + 3, 3, 18, Palette.INK[0], 1);
@@ -324,6 +337,14 @@ final class Hud {
             }
         } else if (p.utility() != null) {
             small(c, p.utilityAmount(), tool + SLOT - 2, y + 14, p.utilityAmount() == 0 ? Palette.FLESH[5] : Palette.BONE[5]);
+        }
+    }
+
+    /** Which key a slot answers to, in its corner, as it is bound now. */
+    private void key(Canvas c, Action action, int x, int y, int rgb) {
+        int code = services.bindings().codes(action)[0];
+        if (code != 0) {
+            Rich.tag(c, code, x + 2, y + 2, SLOT - 4, rgb);
         }
     }
 
@@ -421,6 +442,7 @@ final class Hud {
         float y = compact ? line : Math.clamp(screenY(c, f.y() - f.h()) - 18, below + 6, c.h() - 74);
         c.fill(x - 5, y - 4, w + 9, 16, Palette.INK[0], 0.75f);
         Rich.draw(c, services.bindings(), text, x, y, Palette.BONE[5]);
+        promptAt = new float[] {x + w / 2f, y + 4, w / 2f + 5, 9};
         return compact ? line - 17 : line;
     }
 
@@ -507,6 +529,10 @@ final class Hud {
     private void pointers(Canvas c) {
         Body b = run.player().body();
         boolean fleeing = run.phase() == RunPhase.SURGE;
+        pointed.clear();
+        if (promptAt != null) {
+            pointed.add(promptAt);
+        }
         for (Marker m : run.markers()) {
             switch (m.type()) {
                 case "home" -> {
@@ -559,12 +585,34 @@ final class Hud {
         float t = Math.min(dx == 0 ? 9 : (cx - marginX) / Math.abs(dx), dy == 0 ? 9 : (dy < 0 ? cy - top : bottom - cy) / Math.abs(dy));
         float ex = cx + dx * t;
         float ey = cy + dy * t;
+        float[] free = makeRoom(pointed, ex, ey, marginX, c.w() - marginX, top, bottom);
+        ex = free[0];
+        ey = free[1];
+        pointed.add(new float[] {ex, ey, POINTER_W / 2f, POINTER_H / 2f});
         Body b = run.player().body();
         String far = Math.round(Math.hypot(worldX - b.centerX(), worldY - b.centerY())) + " m";
         c.glyph(Glyph.arrow(dx, dy), ex - 3, ey - 13, Palette.INK[0], 0.8f);
         c.glyph(Glyph.arrow(dx, dy), ex - 4, ey - 14, rgb, 1);
         c.glyph(glyph, ex - 4, ey - 4);
         c.labelCentered(far, ex, ey + 6, rgb, 1);
+    }
+
+    /** The nearest place along the edge where an arrow with its distance covers nothing of what is taken: middle x and y, half width, half height. */
+    static float[] makeRoom(List<float[]> taken, float x, float y, float left, float right, float top, float bottom) {
+        boolean sideways = y <= top + 1 || y >= bottom - 1;
+        for (int step = 0; step < 400; step++) {
+            int off = (step & 1) == 0 ? step / 2 : -(step + 1) / 2;
+            float ax = sideways ? x + off : x;
+            float ay = sideways ? y : y + off;
+            boolean free = ax >= left && ax <= right && ay >= top && ay <= bottom;
+            for (float[] o : taken) {
+                free &= Math.abs(o[0] - ax) >= o[2] + POINTER_W / 2f || Math.abs(o[1] - ay) >= o[3] + POINTER_H / 2f;
+            }
+            if (free) {
+                return new float[] {ax, ay};
+            }
+        }
+        return new float[] {x, y};
     }
 
     private void reticle(Canvas c) {
