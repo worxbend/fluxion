@@ -630,7 +630,7 @@ Earned once and kept for ever (`Feats`, 35 of them). `FeatTracker` counts from e
 - Kill chains, kills at once, veins cleared and overtime shifts are read from the cues `vfx.chain`, `vfx.multi`, `vfx.vein_done` and `vfx.shift_done`; their strength is the number.
 - **Shown** as a plate above the item slots (8 ticks to slide in, 150 to stay, one after another, no sliding with "Less motion", never under a banner) with `sfx.feat`, the commission bells and one more; in a list opened from the title and the pause menu, the three nearest to done on top; and on the summary.
 
-Measured, bot, first two expeditions, seeds 501 to 504: 6, 7, 8 and 9 feats, before "Hardly a scratch" was moved to tier 2, which takes one off three of the four. Those runs had no chains, veins or shifts to count.
+Measured, bot, first two expeditions, seeds 501 to 504: 6, 6, 7 and 8 feats. "Hardly a scratch" asks for tier 2 because the first contract gave it away. Those runs had no chains, veins or shifts to count.
 
 ### Short tasks
 
