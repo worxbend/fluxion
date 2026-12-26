@@ -68,6 +68,8 @@ those in bold go unnoticed.
 | Level-up card | `Upgrades` | `Bonus` on a `Stat`, or `stats().rank(id)` | icon, **`Miner.CARDS`** |
 | Enemy | `EnemyTypes` | class in `core.enemy`, `Swarm.spawn` and `modeOf` | sprites per animation, `IdsTest` map, **`HandbookScreen`**, **`RunAudio.deathOf`** |
 | Contract | `ContractTypes` | `Contract` class, `MissionSystem` | `ContractBoard`, `Plan`, `Veins`, `ContractCard`, `Miner`, bench scenario |
+| Feat | `Feats` | a record counted in `FeatTracker` | `ContentTest`, `game-design.md` 20 |
+| Short task | `TaskTypes` | counted in `Tasks`, `Tasks.fits` | `game-design.md` 20 |
 | Screen | - | extends `UiScreen` | `UiScenarios` entry, for captures |
 | Setting | field in `Settings` | read it where used, never cache it | row in `SettingsScreen`; **value limits in `SettingsFile.set`** |
 | Sound | `SoundTable` line | `events().cue("sfx.x", x, y)` | caption in `RunAudio.cue` if it warns |

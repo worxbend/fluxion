@@ -9,6 +9,7 @@ import io.worxbend.lodeember.core.api.Director;
 import io.worxbend.lodeember.core.api.Enemies;
 import io.worxbend.lodeember.core.api.EnemyView;
 import io.worxbend.lodeember.core.api.EventBus;
+import io.worxbend.lodeember.core.api.FeatView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.GateView;
 import io.worxbend.lodeember.core.api.Gates;
@@ -89,6 +90,9 @@ public final class Expedition implements Run, RunContext {
     private final MissionSystem mission;
     private final PhaseSystem phases;
     private final CommissionTracker commissions;
+    private final FeatTracker feats;
+    private final Tasks tasks;
+    private final Bounties bounties;
     private final PropSystem props;
     private final Player player;
     private final Enemies swarm;
@@ -132,6 +136,9 @@ public final class Expedition implements Run, RunContext {
         mission = new MissionSystem(this);
         phases = new PhaseSystem(this);
         commissions = new CommissionTracker(this);
+        feats = new FeatTracker(this);
+        tasks = new Tasks(this);
+        bounties = new Bounties(this);
         props = new PropSystem(this);
         player = new Prospector(this);
         swarm = new Swarm(this);
@@ -183,6 +190,9 @@ public final class Expedition implements Run, RunContext {
         mission.tick();
         props.tick();
         commissions.tick();
+        feats.tick();
+        tasks.tick();
+        bounties.tick();
         phases.tick();
         reportFailedSave();
         tick++;
@@ -273,6 +283,23 @@ public final class Expedition implements Run, RunContext {
         return commissions.all();
     }
 
+    @Override
+    public List<FeatView> feats() {
+        return feats.all();
+    }
+
+    @Override
+    public Map<String, Integer> marks() {
+        Map<String, Integer> all = feats.marks();
+        all.put("tasks", tasks.finished());
+        return all;
+    }
+
+    @Override
+    public List<CommissionView> tasks() {
+        return tasks.all();
+    }
+
     Pois pois() {
         return pois;
     }
@@ -350,6 +377,7 @@ public final class Expedition implements Run, RunContext {
         }
         h = Rng.mix(h * 31 + projectiles.hiddenState());
         h = Rng.mix(h * 31 + commissions.hiddenState());
+        h = Rng.mix(h * 961 + (feats.hiddenState() * 31L + tasks.hiddenState()) * 31 + bounties.hiddenState());
         return h;
     }
 

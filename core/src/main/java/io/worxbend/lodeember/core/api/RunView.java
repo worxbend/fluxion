@@ -118,6 +118,24 @@ public interface RunView {
         return List.of();
     }
 
+    /** What the career of the player is measured by, with this run in it. */
+    default List<FeatView> feats() {
+        return List.of();
+    }
+
+    /**
+     * Numbers of this run: {@code chain}, {@code veins}, {@code shifts}, {@code cells}, {@code kills}, {@code home} and
+     * {@code tasks}. One that beat an older record also has {@code best.} and its name, with that record.
+     */
+    default Map<String, Integer> marks() {
+        return Map.of();
+    }
+
+    /** Short tasks of the moment, at most two; one that is done stays for a second. */
+    default List<CommissionView> tasks() {
+        return List.of();
+    }
+
     RunSummary summary();
 
     /** Hash of everything that decides the future of the run. */

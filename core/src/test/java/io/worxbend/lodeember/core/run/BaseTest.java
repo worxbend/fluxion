@@ -43,7 +43,7 @@ class BaseTest {
             act(run, new Command.UpgradeBuilding("bld.forge"));
             assertEquals(2, run.profile().level("bld.forge"));
             assertEquals(1.1f, run.stats().get(Stat.WEAPON_DAMAGE), 0.001f, "works at once");
-            assertEquals(9000 - 120 - 90, run.profile().banked("res.iron"));
+            assertEquals(9000 - 120 - 90 + RunRules.feats(run, "res.iron"), run.profile().banked("res.iron"));
             assertEquals(1, run.profile().hazardUnlocked());
             for (int i = 0; i < 3; i++) {
                 act(run, new Command.UpgradeBuilding("bld.hearth"));

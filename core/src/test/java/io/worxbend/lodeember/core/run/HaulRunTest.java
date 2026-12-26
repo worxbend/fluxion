@@ -46,8 +46,8 @@ class HaulRunTest {
             assertTrue(events.contains(new GameEvent.Notice("msg.wake_warning")));
             assertEquals(60, run.mission().done());
             // The quota goes to the guild; the reward and what was mined beyond it are banked.
-            assertEquals(40 + run.summary().banked(), run.profile().banked("res.iron"));
-            assertEquals(20 + 20, run.profile().banked("res.coal"), "the welcome gift and the reward");
+            assertEquals(40 + run.summary().banked() + RunRules.feats(run, "res.iron"), run.profile().banked("res.iron"));
+            assertEquals(20 + 20 + RunRules.feats(run, "res.coal"), run.profile().banked("res.coal"), "the welcome gift, the reward and the feats");
             assertEquals(1, run.profile().seals());
             assertEquals(1, run.profile().extractions());
             assertTrue(run.summary().unitsByMethod().get("DRILLED") >= 60);

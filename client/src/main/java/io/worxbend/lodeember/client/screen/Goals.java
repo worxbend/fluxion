@@ -39,20 +39,7 @@ final class Goals {
         if (offer != null) {
             return offer;
         }
-        BuildingDef best = null;
-        int least = Integer.MAX_VALUE;
-        for (String id : ORDER) {
-            BuildingDef d = Buildings.ALL.get(id);
-            int level = profile.level(id);
-            if (level >= d.maxLevel() || !id.equals("bld.hearth") && level >= profile.level("bld.hearth")) {
-                continue;
-            }
-            int far = seals(d, profile) * SEAL + missing(d, profile).values().stream().mapToInt(i -> i).sum();
-            if (far < least) {
-                least = far;
-                best = d;
-            }
-        }
+        BuildingDef best = nearest(profile);
         if (best == null) {
             return null;
         }
@@ -66,6 +53,41 @@ final class Goals {
             parts.set(0, parts.getFirst().replaceFirst(" ", " more "));
         }
         return and(parts) + ": " + named(best, profile);
+    }
+
+    /** How much of what {@link #next} speaks of is there already, 0 to 1. */
+    static float share(Profile profile) {
+        BuildingDef d = affordable(profile) == null ? nearest(profile) : null;
+        if (d == null) {
+            return 1;
+        }
+        int level = profile.level(d.id()) + 1;
+        int price = d.cost(level).units().values().stream().mapToInt(i -> i).sum()
+                + (d.id().equals("bld.hearth") ? Buildings.HEARTH_SEALS.get(level) * SEAL : 0);
+        return 1 - far(d, profile) / (float) Math.max(1, price);
+    }
+
+    private static int far(BuildingDef d, Profile profile) {
+        return seals(d, profile) * SEAL + missing(d, profile).values().stream().mapToInt(i -> i).sum();
+    }
+
+    /** The one that lacks least, or null with nothing left to build. */
+    private static BuildingDef nearest(Profile profile) {
+        BuildingDef best = null;
+        int least = Integer.MAX_VALUE;
+        for (String id : ORDER) {
+            BuildingDef d = Buildings.ALL.get(id);
+            int level = profile.level(id);
+            if (level >= d.maxLevel() || !id.equals("bld.hearth") && level >= profile.level("bld.hearth")) {
+                continue;
+            }
+            int far = far(d, profile);
+            if (far < least) {
+                least = far;
+                best = d;
+            }
+        }
+        return best;
     }
 
     /** What a building says when one stands before it: "Forge: level 2 ready", "Forge: needs Hearth 2". */

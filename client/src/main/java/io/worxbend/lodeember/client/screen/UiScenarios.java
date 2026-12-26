@@ -14,6 +14,7 @@ import io.worxbend.lodeember.core.api.Damage;
 import io.worxbend.lodeember.core.api.DirectorView;
 import io.worxbend.lodeember.core.api.CommissionView;
 import io.worxbend.lodeember.core.api.EnemyView;
+import io.worxbend.lodeember.core.api.FeatView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.GateView;
 import io.worxbend.lodeember.core.api.Marker;
@@ -34,6 +35,7 @@ import io.worxbend.lodeember.core.gen.Place;
 import io.worxbend.lodeember.core.gen.WorldGen;
 import io.worxbend.lodeember.core.meta.Conditions;
 import io.worxbend.lodeember.core.meta.ContractTypes;
+import io.worxbend.lodeember.core.meta.Feats;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.meta.SaveStores;
 import io.worxbend.lodeember.core.phys.Body;
@@ -63,6 +65,9 @@ public final class UiScenarios {
         SCREENS.put("contracts", "The contract board with three cards");
         SCREENS.put("summary", "The summary after a death");
         SCREENS.put("ui-extracted", "The summary after an extraction, with Seals");
+        SCREENS.put("ui-lost-early", "The summary of somebody who left with nothing");
+        SCREENS.put("ui-feats", "The list of feats");
+        SCREENS.put("ui-feat", "The plate of a feat, two tasks and the side job");
         SCREENS.put("ui-ending", "The card after the last boss");
         SCREENS.put("ui-first", "The question at the first start");
         SCREENS.put("ui-error", "A world that could not be made");
@@ -144,11 +149,18 @@ public final class UiScenarios {
             case "summary" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.FAILED, spec,
                     new RunSummary(Map.of("DRILLED", 142, "BLASTED", 19), 12, 64, 87, Cost.FREE, 0, "enm.skitterling",
                             Map.of("enm.skitterling", 64, "mat.fire", 22, "self", 11, "mat.acid", 4)),
-                    Map.of("res.iron", 41, "res.gold", 17, "res.blastspar", 9, "res.coal", 3), veteran().bank(), 60 * 731, null, Goals.next(veteran()), 0.5f, true, List.of()));
+                    Map.of("res.iron", 41, "res.gold", 17, "res.blastspar", 9, "res.coal", 3), veteran().bank(), 60 * 731, null, Goals.next(veteran()), 0.5f, true, List.of(), Goals.share(veteran()),
+                    career(Set.of("feat.hundred"), Set.of("feat.exterminator", "feat.cells")), Map.of("chain", 14, "best.chain", 9, "veins", 3, "best.kills", 71)));
             case "ui-extracted" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.EXTRACTED, board(seed).get(2),
                     new RunSummary(Map.of("DRILLED", 181, "MELTED", 66, "BLASTED", 48, "RIG", 40, "SHOT", 6), 23, 341, 412,
                             ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343, null, Goals.next(veteran().withBank(Map.of("res.iron", 300))), 1, false,
-                            List.of("A nose for chests", "Steady hands", "The extra mile")));
+                            List.of("A nose for chests"), Goals.share(veteran().withBank(Map.of("res.iron", 300))),
+                            career(Set.of("feat.chain", "feat.clean", "feat.hundred", "feat.queen"), Set.of("feat.exterminator")),
+                            Map.of("chain", 23, "best.chain", 14, "veins", 6, "shifts", 2, "best.home", 260)));
+            case "ui-lost-early" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.ABANDONED, spec,
+                    new RunSummary(Map.of("DRILLED", 12), 0, 0, 3, Cost.FREE, 0), Map.of("res.iron", 12), Map.of("res.iron", 40, "res.coal", 20), 60 * 95, null,
+                    Goals.next(Profile.fresh(1).withBank(Map.of("res.iron", 20))), 1, false, List.of(), 0.6f, Feats.all(Profile.fresh(1)), Map.of()));
+            case "ui-feats" -> over(services, new FeatsScreen(services, career(Set.of(), Set.of())));
             case "ui-ending" -> new EndingScreen(services, 60 * 1711);
             case "ui-first" -> new FirstStartScreen(services);
             case "ui-loading" -> new LoadingScreen(services, board(seed).getFirst(), veteran(), (_, progress) -> {
@@ -228,7 +240,17 @@ public final class UiScenarios {
                 Set.of("wpn.scattergun", "wpn.mortar", "tool.satchel"),
                 Map.of("slot.0", "wpn.rivet_gun", "slot.1", "wpn.scattergun", "slot.2", "tool.satchel"), 7, 12, 8, 2, Set.of(), 5,
                 Map.of("com.home", 1, "com.side_job", 1, "com.caches", 1, "com.blast", 1, "best.msn.haul.1.1", 342, "best.msn.haul.2.2", 401,
-                        "best.msn.boilers.2.1", 611, "won.cond.gassy", 1));
+                        "best.msn.boilers.2.1", 611, "won.cond.gassy", 1, "sum.kills", 2380))
+                .withRecord("sum.cells", 71_204).withRecord("sum.banked", 1240).withRecord("sum.chests", 6).withRecord("sum.shrines", 2)
+                .withRecord("top.layer.1", 1).withRecord("top.layer.2", 1).withRecord("top.cards", 8).withRecord("feat.dig", 1).withRecord("feat.bank", 1)
+                .withRecord("feat.gate", 1).withRecord("feat.building", 1).withRecord("feat.win", 1).withRecord("feat.level", 1)
+                .withRecord("feat.hearth_3", 1).withRecord("feat.close", 1);
+    }
+
+    /** The feats of the veteran after a run that earned some and moved others. */
+    private static List<FeatView> career(Set<String> fresh, Set<String> moved) {
+        return Feats.all(veteran()).stream().map(v -> fresh.contains(v.id()) ? new FeatView(v.id(), 0, v.target(), v.target(), true, true)
+                : moved.contains(v.id()) ? new FeatView(v.id(), v.done() / 2, v.done(), v.target(), v.finished(), false) : v).toList();
     }
 
     private static List<RunSpec> board(long seed) {
@@ -380,6 +402,14 @@ public final class UiScenarios {
                 s.with("props", real.props()).with("spec", board(seed).get(1));
                 real.player().teleport(arena.baseX(), arena.groundY());
             }
+            case "ui-feat" -> {
+                s.with("spec", board(seed).get(1)).with("tasks", List.of(new CommissionView("task.kills", "Kill 10", 7, 10, false),
+                        new CommissionView("task.ore", "Mine 30 ore", 30, 30, true)));
+                events.add(new GameEvent.Notice("msg.joy.feat.hundred"));
+                events.add(new GameEvent.Notice("msg.joy.feat.queen"));
+                events.add(new GameEvent.Notice("msg.joy.seen.enm.borer"));
+                events.add(new GameEvent.Notice("msg.joy.lodeback"));
+            }
             case "ui-hurt" -> {
                 s.with("markers", List.of(new Marker("objective", x + 900, y + 10)));
                 s.with("enemies", List.of(new Foe("enm.cindertick", "fuse", at(x + 250, y)), new Foe("enm.borer", "telegraph", at(x - 80, y - 210)),
@@ -458,6 +488,7 @@ public final class UiScenarios {
                     .with("stats", new Ranks(real.stats(), Map.of("up.oc_mortar", 1, "up.oc_flamer", 1, "up.oc_cryo", 1, "up.oc_arc", 1, "up.oc_rivet", 1,
                             "up.combustor", 1)));
             case "ui-pause" -> {
+                s.with("feats", career(Set.of(), Set.of()));
                 s.with("commissions", List.of(new CommissionView("com.caches", "A nose for chests", 1, 3, false),
                         new CommissionView("com.shrine", "Old faith", 1, 1, true), new CommissionView("com.unhurt", "Steady hands", 0, 1, false)));
                 top = p -> new PauseScreen(services, p);

@@ -68,6 +68,10 @@ final class SoundTable {
         // Three rising notes and a stamp.
         once("commission", URGENT, 1, 0.5, s -> bell(s, 69, 0.3).add(bell(s, 74, 0.3), 1, 0.1).add(bell(s, 81, 0.6), 1, 0.2)
                 .add(clank(s), 0.35, 0.34).reverb(0.3, 0.9));
+        // The same bells with one more on top for a feat, and two of them, softly, for a short task.
+        once("feat", URGENT, 1, 0.5, s -> bell(s, 69, 0.3).add(bell(s, 74, 0.3), 1, 0.1).add(bell(s, 81, 0.5), 1, 0.2)
+                .add(bell(s, 86, 0.7), 0.9, 0.3).add(clank(s), 0.35, 0.44).reverb(0.3, 0.9));
+        once("task_done", REST, 1, 0.3, s -> bell(s, 74, 0.25).add(bell(s, 81, 0.4), 1, 0.09).reverb(0.2, 0.5));
         once("pickup", REST, 1, 0.4, s -> bell(s, 81, 0.2).add(bell(s, 88, 0.22), 1, 0.055));
         once("glimmer", REST, 1, 0.16, s -> s.osc(SINE, 0.1, sweep(1760, 2100, 0.05), hit(0.001, 0.06)));
         once("bag_full", URGENT, 1, 0.45, s -> buzz(s).add(buzz(s), 1, 0.12));

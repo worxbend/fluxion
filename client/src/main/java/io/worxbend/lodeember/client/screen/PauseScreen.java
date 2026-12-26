@@ -6,6 +6,7 @@ import io.worxbend.lodeember.client.gfx.Palette;
 import io.worxbend.lodeember.client.gfx.PixelFont;
 import io.worxbend.lodeember.core.api.Command;
 import io.worxbend.lodeember.core.api.CommissionView;
+import io.worxbend.lodeember.core.api.FeatView;
 import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.meta.Commissions;
 import io.worxbend.lodeember.core.meta.Resources;
@@ -19,27 +20,33 @@ import java.util.stream.Collectors;
 public final class PauseScreen extends UiScreen {
     private final PlayScreen play;
     private final Run run;
+    private final List<FeatView> feats;
 
     PauseScreen(Services services, PlayScreen play) {
         super(services);
         this.play = play;
         run = play.run();
+        feats = run.feats();
     }
 
     @Override
     void layout(int w, int h) {
         int x = w * 40 / Canvas.W;
-        int y = h * 70 / Canvas.H + 40;
+        // Seven rows have to fit below the title, with large text too.
+        boolean compact = w < 400;
+        int row = compact ? 14 : 16;
+        int y = h * 70 / Canvas.H + (compact ? 36 : 40);
         buttons.text("resume", "Resume", x, y, this::back);
-        buttons.text("map", "Map", x, y + 16, () -> services.screens().push(new MapScreen(services, play, false)));
-        buttons.text("handbook", "How to play", x, y + 32, () -> services.screens().push(new HandbookScreen(services, false)));
-        buttons.text("settings", "Settings", x, y + 48, () -> services.screens().push(new SettingsScreen(services)));
-        buttons.text("leave", "Leave the expedition", x, y + 64, () -> ask("Leave now?", "Leave", () -> {
+        buttons.text("map", "Map", x, y + row, () -> services.screens().push(new MapScreen(services, play, false)));
+        buttons.text("feats", FeatsScreen.title(feats), x, y + 2 * row, () -> services.screens().push(new FeatsScreen(services, feats)));
+        buttons.text("handbook", "How to play", x, y + 3 * row, () -> services.screens().push(new HandbookScreen(services, false)));
+        buttons.text("settings", "Settings", x, y + 4 * row, () -> services.screens().push(new SettingsScreen(services)));
+        buttons.text("leave", "Leave the expedition", x, y + 5 * row, () -> ask("Leave now?", "Leave", () -> {
             run.command(new Command.Abandon());
             services.screens().pop();
             services.screens().pop();
         }));
-        buttons.text("title", "Quit to the title", x, y + 80, () -> ask("Quit now?", "Quit", () -> {
+        buttons.text("title", "Quit to the title", x, y + 6 * row, () -> ask("Quit now?", "Quit", () -> {
             run.command(new Command.Abandon());
             services.screens().show(new TitleScreen(services));
         }));
@@ -74,7 +81,7 @@ public final class PauseScreen extends UiScreen {
     void paint(Canvas c) {
         int x = c.w() * 40 / Canvas.W;
         int up = c.h() * 70 / Canvas.H;
-        c.panel(x - 12, up - 8, PixelFont.width("Leave the expedition") + 26, Math.min(150, c.h() - up + 4));
+        c.panel(x - 12, up - 8, PixelFont.width("Leave the expedition") + 26, Math.min(166, c.h() - up + 6));
         c.text("Paused", x, c.h() * 70 / Canvas.H, Palette.EMBER[5], 2);
         c.text(PixelFont.fit(run.mission().title(), PixelFont.width("Leave the expedition") + 6), x, up + 20, Palette.BONE[3]);
         List<UpgradeDef> owned = Upgrades.ALL.all().stream().filter(u -> run.stats().rank(u.id()) > 0).toList();

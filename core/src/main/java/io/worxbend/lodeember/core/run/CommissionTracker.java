@@ -70,18 +70,31 @@ final class CommissionTracker {
 
     private void killed(GameEvent.EnemyKilled k) {
         deaths.add(new Spot(k.x(), k.y()));
+        burnt += burning(run, k) ? 1 : 0;
+    }
+
+    /** Did it burn when it died? */
+    static boolean burning(Expedition run, GameEvent.EnemyKilled k) {
         for (EnemyView e : run.enemies()) {
             // The dead one is still in the list, with whatever it had on it.
             if (e.health01() <= 0 && (e.status() & Status.BURNING) != 0 && Math.abs(e.body().centerX() - k.x()) < 1
                     && Math.abs(e.body().centerY() - k.y()) < 1) {
-                burnt++;
-                return;
+                return true;
             }
         }
+        return false;
     }
 
     void cache() {
         caches++;
+    }
+
+    int caches() {
+        return caches;
+    }
+
+    int shrines() {
+        return shrines;
     }
 
     void shrine() {

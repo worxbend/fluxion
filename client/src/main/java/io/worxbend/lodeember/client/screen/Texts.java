@@ -2,7 +2,9 @@ package io.worxbend.lodeember.client.screen;
 
 import io.worxbend.lodeember.core.api.Bonus;
 import io.worxbend.lodeember.core.api.Stat;
+import io.worxbend.lodeember.core.enemy.EnemyTypes;
 import io.worxbend.lodeember.core.meta.Commissions;
+import io.worxbend.lodeember.core.meta.Feats;
 import java.util.Locale;
 import java.util.Map;
 
@@ -12,6 +14,7 @@ final class Texts {
             Map.entry("msg.not_ready", "Not now"),
             Map.entry("msg.bag_full", "Bag full"),
             Map.entry("msg.cannot_pay", "Not enough ore"),
+            Map.entry("msg.joy.lodeback", "The lodeback carried something rare"),
             Map.entry("msg.no_room", "No room here"),
             Map.entry("msg.limit_reached", "Limit reached"),
             Map.entry("msg.wake_warning", "Finishing this will wake the Deep"),
@@ -48,6 +51,10 @@ final class Texts {
             Map.entry(Stat.STRUCTURE_COST, "Price of structures"), Map.entry(Stat.RAMPART_TURRETS, "Turrets in the siege"),
             Map.entry(Stat.RAMPART_TURRET_DAMAGE, "Turret damage"), Map.entry(Stat.RAMPART_HEALTH, "Wall health"));
 
+    /** Good news, which has sounds of its own. */
+    private static final String JOY = "msg.joy.";
+    private static final String SEEN = "seen.";
+
     private Texts() {}
 
     /** Unknown ids are shown as they are, so that a mismatch is seen. */
@@ -55,6 +62,13 @@ final class Texts {
         String commission = id.substring(id.indexOf('.') + 1);
         if (Commissions.ALL.has(commission)) {
             return "Commission done: " + Commissions.ALL.get(commission).name();
+        }
+        String joy = id.startsWith(JOY) ? id.substring(JOY.length()) : "";
+        if (Feats.ALL.has(joy)) {
+            return "Feat: " + Feats.ALL.get(joy).name();
+        }
+        if (joy.startsWith(SEEN)) {
+            return "First kill: " + EnemyTypes.ALL.get(joy.substring(SEEN.length())).name();
         }
         return MESSAGES.getOrDefault(id, id);
     }
