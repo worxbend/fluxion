@@ -9,6 +9,7 @@ import io.worxbend.lodeember.core.meta.Feats.Feat;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.meta.Resources;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Queue;
@@ -21,7 +22,7 @@ final class FeatPlate {
     private static final int HEIGHT = 22;
     private static final int LEFT = 5;
     private static final int SLIDE = 8;
-    static final int STAY = 150;
+    private static final int STAY = 150;
     /** The same once the run is won: the summary lists them all, and the player wants to go on. */
     static final int STAY_WON = 60;
     static final int MEDAL = 11;
@@ -32,6 +33,7 @@ final class FeatPlate {
     private long since;
     /** The core rings once for all that come in the same tick; those that had to wait ring again. */
     private boolean late;
+    private boolean won;
 
     FeatPlate(Services services) {
         this.services = services;
@@ -53,15 +55,31 @@ final class FeatPlate {
      * @param taken texts it must stay above: middle x and y, half width, half height
      */
     void draw(Canvas c, Profile profile, long tick, boolean hold, int bottom, List<float[]> taken) {
-        draw(c, profile, tick, hold, bottom, taken, STAY);
+        advance(tick, hold, STAY);
+        paint(c, profile, tick, bottom, taken);
     }
 
-    /** After a win, with nothing else to be said: one quickly after the other. */
-    void celebrate(Canvas c, Profile profile, long tick, int bottom) {
-        draw(c, profile, tick, false, bottom, List.of(), STAY_WON);
+    /**
+     * After a win, with nothing else to be said: one quickly after the other. Those told last come first, because they
+     * were earned by winning. Returns how many are still to be seen.
+     */
+    int celebrate(long tick) {
+        if (!won) {
+            won = true;
+            List<Feat> newest = new ArrayList<>(waiting).reversed();
+            waiting.clear();
+            waiting.addAll(newest);
+        }
+        advance(tick, false, STAY_WON);
+        return waiting.size() + (shown == null ? 0 : 1);
     }
 
-    private void draw(Canvas c, Profile profile, long tick, boolean hold, int bottom, List<float[]> taken, int stay) {
+    /** The id of the one to be seen now, or null. */
+    String shown() {
+        return shown == null ? null : shown.id();
+    }
+
+    private void advance(long tick, boolean hold, int stay) {
         if (shown != null && tick - since >= stay) {
             shown = null;
             late = !waiting.isEmpty();
@@ -77,6 +95,13 @@ final class FeatPlate {
                 services.audio().ui("sfx.feat");
                 late = false;
             }
+        }
+    }
+
+    /** Draws the one that is shown, if any. */
+    void paint(Canvas c, Profile profile, long tick, int bottom, List<float[]> taken) {
+        if (shown == null) {
+            return;
         }
         String name = "Feat: " + shown.name();
         String pay = pay(shown, profile);

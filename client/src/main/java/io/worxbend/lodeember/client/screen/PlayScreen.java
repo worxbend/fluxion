@@ -53,8 +53,6 @@ public final class PlayScreen implements Screen {
     private final Pace pace = new Pace();
     private int sinceEnd;
     private int beforeCards;
-    /** Ticks until the plates of all feats told so far have been seen. */
-    private int plates;
 
     /** @param script plays instead of the person at the keyboard; may be null */
     public PlayScreen(Services services, Run run, Scenario.Script script) {
@@ -112,7 +110,6 @@ public final class PlayScreen implements Screen {
         drain();
         watch();
         hud.tick();
-        plates = Math.max(0, plates - 1);
         audio.tick(run);
     }
 
@@ -267,19 +264,22 @@ public final class PlayScreen implements Screen {
         renderer.event(e);
         audio.event(e, run);
         hud.event(e);
-        if (e instanceof GameEvent.Notice n && n.id().startsWith(FeatPlate.NOTICE)) {
-            plates += FeatPlate.STAY;
-        }
         services.screens().report(e);
     }
 
     private void end(InputState in) {
         boolean won = run.phase() == RunPhase.EXTRACTED;
-        boolean skipped = won && sinceEnd >= WIN_SKIP && in.fresh() != 0;
-        if (!skipped && sinceEnd++ < (won ? winLook(Math.ceilDiv(plates, FeatPlate.STAY)) : run.phase() == RunPhase.FAILED ? LAST_LOOK : 0)) {
+        sinceEnd++;
+        boolean look;
+        if (won) {
+            int feats = hud.celebrateTick();
+            look = (sinceEnd <= WIN_SKIP || in.fresh() == 0) && winLasts(sinceEnd, feats);
+        } else {
+            look = run.phase() == RunPhase.FAILED && sinceEnd <= LAST_LOOK;
+        }
+        if (look) {
             watch();
             if (won) {
-                hud.celebrateTick();
                 audio.tick(run);
             }
             return;
@@ -293,9 +293,9 @@ public final class PlayScreen implements Screen {
         }
     }
 
-    /** How long a win is looked at with this many plates to show. */
-    static int winLook(int feats) {
-        return Math.min(WIN_LONGEST, WIN_LOOK + FeatPlate.STAY_WON * Math.max(0, feats - 1));
+    /** Is a win still looked at after so many ticks, with so many feats to be seen? */
+    static boolean winLasts(int ticks, int feats) {
+        return ticks <= WIN_LOOK || feats > 0 && ticks <= WIN_LONGEST;
     }
 
     /** Says that the last save failed, over whatever is open, until it works or the player moves on. */

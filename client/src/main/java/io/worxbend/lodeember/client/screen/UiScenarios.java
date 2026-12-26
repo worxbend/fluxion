@@ -37,6 +37,7 @@ import io.worxbend.lodeember.core.meta.Conditions;
 import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.Feats;
 import io.worxbend.lodeember.core.meta.Profile;
+import io.worxbend.lodeember.core.meta.Purchases;
 import io.worxbend.lodeember.core.meta.SaveStores;
 import io.worxbend.lodeember.core.phys.Body;
 import io.worxbend.lodeember.core.run.Expedition;
@@ -65,6 +66,8 @@ public final class UiScenarios {
         SCREENS.put("contracts", "The contract board with three cards");
         SCREENS.put("summary", "The summary after a death");
         SCREENS.put("ui-extracted", "The summary after an extraction, with Seals");
+        SCREENS.put("ui-bought", "The same just after a purchase");
+        SCREENS.put("ui-first-win", "The summary of the first contract");
         SCREENS.put("ui-lost-early", "The summary of somebody who left with nothing");
         SCREENS.put("ui-feats", "The list of feats");
         SCREENS.put("ui-feat", "The plate of a feat, two tasks and the side job");
@@ -118,6 +121,7 @@ public final class UiScenarios {
         SCREENS.put("ui-recipe-locked", "Workshop panel, a recipe that is not open yet");
         SCREENS.put("ui-workshop", "Workshop panel");
         SCREENS.put("ui-medbay", "Medbay panel, not built yet");
+        SCREENS.put("ui-built", "The Medbay, just paid for");
         SCREENS.put("ui-drafting", "Drafting Hall panel");
         SCREENS.put("ui-gatehouse", "Gatehouse panel, fully upgraded");
     }
@@ -149,17 +153,22 @@ public final class UiScenarios {
             case "summary" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.FAILED, spec,
                     new RunSummary(Map.of("DRILLED", 142, "BLASTED", 19), 12, 64, 87, Cost.FREE, 0, "enm.skitterling",
                             Map.of("enm.skitterling", 64, "mat.fire", 22, "self", 11, "mat.acid", 4)),
-                    Map.of("res.iron", 41, "res.gold", 17, "res.blastspar", 9, "res.coal", 3), veteran().bank(), 60 * 731, null, Goals.next(veteran()), 0.5f, true, List.of(), Goals.share(veteran()),
+                    Map.of("res.iron", 41, "res.gold", 17, "res.blastspar", 9, "res.coal", 3), veteran(), 60 * 731, null, 0.5f, true, List.of(),
                     career(Set.of("feat.hundred"), Set.of("feat.exterminator", "feat.cells")), Map.of("chain", 14, "best.chain", 9, "veins", 3, "best.kills", 71)));
-            case "ui-extracted" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.EXTRACTED, board(seed).get(2),
-                    new RunSummary(Map.of("DRILLED", 181, "MELTED", 66, "BLASTED", 48, "RIG", 40, "SHOT", 6), 23, 341, 412,
-                            ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343, null, Goals.next(veteran().withBank(Map.of("res.iron", 300))), 1, false,
-                            List.of("A nose for chests"), Goals.share(veteran().withBank(Map.of("res.iron", 300))),
-                            career(Set.of("feat.chain", "feat.clean", "feat.hundred", "feat.queen"), Set.of("feat.exterminator")),
-                            Map.of("chain", 23, "best.chain", 14, "veins", 6, "shifts", 2, "best.home", 260)));
+            case "ui-extracted" -> new SummaryScreen(services, triumph(seed));
+            case "ui-bought" -> {
+                SummaryScreen won = new SummaryScreen(services, triumph(seed));
+                won.hurry();
+                won.bought("bld.medbay", Purchases.building(veteran(), "bld.medbay"));
+                yield won;
+            }
+            case "ui-first-win" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.EXTRACTED, RunSpec.first(seed),
+                    new RunSummary(Map.of("DRILLED", 131, "BLASTED", 9), 7, 125, 96, Cost.of("40 Fe"), 1), Map.of(),
+                    Profile.fresh(1).withBank(Map.of("res.iron", 225, "res.coal", 80)).withSeals(1), 60 * 402, null, 1, false, List.of(),
+                    career(Set.of("feat.dig", "feat.bank", "feat.gate", "feat.win", "feat.level", "feat.pacifist"), Set.of()), Map.of("chain", 12, "veins", 2)));
             case "ui-lost-early" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.ABANDONED, spec,
-                    new RunSummary(Map.of("DRILLED", 12), 0, 0, 3, Cost.FREE, 0), Map.of("res.iron", 12), Map.of("res.iron", 40, "res.coal", 20), 60 * 95, null,
-                    Goals.next(Profile.fresh(1).withBank(Map.of("res.iron", 20))), 1, false, List.of(), 0.6f, Feats.all(Profile.fresh(1)), Map.of()));
+                    new RunSummary(Map.of("DRILLED", 12), 0, 0, 3, Cost.FREE, 0), Map.of("res.iron", 12),
+                    Profile.fresh(1).withBank(Map.of("res.iron", 25, "res.coal", 20)), 60 * 95, null, 1, false, List.of(), Feats.all(Profile.fresh(1)), Map.of()));
             case "ui-feats" -> over(services, new FeatsScreen(services, career(Set.of(), Set.of())));
             case "ui-ending" -> new EndingScreen(services, 60 * 1711);
             case "ui-first" -> new FirstStartScreen(services);
@@ -251,6 +260,15 @@ public final class UiScenarios {
     private static List<FeatView> career(Set<String> fresh, Set<String> moved) {
         return Feats.all(veteran()).stream().map(v -> fresh.contains(v.id()) ? new FeatView(v.id(), 0, v.target(), v.target(), true, true)
                 : moved.contains(v.id()) ? new FeatView(v.id(), v.done() / 2, v.done(), v.target(), v.finished(), false) : v).toList();
+    }
+
+    /** A long run that went well. */
+    private static SummaryScreen.Outcome triumph(long seed) {
+        RunSpec spec = board(seed).get(2);
+        return new SummaryScreen.Outcome(RunPhase.EXTRACTED, spec, new RunSummary(Map.of("DRILLED", 181, "MELTED", 66, "BLASTED", 48, "RIG", 40, "SHOT", 6),
+                23, 341, 412, ContractTypes.reward(spec), 4), Map.of(), veteran(), 60 * 1343, null, 1, false, List.of("A nose for chests"),
+                career(Set.of("feat.chain", "feat.clean", "feat.hundred", "feat.queen", "feat.shifts"), Set.of("feat.exterminator")),
+                Map.of("chain", 23, "best.chain", 14, "veins", 6, "shifts", 2, "best.home", 260));
     }
 
     private static List<RunSpec> board(long seed) {
@@ -499,6 +517,11 @@ public final class UiScenarios {
             }
             case "ui-briefing" -> top = p -> new BriefingScreen(services, p.run());
             case "ui-build" -> { }
+            case "ui-built" -> top = p -> {
+                BuildingScreen screen = new BuildingScreen(services, p, "bld.medbay");
+                screen.built(0);
+                return screen;
+            };
             case "ui-recipe" -> top = p -> looking(new BuildingScreen(services, p, "bld.forge"), "wpn.flamer");
             case "ui-recipe-far" -> {
                 s.with("profile", Profile.fresh(1).withBank(Map.of("res.iron", 90)));

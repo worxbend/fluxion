@@ -7,22 +7,32 @@ import io.worxbend.lodeember.client.gfx.Palette;
 import io.worxbend.lodeember.client.gfx.PixelFont;
 import io.worxbend.lodeember.client.input.InputState;
 import io.worxbend.lodeember.core.api.CommissionView;
+import io.worxbend.lodeember.core.api.Cost;
 import io.worxbend.lodeember.core.api.FeatView;
 import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.api.RunSummary;
 import io.worxbend.lodeember.core.api.RunView;
+import io.worxbend.lodeember.core.meta.BuildingDef;
+import io.worxbend.lodeember.core.meta.Buildings;
 import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.Feats;
+import io.worxbend.lodeember.core.meta.Feats.Feat;
+import io.worxbend.lodeember.core.meta.Profile;
+import io.worxbend.lodeember.core.meta.Purchases;
 import io.worxbend.lodeember.core.meta.ResourceDef;
 import io.worxbend.lodeember.core.meta.Resources;
+import io.worxbend.lodeember.core.meta.SaveStore;
 import io.worxbend.lodeember.core.phys.Body;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /** The end of a run on paper: what it brought and what it cost. Counts up, unless the player is in a hurry. */
 public final class SummaryScreen extends UiScreen {
@@ -34,19 +44,17 @@ public final class SummaryScreen extends UiScreen {
     /**
      * All the screen needs, copied so that the run can go.
      *
+     * @param profile as the run left it: what is in the Vault, what can be bought, and what a feat pays
      * @param lost what was in the bag of a failed run
      * @param damageTaken the assist, 1 for none
-     * @param next what to buy or save for, see {@link Goals#next}, or null
      * @param crate the sealed crate is among the lost
      * @param own the one thing in hand that can hurt its owner, see {@link Causes#own}
      * @param goals commissions of the guild done in this run, by name
-     * @param share how much of what {@code next} asks for is there, 0 to 1
      * @param feats as they stand now
      * @param marks numbers of the run, see {@link RunView#marks}
      */
-    record Outcome(RunPhase end, RunSpec spec, RunSummary summary, Map<String, Integer> lost, Map<String, Integer> vault, long ticks,
-            String own, String next, float damageTaken, boolean crate, List<String> goals, float share, List<FeatView> feats,
-            Map<String, Integer> marks) {
+    record Outcome(RunPhase end, RunSpec spec, RunSummary summary, Map<String, Integer> lost, Profile profile, long ticks, String own,
+            float damageTaken, boolean crate, List<String> goals, List<FeatView> feats, Map<String, Integer> marks) {
         static Outcome of(Run run) {
             Map<String, Integer> gone = new HashMap<>();
             Map<String, Integer> crate = crateLost(run);
@@ -54,10 +62,10 @@ public final class SummaryScreen extends UiScreen {
                 gone.putAll(run.bag().contents());
                 crate.forEach((ore, n) -> gone.merge(ore, n, Integer::sum));
             }
-            return new Outcome(run.phase(), run.spec(), run.summary(), Map.copyOf(gone), Map.copyOf(run.profile().bank()), run.tick(),
-                    Causes.own(run.player()), Goals.next(run.profile()), run.damageTaken(), !crate.isEmpty(),
+            return new Outcome(run.phase(), run.spec(), run.summary(), Map.copyOf(gone), run.profile(), run.tick(),
+                    Causes.own(run.player()), run.damageTaken(), !crate.isEmpty(),
                     run.commissions().stream().filter(CommissionView::finished).map(CommissionView::name).toList(),
-                    Goals.share(run.profile()), run.feats(), run.marks());
+                    run.feats(), run.marks());
         }
 
         /** The sealed crate goes with whoever dies, or leaves from anywhere but the base. */
@@ -65,6 +73,16 @@ public final class SummaryScreen extends UiScreen {
             Body b = run.player().body();
             boolean safe = run.phase() == RunPhase.EXTRACTED || run.phase() == RunPhase.ABANDONED && run.layout().inBase(b.centerX(), b.footY());
             return safe ? Map.of() : run.crate();
+        }
+
+        /** The feats of this run, the proudest first. */
+        List<Feat> fresh() {
+            return feats.stream().filter(FeatView::fresh).map(v -> Feats.ALL.get(v.id())).sorted(Comparator.comparing(Feat::grade).reversed()).toList();
+        }
+
+        /** What they paid in all. */
+        Cost featPay() {
+            return fresh().stream().map(f -> Feats.pay(f, profile)).reduce(Cost.FREE, Cost::plus);
         }
 
         /** Shown once the last thing in the mountain is dead on its hardest day. */
@@ -82,23 +100,54 @@ public final class SummaryScreen extends UiScreen {
     /** @param best more than in any expedition before */
     private record Row(String name, int count, int rgb, boolean best) {}
 
-    /** Something done in this run, or with a share something still to do. */
-    private record Note(Glyph glyph, String text, int rgb, float share) {}
+    /**
+     * Something done in this run, or with a share something still to do.
+     *
+     * @param brief the same for a narrow place
+     * @param pay what it brought, or null
+     */
+    private record Note(Glyph glyph, String text, String brief, int rgb, float share, Cost pay) {
+        int height() {
+            return share > 0 ? LINE + 1 : LINE - 1;
+        }
+    }
+
+    /** A line about the next purchase. */
+    private record Line(String text, int rgb) {}
+
+    /** Ticks in which the Vault pays, and in which the title names what was built. */
+    private static final int PAYING = 30;
+    private static final int BUILT = 120;
+    private static final int HOLD = 24;
 
     private final Outcome out;
     private final List<Row> rows = new ArrayList<>();
+    private final List<Note> notes;
+    /** A file of a newer version is not ours to spend from. */
+    private final boolean mayBuy;
+    /** Changes with every purchase made here. */
+    private Profile profile;
+    private Map<String, Integer> paidFrom;
+    private String title;
+    private String built;
+    private int boughtAt = -1000;
     private int shown;
 
     SummaryScreen(Services services, Outcome out) {
         super(services);
         this.out = out;
+        profile = out.profile();
+        paidFrom = profile.bank();
+        notes = notes(out);
+        mayBuy = services.saves().load().source() != SaveStore.Source.TOO_NEW;
         method("Drilled", "DRILLED");
         method("Melted", "MELTED");
         method("Blasted", "BLASTED");
         method("Bore rigs", "RIG");
         method("Shot loose", "SHOT");
-        if (out.summary().unitsLost() > 0) {
-            rows.add(new Row("Burnt or eaten", out.summary().unitsLost(), Palette.FLESH[3], false));
+        // The first time there is enough to read, and nothing to learn from this.
+        if (out.summary().unitsLost() > 0 && !out.spec().firstRun()) {
+            rows.add(new Row(LOST, out.summary().unitsLost(), Palette.FLESH[3], false));
         }
         rows.add(new Row("Brought to the Vault", out.summary().banked(), Palette.FUNGUS[2], best("home")));
         rows.add(new Row("Kills", out.summary().kills(), Palette.INK[1], best("kills")));
@@ -108,6 +157,8 @@ public final class SummaryScreen extends UiScreen {
         services.audio().music("mus.title", out.end() == RunPhase.EXTRACTED ? 1 : 0);
         services.audio().ambience(null);
     }
+
+    private static final String LOST = "Ore lost to fire and enemies";
 
     private boolean best(String mark) {
         return out.marks().containsKey("best." + mark);
@@ -127,23 +178,114 @@ public final class SummaryScreen extends UiScreen {
         }
     }
 
+    /** When the notes begin, and then the Seals. */
+    private int noted() {
+        return rows.size() * LINE_TICKS;
+    }
+
+    private int sealed() {
+        return noted() + notes.size() * LINE_TICKS;
+    }
+
     private boolean counted() {
-        return shown > rows.size() * LINE_TICKS + out.summary().seals() * STAMP_TICKS + 10;
+        return shown > sealed() + out.summary().seals() * STAMP_TICKS + 10;
     }
 
     @Override
     void layout(int w, int h) {
-        if (counted()) {
-            boolean compact = w < 400;
-            int y = h - (compact ? 14 : 22);
-            String go = out.finale() ? "Go home" : "Next contract";
-            buttons.primary("next", go, w / 2 + 14, y, () -> services.screens().show(out.finale() ? new EndingScreen(services, out.ticks())
-                    : TitleScreen.play(services)));
-            buttons.text("title", "Title", w / 2 - 14 - PixelFont.width("Title"), y, this::back);
-            if (buttons.focus() == null) {
-                buttons.focus("next");
-            }
+        if (!counted()) {
+            return;
         }
+        int y = h - (w < 400 ? 14 : 22);
+        String go = out.finale() ? "Go home" : "Next contract";
+        BuildingDef offer = mayBuy ? Goals.affordable(profile) : null;
+        int gap = 18;
+        int home = PixelFont.width("Title");
+        int on = PixelFont.width(go) + 12;
+        int x = w / 2 + 8;
+        if (offer != null) {
+            int level = profile.level(offer.id()) + 1;
+            String label = level == 1 ? "Hold to build the " + offer.name() : "Hold for " + offer.name() + " level " + level;
+            Cost cost = offer.cost(level);
+            int price = priceWidth(cost) + 6;
+            int width = PixelFont.width(label) + 12;
+            if (home + on + width + price + 2 * gap <= w - 16) {
+                width += price;
+            } else {
+                price = 0;
+            }
+            // All three in the middle.
+            x = (w - home - on - width - 2 * gap) / 2 + home + gap;
+            buy(offer, label, price > 0 ? cost : null, x + on + gap, y - 4, width);
+        }
+        buttons.primary("next", go, x + 6, y, () -> services.screens().show(out.finale() ? new EndingScreen(services, out.ticks())
+                : TitleScreen.play(services)));
+        buttons.text("title", "Title", x - gap - home, y, this::back);
+        if (buttons.focus() == null) {
+            // Never the purchase: nobody should pay by accident.
+            buttons.focus("next");
+        }
+    }
+
+    private void buy(BuildingDef offer, String label, Cost cost, int x, int y, int w) {
+        buttons.add("buy", x, y, w, 15, () -> buy(offer.id())).hold(HOLD).plain().paint((c, bx, by, on) -> {
+            c.fill(bx - 1, by - 1, w + 2, 17, on ? Palette.EMBER[5] : Palette.INK[0], 1);
+            c.fill(bx, by, w, 15, Palette.BRASS[1], 1);
+            if (on) {
+                c.fill(bx, by, w * buttons.held01(), 15, Palette.EMBER[3], 1);
+            }
+            c.text(label, bx + 6, by + 4, Palette.BONE[5]);
+            if (cost != null) {
+                price(c, cost, bx + w - 4, by + 4, Palette.BONE[5], false);
+            }
+        });
+    }
+
+    /** Pays from what is saved, not from what is shown: the file is the truth. */
+    private void buy(String id) {
+        Profile after = Purchases.building(services.saves().load().profile(), id);
+        if (after == null) {
+            services.audio().ui("sfx.ui_deny");
+            return;
+        }
+        boolean safe = true;
+        try {
+            services.saves().save(after);
+        } catch (IOException | RuntimeException e) {
+            safe = false;
+        }
+        bought(id, after);
+        services.audio().ui("sfx.upgrade");
+        if (!safe) {
+            PlayScreen.unsaved(services, "Your purchase is kept while the game is open, but the disk refused it.");
+        }
+    }
+
+    /** Counts no longer. */
+    void hurry() {
+        shown = 100_000;
+    }
+
+    /** Shows a purchase that is done. */
+    void bought(String id, Profile after) {
+        BuildingDef def = Buildings.ALL.get(id);
+        int level = after.level(id);
+        title = def.name() + (level == 1 ? " built" : " level " + level);
+        built = title + ": " + Goals.gain(def, level);
+        paidFrom = profile.bank();
+        profile = after;
+        boughtAt = age;
+    }
+
+    /** Falls from what was there to what is left. */
+    private Map<String, Integer> vault() {
+        float t = services.settings().reduceMotion ? 1 : Math.clamp((age - boughtAt) / (float) PAYING, 0, 1);
+        if (t == 1) {
+            return profile.bank();
+        }
+        Map<String, Integer> now = new HashMap<>();
+        paidFrom.forEach((ore, n) -> now.put(ore, Math.round(n + (profile.banked(ore) - n) * t)));
+        return now;
     }
 
     @Override
@@ -158,7 +300,7 @@ public final class SummaryScreen extends UiScreen {
         shown++;
         if (!counted()) {
             if (shown > DEAF && in.fresh() != 0) {
-                shown = 100_000;
+                hurry();
                 in.spend();
             } else {
                 sounds();
@@ -168,9 +310,11 @@ public final class SummaryScreen extends UiScreen {
     }
 
     private void sounds() {
-        int counting = rows.size() * LINE_TICKS;
+        int counting = sealed();
         if (shown <= counting && shown % LINE_TICKS == 0) {
-            services.audio().ui("sfx.bank_tick");
+            int note = (shown - noted()) / LINE_TICKS - 1;
+            // The sum of all feats rings, their names tick.
+            services.audio().ui(note >= 0 && notes.get(note).text().startsWith(FEATS) ? "sfx.feat" : "sfx.bank_tick");
         } else if (shown > counting && (shown - counting) % STAMP_TICKS == 0 && (shown - counting) / STAMP_TICKS <= out.summary().seals()) {
             services.audio().ui("sfx.stamp");
         }
@@ -185,13 +329,14 @@ public final class SummaryScreen extends UiScreen {
     @Override
     void paint(Canvas c) {
         boolean compact = c.w() < 400;
-        String title = switch (out.end()) {
+        String name = switch (out.end()) {
             case EXTRACTED -> "Contract fulfilled";
             case FAILED -> "Lost in the deep";
             default -> "Expedition left";
         };
-        c.labelCentered(title, c.w() / 2f, compact ? 5 : 12, out.end() == RunPhase.EXTRACTED ? Palette.EMBER[5] : Palette.BONE[4], 2);
-        int w = Math.min(330, c.w() - 16);
+        boolean fresh = age - boughtAt < BUILT;
+        c.labelCentered(fresh ? title : name, c.w() / 2f, compact ? 5 : 12, fresh || out.end() == RunPhase.EXTRACTED ? Palette.EMBER[5] : Palette.BONE[4], 2);
+        int w = Math.min(400, c.w() - 16);
         int x = (c.w() - w) / 2;
         int y = compact ? 26 : 38;
         int h = c.h() - y - (compact ? 23 : 34);
@@ -206,22 +351,6 @@ public final class SummaryScreen extends UiScreen {
         int step = compact ? 10 : 12;
         boolean won = out.end() == RunPhase.EXTRACTED;
         boolean dead = out.summary().killedBy() != null;
-        // What comes next, or what the end came from, always has its place, if need be instead of how the ore was won.
-        int kept = won ? advised(column).size() * 10 + 7 : dead ? causeHeight(column) : 0;
-        int room = (h - 18 - kept - 25) / step;
-        List<Row> table = shown(compact, room);
-        for (int i = 0; i < table.size(); i++) {
-            float progress = Math.clamp((shown - i * LINE_TICKS) / (float) LINE_TICKS, 0, 1);
-            if (progress > 0) {
-                Row r = table.get(i);
-                c.text(r.name(), x + 8, y + 23 + i * step, Palette.INK[1]);
-                String count = Integer.toString(Math.round(r.count() * progress));
-                c.textRight(count, x + 8 + column, y + 23 + i * step, r.rgb());
-                if (r.best() && progress == 1) {
-                    best(c, x + 8 + column - PixelFont.width(count) - 6, y + 23 + i * step);
-                }
-            }
-        }
         int right = x + w / 2 + 8;
         int row = y + 23;
         if (won) {
@@ -229,90 +358,206 @@ public final class SummaryScreen extends UiScreen {
         } else if (!out.lost().isEmpty()) {
             row = list(c, out.crate() ? "Lost: the bag and the crate" : "Lost with the bag", out.lost(), right, row, x + w - 8, Palette.FLESH[3]) + 5;
         }
-        row = list(c, won ? "In the Vault" : "Safe in the Vault", out.vault(), right, row, x + w - 8, Palette.INK[1]);
-        int floor = y + h - (won ? compact ? 28 : 34 : 5);
+        row = list(c, won ? "In the Vault" : "Safe in the Vault", vault(), right, row, x + w - 8, Palette.INK[1]) + (compact ? 0 : 5);
+        int floor = y + h - (out.summary().seals() > 0 ? compact ? 28 : 34 : 5);
         if (!won) {
             floor = next(c, right, row, floor, x + w - 8 - right);
         }
-        boolean noted = notes(c, right, row + (compact ? 0 : 5), x + w - 8 - right, floor);
-        int y1 = y + 25 + (counted() ? table.size() : 0) * step;
+        // What comes next, or what the end came from, always has its place, if need be instead of how the ore was won.
+        List<Line> goal = won ? goal(column) : advised(column);
+        int kept = won ? goal.size() * 10 + 7 : dead ? causeHeight(column) : 0;
+        int room = (h - 18 - kept - 25) / step;
+        int over = Math.max(0, notes.size() - fit(notes, floor - row));
+        // Feats that find no room on the right go below the table, which then gives up how the ore was won.
+        List<Row> table = shown(compact, dead ? room : Math.max(Math.min(room, 3), room - over));
+        for (int i = 0; i < table.size(); i++) {
+            float progress = Math.clamp((shown - i * LINE_TICKS) / (float) LINE_TICKS, 0, 1);
+            if (progress > 0) {
+                Row r = table.get(i);
+                String count = Integer.toString(Math.round(r.count() * progress));
+                c.text(r.name().equals(LOST) && PixelFont.width(LOST + count) + 6 > column ? "Ore lost" : r.name(), x + 8, y + 23 + i * step, Palette.INK[1]);
+                c.textRight(count, x + 8 + column, y + 23 + i * step, r.rgb());
+                if (r.best() && progress == 1) {
+                    best(c, x + 8 + column - PixelFont.width(count) - 6, y + 23 + i * step);
+                }
+            }
+        }
+        int y1 = y + 25 + table.size() * step;
         if (counted() && dead) {
             y1 = cause(c, x + 8, y1, column);
+        } else if (dead) {
+            y1 += causeHeight(column);
         }
         String assist = assist(out.damageTaken(), services.settings().speed());
         String seed = "Seed " + out.spec().seed();
         String foot = assist == null ? seed : seed + "   " + assist;
         c.text(PixelFont.width(foot) > column ? PixelFont.fit(assist == null ? seed : assist, column) : foot, x + 8, y + h - 13, Palette.LEATHER[3]);
+        int line = y + h - 18 - goal.size() * 10;
+        boolean advise = line >= y1 && !goal.isEmpty();
+        notes(c, right, row, x + w - 8 - right, floor, x + 8, y1 + 1, column, (advise ? line : y + h - 13) - 3);
         if (counted()) {
-            List<String> lines = advised(column);
-            int line = y + h - 18 - lines.size() * 10;
             // A cause of death says more than general advice.
-            boolean advise = line >= y1 && !lines.isEmpty();
-            if (!noted && !won && !advise) {
-                // Large text after a loss: the right side is full, but something may fit below the cause.
-                notes(c, x + 8, y1 + 2, column, y + h - 15);
-            }
-            for (String l : advise ? lines : List.<String>of()) {
-                c.text(l, x + 8, line, Palette.EMBER[2]);
+            for (Line l : advise ? goal : List.<Line>of()) {
+                c.text(l.text(), x + 8, line, l.rgb());
                 line += 10;
             }
-            if (won && out.next() != null) {
-                progress(c, x + 8, y + h - 18, column, out.share());
+            if (won && Goals.next(profile) != null) {
+                progress(c, x + 8, y + h - 18, column, Goals.share(profile));
             }
         }
         stamps(c, right, y + h - (compact ? 28 : 34));
     }
 
+    /** What was bought here and what comes next. */
+    private List<Line> goal(int width) {
+        List<Line> all = new ArrayList<>();
+        if (built != null) {
+            PixelFont.wrap(built, width).forEach(l -> all.add(new Line(l, Palette.FUNGUS[2])));
+        }
+        String next = out.end() == RunPhase.EXTRACTED ? advice(out, Goals.next(profile)) : Goals.next(profile);
+        if (next != null && services.canvas().w() < 400) {
+            // Little room, and the button below says the rest.
+            next = next.replaceFirst("^(Well done\\. )?You can afford the ", "");
+        }
+        if (next != null) {
+            PixelFont.wrap(next, width).forEach(l -> all.add(new Line(l, Palette.EMBER[2])));
+        }
+        return all;
+    }
+
     /** The next goal, at the bottom, for a run that did not end well. Returns where it begins. */
     private int next(Canvas c, int x, int above, int bottom, int width) {
-        List<String> lines = out.next() == null ? List.of() : PixelFont.wrap(out.next(), width);
+        List<Line> lines = goal(width);
+        if (bottom - lines.size() * 10 - 4 < above && built != null) {
+            // The title has said what was built.
+            lines = lines.stream().filter(l -> l.rgb() != Palette.FUNGUS[2]).toList();
+        }
         int top = bottom - lines.size() * 10 - 4;
         if (lines.isEmpty() || top < above) {
             return bottom;
         }
         for (int i = 0; i < lines.size(); i++) {
-            c.text(lines.get(i), x, top + i * 10, Palette.EMBER[2]);
+            c.text(lines.get(i).text(), x, top + i * 10, lines.get(i).rgb());
         }
-        progress(c, x, bottom - 4, width, out.share());
+        progress(c, x, bottom - 4, width, Goals.share(profile));
         return top - 2;
     }
 
-    /** Commissions and feats of this run, then the feat that is nearly done, as far as there is room. True if there was any. */
-    private boolean notes(Canvas c, int x, int top, int width, int bottom) {
-        int y = top;
-        for (Note n : notes(out)) {
-            if (y + (n.share() > 0 ? LINE + 1 : 9) > bottom) {
-                break;
-            }
-            if (n.glyph() != null) {
-                c.glyph(n.glyph(), x, y);
-            }
-            int from = n.glyph() == null ? 0 : 11;
-            // The mark says what it is, if there is no room for the word.
-            String text = PixelFont.width(n.text()) > width - from && n.share() == 0 ? n.text().substring(n.text().indexOf(' ') + 1) : n.text();
-            c.text(PixelFont.fit(text, width - from), x + from, y, n.rgb());
-            if (n.share() > 0) {
-                progress(c, x, y + 10, width, n.share());
-            }
-            y += LINE;
+    /** How many of these fit one below the other. */
+    private static int fit(List<Note> some, int height) {
+        int left = height;
+        int n = 0;
+        while (n < some.size() && left >= some.get(n).height()) {
+            left -= some.get(n).height();
+            n++;
         }
-        return y > top;
+        return n;
     }
+
+    /** Commissions and feats of this run, then the feat that is nearly done: on the right, and what does not fit there on the left. */
+    private void notes(Canvas c, int x, int top, int width, int bottom, int x2, int top2, int width2, int bottom2) {
+        List<Note> some = folded(notes, bottom - top, bottom2 - top2);
+        int first = fit(some, bottom - top);
+        int room = first + fit(some.subList(first, some.size()), bottom2 - top2);
+        int y = top;
+        for (int i = 0; i < Math.min(room, some.size()); i++) {
+            if (i == first) {
+                y = top2;
+            }
+            if (shown >= noted() + (i + 1) * LINE_TICKS) {
+                note(c, some.get(i), i < first ? x : x2, y, i < first ? width : width2);
+            }
+            y += some.get(i).height();
+        }
+    }
+
+    /** As much of it as fits into two places of these heights, with a last line that says how many feats are missing. */
+    private static List<Note> folded(List<Note> all, int height, int height2) {
+        List<Note> some = new ArrayList<>(all);
+        if (room(some, height, height2) < some.size() && some.getLast().share() > 0) {
+            some.removeLast();
+        }
+        long feats = some.stream().filter(n -> n.glyph() == Glyph.SEAL).count();
+        if (room(some, height, height2) < some.size() && feats == 1) {
+            // The line of the only one says it all.
+            some.removeIf(n -> n.text().startsWith(FEATS));
+        }
+        int room = room(some, height, height2);
+        if (room == some.size() || room == 0 || feats == 0) {
+            return some.subList(0, room);
+        }
+        Note sum = some.stream().filter(n -> n.text().startsWith(FEATS)).findFirst().orElse(some.getLast());
+        some = new ArrayList<>(some.subList(0, room - 1));
+        long named = some.stream().filter(n -> n.glyph() == Glyph.SEAL).count();
+        String text = feats - named + (named > 0 ? " more" : "") + (feats - named > 1 ? " feats" : " feat");
+        some.add(new Note(Glyph.SEAL, text, text, Palette.FUNGUS[2], 0, some.contains(sum) ? null : sum.pay()));
+        return some;
+    }
+
+    private static int room(List<Note> some, int height, int height2) {
+        int first = fit(some, height);
+        return first + fit(some.subList(first, some.size()), height2);
+    }
+
+    private static void note(Canvas c, Note n, int x, int y, int width) {
+        int from = n.glyph() == null ? 0 : 11;
+        if (n.glyph() != null) {
+            c.glyph(n.glyph(), x, y);
+        }
+        int pay = n.pay() == null ? 0 : priceWidth(n.pay()) + 4;
+        boolean told = n.text().startsWith(FEATS);
+        String text = PixelFont.width(n.text()) > width - from - (told ? 0 : pay) ? n.brief() : n.text();
+        if (told && text.equals(n.text())) {
+            pay = 0;
+        }
+        if (PixelFont.width(text) > width - from - pay) {
+            // Which one it was says more than what it paid; the sum stands above.
+            pay = 0;
+        }
+        c.text(PixelFont.fit(text, width - from), x + from, y, n.rgb());
+        if (pay > 0) {
+            price(c, n.pay(), x + width, y, n.rgb(), true);
+        }
+        if (n.share() > 0) {
+            progress(c, x, y + 10, width, n.share());
+        }
+    }
+
+    private static int priceWidth(Cost cost) {
+        return cost.units().values().stream().mapToInt(n -> 10 + PixelFont.width(Integer.toString(n)) + 5).sum() - 5;
+    }
+
+    /** Marks and amounts in one line that ends at {@code right}. */
+    private static void price(Canvas c, Cost cost, float right, float y, int rgb, boolean paper) {
+        float x = right - priceWidth(cost);
+        for (Map.Entry<String, Integer> e : cost.units().entrySet().stream().sorted(Comparator.comparingInt(e -> ORDER.indexOf(e.getKey()))).toList()) {
+            String n = e.getValue().toString();
+            if (paper) {
+                c.fill(x - 1, y - 1, 9, 9, Palette.BONE[1], 1);
+            }
+            c.glyph(Glyph.ofResource(e.getKey()), x, y);
+            c.text(n, x + 10, y, rgb);
+            x += 15 + PixelFont.width(n);
+        }
+    }
+
+    private static final String FEATS = "Feats";
 
     private static List<Note> notes(Outcome out) {
         List<Note> all = new ArrayList<>();
-        out.goals().stream().limit(3).forEach(g -> all.add(new Note(Glyph.CHECK, "Commission: " + g, Palette.FUNGUS[2], 0)));
-        // The proudest first: there may be more than there is room for.
-        List<FeatView> fresh = out.feats().stream().filter(FeatView::fresh)
-                .sorted(Comparator.comparing((FeatView v) -> Feats.ALL.get(v.id()).grade()).reversed()).toList();
-        int named = fresh.size() > 3 ? 2 : fresh.size();
-        fresh.subList(0, named).forEach(v -> all.add(new Note(Glyph.SEAL, "Feat: " + Feats.ALL.get(v.id()).name(), Palette.FUNGUS[2], 0)));
-        if (named < fresh.size()) {
-            all.add(new Note(Glyph.SEAL, fresh.size() - named + " more feats", Palette.FUNGUS[2], 0));
+        out.goals().stream().limit(3).forEach(g -> all.add(new Note(Glyph.CHECK, "Commission: " + g, g, Palette.FUNGUS[2], 0, null)));
+        List<Feat> fresh = out.fresh();
+        if (!fresh.isEmpty()) {
+            Cost sum = out.featPay();
+            String told = sum.units().entrySet().stream().sorted(Comparator.comparingInt(e -> ORDER.indexOf(e.getKey()))).map(e -> e.getValue() + " " + Resources.ALL.get(e.getKey()).name().toLowerCase(Locale.ROOT))
+                    .collect(Collectors.joining(", "));
+            all.add(new Note(null, FEATS + " +" + told, FEATS + " +", Palette.LEATHER[3], 0, sum));
         }
+        fresh.forEach(f -> all.add(new Note(Glyph.SEAL, f.name(), f.name(), Palette.FUNGUS[2], 0, Feats.pay(f, out.profile()))));
         FeatView near = nearly(out.feats());
         if (near != null) {
-            all.add(new Note(null, Feats.ALL.get(near.id()).name() + ": " + FeatsScreen.count(near), Palette.LEATHER[3], near.share()));
+            String text = Feats.ALL.get(near.id()).name() + ": " + FeatsScreen.count(near);
+            all.add(new Note(null, text, text, Palette.LEATHER[3], near.share(), null));
         }
         return all;
     }
@@ -370,11 +615,11 @@ public final class SummaryScreen extends UiScreen {
         return i;
     }
 
-    private List<String> advised(int column) {
-        String advice = advice(out);
-        // After a loss the next goal stands on the right already.
-        boolean told = advice != null && out.end() != RunPhase.EXTRACTED && out.next() != null && advice.startsWith(out.next());
-        return advice == null || told ? List.of() : PixelFont.wrap(advice, column);
+    /** After a loss; the next goal stands on the right already. */
+    private List<Line> advised(int column) {
+        String next = Goals.next(profile);
+        String advice = advice(out, next);
+        return advice.equals(next) ? List.of() : PixelFont.wrap(advice, column).stream().map(l -> new Line(l, Palette.EMBER[2])).toList();
     }
 
     /** What did it, what helps against it, and what hurt most. Returns where it ends. */
@@ -403,8 +648,8 @@ public final class SummaryScreen extends UiScreen {
                 + PixelFont.wrap("Most damage: " + Causes.most(out.summary().hurtBy(), 3), width).size());
     }
 
-    private static String advice(Outcome out) {
-        return advice(out.end(), out.spec(), out.summary().banked(), out.next(), out.lost().values().stream().mapToInt(i -> i).sum());
+    private static String advice(Outcome out, String next) {
+        return advice(out.end(), out.spec(), out.summary().banked(), next, out.lost().values().stream().mapToInt(i -> i).sum());
     }
 
     /** One thing to do differently, or to do next. Null after a win with nothing left to build. */
@@ -416,7 +661,7 @@ public final class SummaryScreen extends UiScreen {
             return lost == 0 ? "Stay close to the shaft at first. The contract waits for you."
                     : "Bank earlier: at 40 ore wake a gate, go home and step on the Vault pad.";
         }
-        return next != null && next.startsWith("You can afford") ? next + ". Buy it first thing next time." : "Every banked bag makes the next run easier.";
+        return next != null && next.startsWith("You can afford") ? next : "Every banked bag makes the next run easier.";
     }
 
     /** Amounts in a grid of three columns. Returns where it ends. */
@@ -442,7 +687,7 @@ public final class SummaryScreen extends UiScreen {
 
     /** Guild Seals come down one by one, large at first. */
     private void stamps(Canvas c, int x, int y) {
-        int counting = rows.size() * LINE_TICKS;
+        int counting = sealed();
         for (int i = 0; i < out.summary().seals(); i++) {
             int since = shown - counting - (i + 1) * STAMP_TICKS + 5;
             if (since < 0) {

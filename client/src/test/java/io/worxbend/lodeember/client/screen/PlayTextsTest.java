@@ -6,11 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.worxbend.lodeember.client.app.Services;
+import io.worxbend.lodeember.client.audio.AudioOut;
 import io.worxbend.lodeember.client.input.Action;
 import io.worxbend.lodeember.client.input.Bindings;
 import io.worxbend.lodeember.core.api.BagView;
 import io.worxbend.lodeember.core.api.Bonus;
 import io.worxbend.lodeember.core.api.DirectorView;
+import io.worxbend.lodeember.core.api.FeatView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.Marker;
 import io.worxbend.lodeember.core.api.Prop;
@@ -23,12 +26,15 @@ import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.meta.BuildingDef;
 import io.worxbend.lodeember.core.meta.Buildings;
 import io.worxbend.lodeember.core.meta.ContractTypes;
+import io.worxbend.lodeember.core.meta.Feats;
 import io.worxbend.lodeember.core.meta.Profile;
+import io.worxbend.lodeember.core.meta.Purchases;
 import io.worxbend.lodeember.core.meta.SaveStores;
 import io.worxbend.lodeember.core.player.Weapons;
 import io.worxbend.lodeember.core.run.Expedition;
 import io.worxbend.lodeember.core.run.RunSetup;
 import io.worxbend.lodeember.core.scenario.Arena;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -315,11 +321,60 @@ class PlayTextsTest {
     }
 
     @Test
+    void theSummaryAddsUpWhatFeatsPaid() {
+        List<FeatView> feats = List.of(new FeatView("feat.dig", 0, 200, 200, true, true), new FeatView("feat.bank", 40, 40, 40, true, false),
+                new FeatView("feat.queen", 0, 1, 1, true, true), new FeatView("feat.chain", 0, 20, 20, true, true));
+        SummaryScreen.Outcome out = SummaryScreen.Outcome.of(new Staged(real).with("feats", feats).with("profile", profile(Map.of(), Map.of("bld.hearth", 3), 0)).run());
+        assertEquals(List.of("feat.queen", "feat.chain", "feat.dig"), out.fresh().stream().map(Feats.Feat::id).toList(), "gold first, the old one not at all");
+        assertEquals(Map.of("res.iron", 120, "res.coal", 30, "res.gold", 20), out.featPay().units());
+    }
+
+    @Test
+    void featsWonByWinningAreSeenFirstAndTheLookWaitsForAll() {
+        List<String> rung = new ArrayList<>();
+        AudioOut ear = (AudioOut) Proxy.newProxyInstance(AudioOut.class.getClassLoader(), new Class<?>[] {AudioOut.class}, (_, m, args) -> {
+            if (m.getName().equals("ui")) {
+                rung.add((String) args[0]);
+            }
+            return null;
+        });
+        FeatPlate plate = new FeatPlate(new Services(null, null, ear, null, null, null, null, null));
+        plate.take("msg.joy.feat.level");
+        plate.take("msg.joy.feat.win");
+        int left = 2;
+        int ticks = 0;
+        while (left > 0) {
+            left = plate.celebrate(++ticks);
+            assertEquals(ticks <= 60 ? "feat.win" : ticks <= 120 ? "feat.level" : null, plate.shown(), "tick " + ticks);
+        }
+        assertEquals(121, ticks);
+        assertEquals(List.of("sfx.feat"), rung, "the core rang for the first");
+        assertTrue(PlayScreen.winLasts(100, 0) && !PlayScreen.winLasts(101, 0));
+        assertTrue(PlayScreen.winLasts(101, 1) && PlayScreen.winLasts(280, 1) && !PlayScreen.winLasts(281, 1));
+    }
+
+    @Test
+    void whatIsOfferedCanBeBought() {
+        Map<String, Integer> plenty = Map.of("res.iron", 900, "res.coal", 900, "res.gold", 900, "res.blastspar", 900, "res.rimeglass", 900, "res.ember", 900);
+        for (Profile p = profile(plenty, Map.of("bld.hearth", 1), 6); ; ) {
+            for (BuildingDef d : Buildings.ALL.all()) {
+                assertEquals(BuildingScreen.refusal(d, p) == null, Purchases.building(p, d.id()) != null, d.id());
+            }
+            BuildingDef next = Goals.affordable(p);
+            if (next == null) {
+                assertTrue(p.buildings().size() >= 4 && p.level("bld.hearth") == 3, "bought a lot: " + p.buildings());
+                break;
+            }
+            p = Purchases.building(p, next.id());
+        }
+    }
+
+    @Test
     void aLossComesWithAdvice() {
         var failed = RunPhase.FAILED;
         assertTrue(SummaryScreen.advice(failed, RunSpec.first(1), 0, "9 coal: Hearth 2", 45).startsWith("Bank earlier"));
         Profile rich = Profile.fresh(1).withBank(Map.of("res.iron", 60, "res.coal", 20));
-        assertEquals("You can afford the Medbay: 10 more health. Buy it first thing next time.",
+        assertEquals("You can afford the Medbay: 10 more health",
                 SummaryScreen.advice(failed, RunSpec.first(1), 60, Goals.next(rich), 5));
         assertEquals("9 coal: Hearth 2",
                 SummaryScreen.advice(RunPhase.EXTRACTED, new RunSpec(1, "msn.haul", 2, "res.gold", 3, 1, false), 9, "9 coal: Hearth 2", 0));
