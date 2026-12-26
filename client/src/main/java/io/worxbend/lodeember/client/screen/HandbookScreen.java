@@ -64,10 +64,11 @@ final class HandbookScreen extends UiScreen {
         CREATURES("Creatures", Causes.CREATURES.stream().map(c -> new Entry(Glyph.SKULL, c.id(), c.title(), c.text())).toList()),
         CONTRACTS("Contracts", List.of(
                 new Entry(Glyph.TARGET, "msn.haul", "Ore Quota", "Bring together a quota of one ore. What you banked counts, and so does what is in your bag."),
-                new Entry(Glyph.TARGET, "msn.boilers", "Cold Boilers", "Three boilers. Each wants coal first, then water, then a light: {INTERACT}. Stay close "
+                new Entry(Glyph.TARGET, "msn.boilers", "Cold Boilers", "Three boilers. Each wants coal first, then water, then a light: {INTERACT}. Other ore burns "
+                        + "in place of coal, twice as much. Stay close "
                         + "until it holds. If it stalls, drill it."),
-                new Entry(Glyph.TARGET, "msn.crucible", "The Pour", "Fill the crucible with molten gold: melt a vein, take it up with the siphon, pour it in. Solid "
-                        + "gold can be thrown in too, for half as much."),
+                new Entry(Glyph.TARGET, "msn.crucible", "The Pour", "Fill the crucible with molten gold: melt a vein, take it up with the siphon, pour it in, for "
+                        + "up to half more pay. Solid gold can be thrown in too, but fills half as much and adds nothing."),
                 new Entry(Glyph.TARGET, "msn.queen", "Quench the Mother", "The last one, at the bottom. Water cracks her armour for some seconds: shoot then."),
                 new Entry(Glyph.SEAL, "Seals and tiers", "Contracts pay Seals. Seals raise the Hearth, and the Hearth opens deeper contracts, which pay more."))),
         TOOLS("Tools and building", List.of(
@@ -79,7 +80,7 @@ final class HandbookScreen extends UiScreen {
                         + "Drafting Hall has the plans."),
                 new Entry(Glyph.CLOCK, "str.bulwark", "Bulwark", "Blocks enemies, lava and water. Good across a tunnel."),
                 new Entry(Glyph.CLOCK, "str.turret", "Rivet Turret", "Shoots what it can see. Give it a clear view, and a wall in front."),
-                new Entry(Glyph.CLOCK, "str.smelter", "Smelter", "Heats all around it for 45 seconds: melts gold, lights coal."),
+                new Entry(Glyph.CLOCK, "str.smelter", "Smelter", "Heats all around it for 90 seconds: melts gold, lights coal."),
                 new Entry(Glyph.CLOCK, "str.bore_rig", "Bore Rig", "Mines ore nearby while you do something else. Loud."),
                 new Entry(Glyph.CLOCK, "str.relay_gate", "Relay Gate", "A gate of your own, where you want it."))),
         CONTROLS("Controls", List.of());

@@ -12,13 +12,13 @@ import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 /**
- * Work on speed must not change a single px. The hash was taken before the painter was made faster. If the art changes
- * on purpose, look at the pictures and put in the new numbers.
+ * Work on speed must not change a single px. The hash was first taken before the painter was made faster, and
+ * anew when sandstone became quieter. If the art changes on purpose, look at the pictures and put in the new numbers.
  */
 class SamePictureTest {
     /** Tiles, colours and test caves the pictures were made of. */
-    private static final int ART = -389855528;
-    private static final int PICTURES = -189422788;
+    private static final int ART = -1688180399;
+    private static final int PICTURES = -2092134340;
 
     /** Things the caves do not have: falling and burning liquids, gases, lit and wet blastspar, half dug rock. */
     private static void litter(CellWorld world, int top) {

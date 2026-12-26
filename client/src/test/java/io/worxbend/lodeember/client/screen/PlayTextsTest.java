@@ -428,7 +428,7 @@ class PlayTextsTest {
         s.with("props", List.of(new Prop(5000, "prop.boiler", null, x, arena.groundY(), 40, 40, "idle", 0, "Put in coal, 20 missing")));
         ticks(h, 20);
         assertEquals("A boiler wants coal first. {INTERACT} puts it in", h.current());
-        s.with("props", List.of(new Prop(5000, "prop.boiler", null, x, arena.groundY(), 40, 40, "idle", 0, null)));
+        s.with("props", List.of(new Prop(5000, "prop.boiler", null, x, arena.groundY(), 40, 40, "idle", 0, "Needs water, 300 more: pour it with {UTILITY}")));
         ticks(h, 20);
         assertEquals("Now water: pour it in, or dig it a channel", h.current());
         s.with("props", List.of(new Prop(5000, "prop.boiler", null, x, arena.groundY(), 40, 40, "work", 0.2f, null)));

@@ -223,7 +223,8 @@ final class Hints {
         }
         return switch (boiler.state()) {
             case "work", "broken" -> Want.COMPANY;
-            case "idle" -> boiler.prompt() == null ? Want.WATER : boiler.prompt().startsWith("Put in coal") ? Want.COAL : Want.FIRE;
+            case "idle" -> boiler.prompt() == null || boiler.prompt().startsWith("Needs water") ? Want.WATER
+                    : boiler.prompt().startsWith("Light") ? Want.FIRE : Want.COAL;
             default -> Want.NOTHING;
         };
     }

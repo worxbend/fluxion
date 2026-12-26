@@ -254,7 +254,15 @@ public final class RunAudio {
             case "msg.bag_full" -> out.play("sfx.bag_full", 1, 0, 1);
             case "msg.vein_found" -> out.play("sfx.vein_found", 0.8f, 0, 1);
             case "msg.wake_warning" -> at("sfx.collapse", me.centerX(), me.footY() + 60, 0.8f, run);
-            default -> out.play("sfx.ui_deny", 1, 0, 1);
+            default -> {
+                if (id.startsWith("msg.wave_")) {
+                    // The rock stirs before the horn.
+                    at("sfx.collapse", me.centerX(), me.footY() + 60, 0.6f, run);
+                } else if (!id.startsWith("msg.siege_") && !id.startsWith("msg.com.")) {
+                    // The siege has its horn and a commission its bells. All else says no.
+                    out.play("sfx.ui_deny", 1, 0, 1);
+                }
+            }
         }
     }
 

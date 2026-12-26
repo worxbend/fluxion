@@ -11,7 +11,7 @@ public final class StructureTypes {
         add("str.platform", "Platform", "One-way floor", "1 Fe", 24, 2, 40, 80, 0);
         add("str.bulwark", "Bulwark", "Blocks enemies, lava and water", "4 Fe", 8, 24, 200, 30, 1);
         add("str.turret", "Rivet Turret", "Shoots what it can see", "12 Fe 4 Co", 12, 12, 100, 4, 1);
-        add("str.smelter", "Smelter", "Heats all around it for 45 s", "10 Fe 6 Co", 16, 12, 100, 3, 2);
+        add("str.smelter", "Smelter", "Heats all around it for 90 s", "10 Fe 6 Co", 16, 12, 100, 3, 2);
         add("str.bore_rig", "Bore Rig", "Mines ore nearby. Loud", "20 Fe 8 Co", 16, 16, 150, 2, 3);
         add("str.relay_gate", "Relay Gate", "A gate of your own", "30 Fe 10 Au 10 Rg", 24, 24, 200, 1, 4);
     }

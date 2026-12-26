@@ -23,7 +23,7 @@ import java.util.concurrent.CompletionException;
 public final class LoadingScreen implements Screen {
     private static final String[] TIPS = {
             "Water makes blastspar harmless for ten seconds. That is long enough.",
-            "Molten gold pays half again, if you can catch it.",
+            "Molten gold pays double, if you can catch it.",
             "Loot in the bag is a promise. Loot in the Vault is yours.",
             "Cranking a gate is free. It is also loud.",
             "Ember cools under water. So does the Mother Furnace.",
