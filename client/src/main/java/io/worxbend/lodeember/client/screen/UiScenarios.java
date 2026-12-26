@@ -27,6 +27,7 @@ import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.gen.LayeredWorldGen;
 import io.worxbend.lodeember.core.gen.Place;
 import io.worxbend.lodeember.core.gen.WorldGen;
+import io.worxbend.lodeember.core.meta.Conditions;
 import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.meta.SaveStores;
@@ -75,6 +76,7 @@ public final class UiScenarios {
         SCREENS.put("ui-levelup", "Three cards");
         SCREENS.put("ui-levelup-guns", "Three cards, two of them for the gun in hand");
         SCREENS.put("ui-levelup-overclocks", "Cards that change a weapon");
+        SCREENS.put("ui-contracts-last", "The board with the queen on it");
         SCREENS.put("ui-pause", "The pause menu");
         SCREENS.put("ui-leave", "What leaving costs");
         SCREENS.put("ui-briefing", "The board at the base");
@@ -122,10 +124,14 @@ public final class UiScenarios {
                             ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343));
             case "ui-ending" -> new EndingScreen(services, 60 * 1711);
             case "ui-first" -> new FirstStartScreen(services);
-            case "ui-loading" -> new LoadingScreen(services, spec, veteran(), (_, progress) -> {
+            case "ui-loading" -> new LoadingScreen(services, board(seed).getFirst(), veteran(), (_, progress) -> {
                 progress.accept(0.6);
                 return slowly();
             });
+            case "ui-contracts-last" -> new ContractsScreen(services, veteran().withSeals(3), _ -> List.of(
+                    new RunSpec(seed, "msn.queen", 4, "res.heartstone", 1, 1, false),
+                    new RunSpec(seed + 1, "msn.haul", 4, "res.ember", 120, 1, false, Conditions.HUNTED),
+                    new RunSpec(seed + 2, "msn.boilers", 4, "res.coal", 3, 1, false, Conditions.QUIET)));
             case "ui-error" -> new ErrorScreen(services, "The mountain fell in", "World " + seed
                     + " could not be made. Nothing of yours is lost.", new IllegalStateException("no route from biome.rootloam to biome.tar_hollows"),
                     () -> { });
@@ -179,9 +185,9 @@ public final class UiScenarios {
     }
 
     private static List<RunSpec> board(long seed) {
-        return List.of(new RunSpec(seed + 11, "msn.boilers", 2, "res.coal", 3, 1, false),
-                new RunSpec(seed + 12, "msn.haul", 1, "res.iron", 60, 1, false),
-                new RunSpec(seed + 13, "msn.crucible", 3, "res.gold", 1200, 1, false));
+        return List.of(new RunSpec(seed + 11, "msn.boilers", 2, "res.coal", 3, 1, false, Conditions.BROKEN_GATES),
+                new RunSpec(seed + 12, "msn.haul", 1, "res.iron", 300, 1, false),
+                new RunSpec(seed + 13, "msn.crucible", 3, "res.gold", 1200, 1, false, Conditions.RICH));
     }
 
     // Moments of a run
@@ -229,7 +235,8 @@ public final class UiScenarios {
         WorldGen gen = wide ? new LayeredWorldGen() : arena;
         Profile profile = veteran();
         services.settings().captions = name.equals("ui-surge");
-        Expedition real = Expedition.start(new RunSetup(RunSpec.first(seed), profile, SaveStores.memory(profile), gen), _ -> { });
+        Expedition real = Expedition.start(new RunSetup(name.equals("ui-briefing") ? board(seed).get(1).withCondition(Conditions.HUNTED) : RunSpec.first(seed),
+                profile, SaveStores.memory(profile), gen), _ -> { });
         if (!wide && !name.equals("ui-siege")) {
             real.player().teleport(arena.baseX() + 250, arena.groundY());
         }

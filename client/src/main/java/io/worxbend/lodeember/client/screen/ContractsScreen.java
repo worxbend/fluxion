@@ -2,11 +2,14 @@ package io.worxbend.lodeember.client.screen;
 
 import io.worxbend.lodeember.client.app.Services;
 import io.worxbend.lodeember.client.gfx.Canvas;
+import io.worxbend.lodeember.client.gfx.Glyph;
 import io.worxbend.lodeember.client.gfx.Palette;
 import io.worxbend.lodeember.client.gfx.PixelFont;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.meta.ContractBoard;
 import io.worxbend.lodeember.core.meta.Profile;
+import io.worxbend.lodeember.core.meta.ResourceDef;
+import io.worxbend.lodeember.core.meta.Resources;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntFunction;
@@ -48,30 +51,30 @@ public final class ContractsScreen extends UiScreen {
     @Override
     void layout(int w, int h) {
         boolean compact = w < 400;
-        int cardW = compact ? (w - 28) / 3 : 132;
-        int cardH = compact ? h - 72 : 170;
-        int gap = compact ? 6 : 18;
+        int cardW = compact ? (w - 24) / 3 : 146;
+        int cardH = compact ? 90 : 184;
+        int gap = compact ? 5 : 9;
         int x = (w - cards.size() * cardW - (cards.size() - 1) * gap) / 2;
-        int y = compact ? 28 : 44;
+        int y = compact ? 28 : 34;
         for (int i = 0; i < cards.size(); i++) {
             int n = i;
             buttons.add("card." + i, x + i * (cardW + gap), y, cardW, cardH, () -> pick(n))
                     .paint((c, bx, by, on) -> cards.get(n).draw(c, bx, by, cardW, cardH, on, n == chosen));
         }
-        int row = y + cardH + (compact ? 9 : 12);
-        int left = compact ? 12 : 29;
+        int row = y + cardH + (compact ? 21 : 9);
+        int left = compact ? 12 : 21;
         int top = Math.min(4, profile.level("bld.hearth"));
         if (top > 1 && cards.size() > 1) {
             String text = "Last card  < " + (tier == 0 ? "any tier" : "tier " + tier) + " >";
             buttons.text("tier", text, left, row, () -> tier(1)).adjust(this::tier);
         }
         if (profile.hazardUnlocked() > 1) {
-            buttons.text("hazard", "Hazard  < " + hazard + " >", compact ? left : left + 130, compact ? row + 17 : row, () -> hazard(1))
+            buttons.text("hazard", "Hazard  < " + hazard + " >", compact ? left : left + 130, compact ? row + 13 : row, () -> hazard(1))
                     .adjust(this::hazard);
         }
         String go = "Start the expedition";
-        buttons.primary("start", go, w - left - PixelFont.width(go), row + (compact ? 1 : 0), this::start);
-        buttons.text("back", "Back", w - left - PixelFont.width("Back"), row + 17, this::back);
+        buttons.primary("start", go, w - left - PixelFont.width(go), row, this::start);
+        buttons.text("back", "Back", w - left - PixelFont.width("Back"), row + (compact ? 13 : 15), this::back);
     }
 
     private void pick(int n) {
@@ -118,9 +121,39 @@ public final class ContractsScreen extends UiScreen {
     @Override
     void paint(Canvas c) {
         boolean compact = c.w() < 400;
-        c.text("Contracts", compact ? 12 : 24, compact ? 8 : 14, Palette.EMBER[5], 2);
-        c.textRight("Seals " + profile.seals(), c.w() - (compact ? 12 : 24), compact ? 6 : 12, Palette.BRASS[4]);
-        c.textRight("Seed " + cards.get(chosen).spec.seed(), c.w() - (compact ? 12 : 24), compact ? 16 : 24, Palette.BONE[3]);
+        int edge = compact ? 12 : 21;
+        c.text("Contracts", edge, compact ? 6 : 8, Palette.EMBER[5], 2);
+        String seals = "Seals " + profile.seals();
+        c.textRight(seals, c.w() - edge, compact ? 5 : 8, Palette.BRASS[4]);
+        vault(c, c.w() - edge, compact ? 16 : 20);
+        String seed = "Seed " + cards.get(chosen).spec.seed();
+        float room = c.w() - 2 * edge - PixelFont.width("Contracts") * 2 - PixelFont.width(seals) - 20;
+        if (PixelFont.width(seed) <= room) {
+            c.textRight(seed, c.w() - edge - PixelFont.width(seals) - 10, compact ? 5 : 8, Palette.BONE[3]);
+        }
+        if (compact) {
+            c.textCentered(PixelFont.fit(ContractCard.about(cards.get(chosen).spec), c.w() - 16), c.w() / 2f, 123, Palette.BONE[4], 1);
+        }
+        String goal = NextGoal.text(profile);
+        if (goal != null) {
+            c.text(PixelFont.fit(goal, c.w() - 2 * edge - 40), edge, c.h() - (compact ? 13 : 20), Palette.BRASS[4]);
+        }
+    }
+
+    /** What the Vault holds, ending at {@code right}. */
+    private void vault(Canvas c, float right, float y) {
+        float at = right;
+        for (ResourceDef r : List.copyOf(Resources.ALL.all()).reversed()) {
+            int n = profile.banked(r.id());
+            if (n > 0) {
+                String text = Integer.toString(n);
+                at -= PixelFont.width(text);
+                c.text(text, at, y, Palette.BONE[4]);
+                at -= 10;
+                c.glyph(Glyph.ofResource(r.id()), at, y - 1);
+                at -= 6;
+            }
+        }
     }
 
     @Override

@@ -3,6 +3,7 @@ package io.worxbend.lodeember.core.enemy;
 import io.worxbend.lodeember.core.api.Director;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.RunContext;
+import io.worxbend.lodeember.core.meta.Conditions;
 import io.worxbend.lodeember.core.phys.Body;
 import io.worxbend.lodeember.core.util.Rng;
 
@@ -30,6 +31,7 @@ public final class SwarmDirector implements Director {
     private static final float MERCY = 10;
     private static final float MERCY_EVERY = 90;
     private static final float[] ELITE_MINUTES = {4, 8, 12};
+    private static final float[] HUNTED_MINUTES = {1.5f, 3, 5, 7, 9};
     private static final String FILLER = "enm.skitterling";
     private static final String ELITE = "enm.lodeback";
 
@@ -108,7 +110,8 @@ public final class SwarmDirector implements Director {
     }
 
     private float perMinute() {
-        return budget(minute()) * HAZARD[Math.clamp(ctx.spec().hazard(), 1, 3)] * (ctx.spec().firstRun() ? GENTLE : 1);
+        return budget(minute()) * HAZARD[Math.clamp(ctx.spec().hazard(), 1, 3)] * (ctx.spec().firstRun() ? GENTLE : 1)
+                * Conditions.budget(ctx.spec());
     }
 
     /** Points per second right now. */
@@ -226,7 +229,8 @@ public final class SwarmDirector implements Director {
     /** A lodeback at set minutes, for free. Tries again until it finds room. */
     private void elite(Swarm swarm) {
         Body p = ctx.player().body();
-        if (elites < ELITE_MINUTES.length && minute() >= ELITE_MINUTES[elites] && ctx.tick() % 60 == 0
+        float[] at = Conditions.is(ctx.spec(), Conditions.HUNTED) ? HUNTED_MINUTES : ELITE_MINUTES;
+        if (elites < at.length && minute() >= at[elites] && ctx.tick() % 60 == 0
                 && !swarm.closed(p.centerX(), p.footY()) && swarm.arrive(ELITE, 0) != null) {
             elites++;
         }

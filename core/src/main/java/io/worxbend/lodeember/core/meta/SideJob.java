@@ -16,20 +16,20 @@ public record SideJob(String resourceId, int units, Cost pay) {
             List.of(q("res.gold", 60), q("res.rimeglass", 60), q("res.iron", 120)),
             List.of(q("res.gold", 60), q("res.ember", 35)));
 
-    /** As much of the contract's own pay on top. */
+    /** As much of the reward table of the tier, whatever the contract itself pays. */
     private static final float SHARE = 0.75f;
 
     private static ContractTypes.Quota q(String id, int units) {
         return new ContractTypes.Quota(id, units);
     }
 
-    /** The side job of a contract, a pure function of it; null on the first expedition, which has enough to teach. */
+    /** The side job of a contract, a pure function of it; null on the first expedition, which has enough to teach, and in a quiet mountain. */
     public static SideJob of(RunSpec spec) {
-        if (spec.firstRun()) {
+        if (spec.firstRun() || Conditions.is(spec, Conditions.QUIET)) {
             return null;
         }
         List<ContractTypes.Quota> others = WANTED.get(spec.tier() - 1).stream().filter(q -> !q.resourceId().equals(spec.resourceId())).toList();
         ContractTypes.Quota wanted = others.get(Rng.of(spec.seed(), "side").below(others.size()));
-        return new SideJob(wanted.resourceId(), wanted.units(), ContractTypes.reward(spec).times(SHARE));
+        return new SideJob(wanted.resourceId(), wanted.units(), ContractTypes.table(spec, SHARE));
     }
 }

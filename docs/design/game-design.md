@@ -215,12 +215,27 @@ The board at the Hearth shows 3 contracts, rerolled after every expedition. High
 | Boilers: coal each / water cells each / hold time | 8 / 200 / 20 s | 12 / 300 / 24 s | 12 / 300 / 30 s | 14 / 350 / 36 s |
 | Reward | 40 Fe, 20 Co | 40 Fe, 25 Au, 15 Bs | 50 Fe, 30 Au, 25 Rg | 60 Fe, 30 Au, 25 Em |
 
+The table is what a haul pays, whose ore the player keeps. The contracts that take something and are held under attack pay more: **boilers x2.5, The Pour x2.0** of the table (measured with the bot, boilers at tier 3 were lost three times in four, hauls at tier 2 once in four). Haul and queen pay the table. The card shows the final numbers.
+
+**Conditions.** Once one contract has been completed, others may differ in one thing (`Conditions`). At most two of the three cards have one, never the same twice, never the queen. They are drawn from streams of their own, so the rest of the board stays what it was.
+
+| Id | Name | Tiers | What is different | Pay | Director budget |
+|---|---|---|---|---|---|
+| `cond.gassy` | Gassy | 1, 2 | 3 more domes of methane in the contract's layer | x1.25 | x1 |
+| `cond.flooded` | Flooded | 1 to 3 | 3 more lakes of water in the layer | x1.15 | x1 |
+| `cond.rich` | Rich veins | all | veins of the layer hold 40% more ore | x1 | x1.2 |
+| `cond.quiet` | Quiet mountain | all | no side job | x0.8 | x0.75 |
+| `cond.broken_gates` | Broken network | all | gates take no fuel, see section 14 | x1.4 | x1 |
+| `cond.hunted` | Hunted | all | lodebacks at minutes 1.5, 3, 5, 7 and 9 instead of 4, 8 and 12 | x1.25 | x1 |
+
+The extra rooms are placed last and shrink or are left out where a layer is full, so a condition never makes a mountain impossible (`ConditionSweep`, 50 seeds for each tier).
+
 - **Haul.** The quota is more than a bag holds, so it takes a trip home or two (measured: the first quotas of 45 to 90 units were met within a minute). On reaching the quota, that amount is sealed into a mission crate in the bag: weightless, cannot be spent, lost only by death. Boarding the Ascender puts it in the bank: the guild pays for the work and lets you keep the ore. Anything already banked counts, and is not taken from the bank.
 - **Crucible.** A 48 x 36 vessel with an open top, placed in the lower half of the biome in a hall at least 160 wide, with 2 gold veins within 300 px. It keeps gold molten within 40 px. A loaner siphon is issued if the player has none. Carried solid gold may be thrown in at 8 cells per unit (half value), so it is always finishable.
 - **Boilers.** Three sites, 350 to 900 px apart, each with a water pocket of at least 900 cells within 120 px. Water may be siphoned or simply dug a channel for: any water reaching the tank counts. A loaner siphon is issued as in The Pour. Coal may be replaced by twice as much of any other ore. While the player is within 60 px the boiler also condenses 4 cells/s by itself, 10 when too little water is left around it. During the hold the director runs a surge (section 10) and the player must stay within 100 px; leaving pauses progress, never resets it. The boiler has 300 health and loses the melee damage of every enemy that touches it; at 0 it stalls and needs 3 s of drill contact to repair.
 - **Queen.** See section 8.2. Drops 1 Hs and 40 Em.
 
-**Side job.** Every contract but the first also names a little of another ore of its layer (T1 90 Fe or 60 Co; T2 110 Fe, 50 Au or 50 Bs; T3 60 Au, 60 Rg or 120 Fe; T4 60 Au or 35 Em). Carried and banked both count; it adds 75% of the contract's resource reward, only on extraction. It exists so that the length of a run is the player's choice: whoever is strong stays longer.
+**Side job.** Every contract but the first also names a little of another ore of its layer (T1 90 Fe or 60 Co; T2 110 Fe, 50 Au or 50 Bs; T3 60 Au, 60 Rg or 120 Fe; T4 60 Au or 35 Em). Carried and banked both count; it adds 75% of the reward table of the tier (times Hazard, whatever the contract itself or its condition pays), only on extraction. It exists so that the length of a run is the player's choice: whoever is strong stays longer.
 
 **First expedition** is fixed: `msn.haul`, 120 Fe, T1, gentle director (budget x0.6), seed with the first gate within 300 px of the shaft. The director waits until 15 units are in the bag, 120 s at most. The Vault holds 20 Co from the start, so that the first bag of iron pays for the Medbay. Until a contract has been completed, this one stays the first card on the board.
 
@@ -441,6 +456,7 @@ Measured with `OverclockBench` (20 skitterlings and 3 borers in the arena, one i
 - **Finding**: gates hum and cast a teal light 160 px beyond their room; a compass arrow points to the nearest undiscovered gate once the player is in its biome.
 - **Powering**, either way: feed fuel (20 units, any ore, coal counts double) for instant power, or **crank** it by staying within 40 px for 20 s, which makes noise.
 - **Use**: stand on it, press E, choose any powered gate on the map; 1.5 s channel, broken by damage; 8 s cooldown. Enemies cannot use gates. Arrival pushes enemies within 40 px away and gives 1 s of invulnerability.
+- **Broken network** (`cond.broken_gates`): no gate takes fuel, it has to be cranked. Once the Deep is awake a cranked gate leads only to the nearest living gate of the layer above (a layer without one is skipped), and from the first layer to the base; that gate is dark and has to be cranked in turn. The base gate and the recall stay as they are, and walking is always possible, so nobody is trapped.
 - **Emergency recall** (`sys.recall`): hold H for 5 s anywhere, not while taking damage. Takes the player to the base and drops half of the carried loot for good (never the mission crate). Cooldown 180 s. Disabled during the surge.
 
 ## 15. Finale: surge, tide, siege

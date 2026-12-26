@@ -14,6 +14,7 @@ import io.worxbend.lodeember.core.cell.CellWorld;
 import io.worxbend.lodeember.core.cell.Kind;
 import io.worxbend.lodeember.core.cell.Materials;
 import io.worxbend.lodeember.core.gen.Place;
+import io.worxbend.lodeember.core.meta.Conditions;
 import io.worxbend.lodeember.core.meta.Resources;
 import io.worxbend.lodeember.core.phys.Body;
 import java.util.ArrayList;
@@ -55,12 +56,13 @@ final class GateSystem implements Gates {
             this.y = y;
         }
 
-        GateView view() {
-            return new GateView(id, x, y, found, powered, powered ? 1 : progress, dead);
+        GateView view(boolean open) {
+            return new GateView(id, x, y, found || open, powered || open, powered ? 1 : progress, dead);
         }
     }
 
     private final Expedition run;
+    private final boolean broken;
     private final List<Gate> gates = new ArrayList<>();
     private boolean hurt;
     private Gate goal;
@@ -73,6 +75,7 @@ final class GateSystem implements Gates {
 
     GateSystem(Expedition run) {
         this.run = run;
+        broken = Conditions.is(run.spec(), Conditions.BROKEN_GATES);
         Gate base = new Gate(BASE, run.layout().baseX() + Base.GATE, run.layout().groundY());
         base.found = true;
         base.powered = true;
@@ -206,6 +209,10 @@ final class GateSystem implements Gates {
             run.notice("msg.not_ready");
             return;
         }
+        if (broken) {
+            run.notice("msg.network_broken");
+            return;
+        }
         // The Deep has the network by the throat: only muscle helps now.
         if (run.phase() == RunPhase.SURGE || run.phase() == RunPhase.SIEGE) {
             run.notice("msg.gate_unpowered");
@@ -225,7 +232,9 @@ final class GateSystem implements Gates {
         Gate to = find(gateId);
         if (from == null || to == null || to == from || goal != null) {
             run.notice("msg.not_ready");
-        } else if (!to.powered) {
+        } else if (oneLayer() && to != next(from)) {
+            run.notice("msg.gate_too_far");
+        } else if (!to.powered && !oneLayer()) {
             run.notice("msg.gate_unpowered");
         } else if (travelWait > 0) {
             run.notice("msg.not_ready");
@@ -234,6 +243,40 @@ final class GateSystem implements Gates {
             travel = 0;
             run.events().cue("sfx.gate_travel", from.x, from.y);
         }
+    }
+
+    /** A broken network, once the Deep is awake: a gate carries one layer up, and there the next one has to be cranked. */
+    private boolean oneLayer() {
+        return broken && (run.phase() == RunPhase.SURGE || run.phase() == RunPhase.SIEGE);
+    }
+
+    /** The nearest living gate of the layer above; of the one above that if the tide or a miner left none; at last the base. */
+    private Gate next(Gate from) {
+        if (from.id.equals(BASE)) {
+            return null;
+        }
+        for (int tier = tier(from) - 1; tier >= 1; tier--) {
+            Gate best = null;
+            for (Gate g : gates) {
+                if (!g.dead && !g.id.equals(BASE) && tier(g) == tier && (best == null || far(g, from) < far(best, from))) {
+                    best = g;
+                }
+            }
+            if (best != null) {
+                return best;
+            }
+        }
+        return gates.getFirst();
+    }
+
+    private int tier(Gate g) {
+        return run.layout().tierAt(g.x, g.y);
+    }
+
+    private static long far(Gate a, Gate b) {
+        long dx = a.x - b.x;
+        long dy = a.y - b.y;
+        return dx * dx + dy * dy;
     }
 
     /** The powered gate the player stands on, or null. */
@@ -259,7 +302,7 @@ final class GateSystem implements Gates {
         if (goal == null) {
             return;
         }
-        if (hurt || here() == null || !goal.powered || run.player().dead()) {
+        if (hurt || here() == null || goal.dead || !goal.powered && !oneLayer() || run.player().dead()) {
             goal = null;
             return;
         }
@@ -325,7 +368,8 @@ final class GateSystem implements Gates {
         int id = 100;
         for (Gate g : gates) {
             String state = g.dead ? "broken" : g.powered ? "open" : g == cranking ? "work" : "idle";
-            String prompt = g.dead || run.phase().ended() ? null : g.powered ? "Travel" : "Feed the gate, or stand by to crank";
+            String prompt = g.dead || run.phase().ended() ? null : g.powered ? "Travel"
+                    : broken ? "Stand by to crank the gate" : "Feed the gate, or stand by to crank";
             // At the base the Gatehouse stands around it: only its middle is the gate.
             int reach = g.id.equals(BASE) ? 14 : g.id.equals(RELAY) ? 16 : ROOM / 2;
             out.add(new Spot(new Prop(id++, "prop.gate", g.id, g.x, g.y, 58, 60, state, g.powered ? 1 : g.progress, prompt),
@@ -344,8 +388,11 @@ final class GateSystem implements Gates {
     @Override
     public List<GateView> all() {
         List<GateView> views = new ArrayList<>(gates.size());
+        // What a broken network leads to can be chosen on the map, though it is dark over there.
+        Gate from = oneLayer() ? here() : null;
+        Gate next = from == null ? null : next(from);
         for (Gate g : gates) {
-            views.add(g.view());
+            views.add(g.view(g == next));
         }
         return views;
     }

@@ -88,4 +88,53 @@ class ContractBoardTest {
         }
         assertEquals(2, ContractBoard.offers(at(2, 1), 4).getLast().tier(), "not deeper than the Hearth allows");
     }
+
+    @Test
+    void conditionsNeverFillTheBoardAndNeverRepeat() {
+        Set<String> seen = new HashSet<>();
+        int with = 0;
+        for (int hearth = 1; hearth <= 5; hearth++) {
+            for (long seed = 0; seed < 400; seed++) {
+                List<RunSpec> board = ContractBoard.offers(at(hearth, seed), 0);
+                List<String> on = board.stream().map(RunSpec::condition).filter(java.util.Objects::nonNull).toList();
+                assertTrue(on.size() <= 2, "one card has none");
+                assertEquals(on.size(), Set.copyOf(on).size());
+                for (RunSpec s : board) {
+                    assertTrue(s.condition() == null || !s.contractId().equals("msn.queen") && Conditions.of(s).fits(s.tier()), s.toString());
+                }
+                seen.addAll(on);
+                with += on.size();
+            }
+        }
+        assertEquals(Conditions.ALL.all().size(), seen.size());
+        assertTrue(with > 2000 && with < 3800, "about one or two of three: " + with);
+        assertTrue(ContractBoard.offers(Profile.fresh(3), 0).stream().allMatch(s -> s.condition() == null));
+        for (long seed = 0; seed < 50; seed++) {
+            assertTrue(ContractBoard.offers(Profile.fresh(seed).withRunStarted(), 0).stream().allMatch(s -> s.condition() == null),
+                    "none before the first contract is done");
+        }
+    }
+
+    @Test
+    void aConditionGoesWithItsContract() {
+        RunSpec s = new RunSpec(1, "msn.boilers", 2, "res.coal", 3, 1, false, Conditions.GASSY);
+        assertEquals(Conditions.GASSY, s.withHazard(2).withSeed(4).condition());
+        assertNull(new RunSpec(1, "msn.boilers", 2, "res.coal", 3, 1, false).condition());
+    }
+
+    @Test
+    void theHarderWorkPaysMoreAndTheSideJobWhatItAlwaysDid() {
+        RunSpec haul = new RunSpec(1, "msn.haul", 2, "res.gold", 180, 1, false);
+        RunSpec boilers = new RunSpec(1, "msn.boilers", 2, "res.coal", 3, 1, false);
+        RunSpec pour = new RunSpec(1, "msn.crucible", 2, "res.gold", 900, 1, false);
+        assertEquals(Map.of("res.iron", 40, "res.gold", 25, "res.blastspar", 15), ContractTypes.reward(haul).units());
+        assertEquals(Map.of("res.iron", 100, "res.gold", 63, "res.blastspar", 38), ContractTypes.reward(boilers).units());
+        assertEquals(Map.of("res.iron", 80, "res.gold", 50, "res.blastspar", 30), ContractTypes.reward(pour).units());
+        for (RunSpec s : List.of(haul, boilers, pour, boilers.withCondition(Conditions.HUNTED))) {
+            assertEquals(Map.of("res.iron", 30, "res.gold", 19, "res.blastspar", 12), SideJob.of(s).pay().units());
+        }
+        assertEquals(56, ContractTypes.reward(haul.withCondition(Conditions.BROKEN_GATES)).units().get("res.iron"));
+        assertEquals(32, ContractTypes.reward(haul.withCondition(Conditions.QUIET)).units().get("res.iron"));
+        assertNull(SideJob.of(haul.withCondition(Conditions.QUIET)));
+    }
 }

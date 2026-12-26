@@ -17,6 +17,7 @@ import io.worxbend.lodeember.core.api.PlayerView;
 import io.worxbend.lodeember.core.api.Prop;
 import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.api.RunPhase;
+import io.worxbend.lodeember.core.meta.Conditions;
 import io.worxbend.lodeember.core.scenario.Scenario;
 import java.util.List;
 import java.util.function.BiPredicate;
@@ -176,6 +177,11 @@ public final class PlayScreen implements Screen {
             if (g.powered()) {
                 open(new MapScreen(services, this, true));
                 return true;
+            }
+            if (Conditions.is(run.spec(), Conditions.BROKEN_GATES)) {
+                // Nothing to choose here; the simulation says why.
+                run.command(new Command.FuelGate(g.id(), "res.coal"));
+                return false;
             }
             // Once the Deep is awake no fuel helps: E belongs to the crank.
             if (run.phase() != RunPhase.SURGE && run.phase() != RunPhase.SIEGE) {

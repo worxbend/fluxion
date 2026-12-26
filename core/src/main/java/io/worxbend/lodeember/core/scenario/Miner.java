@@ -20,6 +20,7 @@ import io.worxbend.lodeember.core.cell.CellWorld;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.cell.Materials;
 import io.worxbend.lodeember.core.gen.Place;
+import io.worxbend.lodeember.core.meta.Conditions;
 import io.worxbend.lodeember.core.meta.Resources;
 import io.worxbend.lodeember.core.phys.Body;
 import java.util.ArrayDeque;
@@ -509,11 +510,18 @@ final class Miner implements Scenario.Script {
         }
         if (go(there.x(), there.y(), 10) && there.powered()) {
             if (run.channel() == null && now % 20 == 0) {
-                ((Run) run).command(new Command.Teleport("gate.base"));
+                ((Run) run).command(new Command.Teleport(wayUp(there).id()));
             }
         } else if (far(there.x(), there.y()) < 24) {
             exitAt = now + 60 * 12;
         }
+    }
+
+    /** The base, or in a broken network the gate of the next layer up. */
+    private GateView wayUp(GateView from) {
+        boolean hops = Conditions.is(run.spec(), Conditions.BROKEN_GATES) && run.phase() == RunPhase.SURGE;
+        return run.gates().stream().filter(g -> hops && g.powered() && g.y() < from.y() && !g.id().equals("gate.base"))
+                .max(Comparator.comparingInt(GateView::y)).orElseGet(() -> gate("gate.base"));
     }
 
     private GateView gate(String id) {
