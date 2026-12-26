@@ -44,6 +44,7 @@ final class Hud {
     /** Room for an arrow, its icon and a distance of four digits. */
     static final int POINTER_W = 36;
     static final int POINTER_H = 30;
+    private static final int THREAT = 14;
 
     private static final class Line {
         final String text;
@@ -66,6 +67,7 @@ final class Hud {
     private final Guide guide;
     private final SideJob side;
     private final MaterialColors colors = new MaterialColors();
+    private final Dangers dangers = new Dangers();
     private final List<Line> notices = new ArrayList<>();
     /** The prompt as last drawn, which markers leave free. */
     private float[] promptAt;
@@ -105,6 +107,7 @@ final class Hud {
             case GameEvent.Notice n -> notice(n.id());
             case GameEvent.LevelUp _ -> levelAge = 0;
             case GameEvent.EnemyHurt _ -> hitAge = 0;
+            case GameEvent.PlayerHurt h -> dangers.hurt(h);
             case GameEvent.Banked b -> say("+" + b.units() + " in the Vault", Palette.FUNGUS[4]);
             case GameEvent.GateFound _ -> say("Gate found", Palette.FUNGUS[4]);
             case GameEvent.GatePowered _ -> say("The gate has power", Palette.FUNGUS[4]);
@@ -148,6 +151,7 @@ final class Hud {
     void tick() {
         tick++;
         hints.tick();
+        dangers.tick();
         if (guide != null && guide.tick()) {
             services.audio().ui("sfx.bank_tick");
         }
@@ -220,6 +224,8 @@ final class Hud {
             above = hint(c, above);
         }
         captions(c, Math.min(h - 42, compact ? above - 14 : h));
+        Body b = run.player().body();
+        dangers.draw(c, b, screenX(c, b.centerX()), screenY(c, b.centerY()), services.settings().reduceFlashes);
         reticle(c);
     }
 
@@ -593,6 +599,7 @@ final class Hud {
         if (promptAt != null) {
             pointed.add(promptAt);
         }
+        threats(c);
         Marker lead = guiding() ? guide.now().where().get() : null;
         if (lead != null) {
             // One arrow at a time while learning.
@@ -628,14 +635,34 @@ final class Hud {
         }
     }
 
-    /** At the edge an arrow, the icon and the distance; in view a small bobbing icon, unless the thing shows itself. */
-    private void point(Canvas c, float worldX, float worldY, Glyph glyph, int rgb, boolean always) {
-        float x = screenX(c, worldX);
-        float y = screenY(c, worldY);
+    /** Attacks from outside the picture. They come first, so everything else has to make room for them. */
+    private void threats(Canvas c) {
+        for (EnemyView e : Dangers.threats(run, view.worldX(0), view.worldY(0), view.worldX(0) + Canvas.W, view.worldY(0) + Canvas.H)) {
+            float dx = screenX(c, e.body().centerX()) - c.w() / 2f;
+            float dy = screenY(c, e.body().centerY()) - c.h() / 2f;
+            float[] at = edge(c, dx, dy, THREAT, THREAT);
+            pointed.add(new float[] {at[0], at[1], THREAT / 2f, THREAT / 2f});
+            c.fill(at[0] - 6, at[1] - 6, 13, 13, Palette.INK[0], 0.75f);
+            c.glyph(Glyph.arrow(dx, dy), at[0] - 3, at[1] - 3, Palette.HOSTILE, 1);
+        }
+    }
+
+    /** Where at the edge something of this size can stand that points along dx, dy and covers nothing. */
+    private float[] edge(Canvas c, float dx, float dy, int w, int h) {
         int marginX = 26;
         int top = 62;
         // Above the hint and the build legend.
         int bottom = c.h() - (c.w() < 400 ? 80 : 76);
+        float cx = c.w() / 2f;
+        float cy = c.h() / 2f;
+        float t = Math.min(dx == 0 ? 9 : (cx - marginX) / Math.abs(dx), dy == 0 ? 9 : (dy < 0 ? cy - top : bottom - cy) / Math.abs(dy));
+        return makeRoom(pointed, cx + dx * t, cy + dy * t, marginX, c.w() - marginX, top, bottom, w, h);
+    }
+
+    /** At the edge an arrow, the icon and the distance; in view a small bobbing icon, unless the thing shows itself. */
+    private void point(Canvas c, float worldX, float worldY, Glyph glyph, int rgb, boolean always) {
+        float x = screenX(c, worldX);
+        float y = screenY(c, worldY);
         boolean inside = x > 8 && x < c.w() - 8 && y > 8 && y < c.h() - 8;
         if (inside) {
             if (glyph != Glyph.GATE || always) {
@@ -644,16 +671,11 @@ final class Hud {
             }
             return;
         }
-        float cx = c.w() / 2f;
-        float cy = c.h() / 2f;
-        float dx = x - cx;
-        float dy = y - cy;
-        float t = Math.min(dx == 0 ? 9 : (cx - marginX) / Math.abs(dx), dy == 0 ? 9 : (dy < 0 ? cy - top : bottom - cy) / Math.abs(dy));
-        float ex = cx + dx * t;
-        float ey = cy + dy * t;
-        float[] free = makeRoom(pointed, ex, ey, marginX, c.w() - marginX, top, bottom);
-        ex = free[0];
-        ey = free[1];
+        float dx = x - c.w() / 2f;
+        float dy = y - c.h() / 2f;
+        float[] free = edge(c, dx, dy, POINTER_W, POINTER_H);
+        float ex = free[0];
+        float ey = free[1];
         pointed.add(new float[] {ex, ey, POINTER_W / 2f, POINTER_H / 2f});
         Body b = run.player().body();
         String far = Math.round(Math.hypot(worldX - b.centerX(), worldY - b.centerY())) + " m";
@@ -665,6 +687,11 @@ final class Hud {
 
     /** The nearest place along the edge where an arrow with its distance covers nothing of what is taken: middle x and y, half width, half height. */
     static float[] makeRoom(List<float[]> taken, float x, float y, float left, float right, float top, float bottom) {
+        return makeRoom(taken, x, y, left, right, top, bottom, POINTER_W, POINTER_H);
+    }
+
+    /** The same for something w wide and h high. */
+    static float[] makeRoom(List<float[]> taken, float x, float y, float left, float right, float top, float bottom, int w, int h) {
         boolean sideways = y <= top + 1 || y >= bottom - 1;
         for (int step = 0; step < 400; step++) {
             int off = (step & 1) == 0 ? step / 2 : -(step + 1) / 2;
@@ -672,7 +699,7 @@ final class Hud {
             float ay = sideways ? y : y + off;
             boolean free = ax >= left && ax <= right && ay >= top && ay <= bottom;
             for (float[] o : taken) {
-                free &= Math.abs(o[0] - ax) >= o[2] + POINTER_W / 2f || Math.abs(o[1] - ay) >= o[3] + POINTER_H / 2f;
+                free &= Math.abs(o[0] - ax) >= o[2] + w / 2f || Math.abs(o[1] - ay) >= o[3] + h / 2f;
             }
             if (free) {
                 return new float[] {ax, ay};

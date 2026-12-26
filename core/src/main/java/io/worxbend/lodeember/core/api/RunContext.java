@@ -21,6 +21,11 @@ public interface RunContext extends RunView {
 
     EventBus events();
 
+    /** Assist chosen before the run: factor on all damage to the player, 1 for none. */
+    default float damageTaken() {
+        return 1;
+    }
+
     Terrain terrain();
 
     /** Queues an explosion; at most a few are carried out per tick. */

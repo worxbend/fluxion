@@ -352,6 +352,8 @@ Coordinates are on the 480x270 canvas, origin top left. **Panel style**: INK 0 o
 | Boss bar | 120, 250, 210, 8 | replaces nothing; name above |
 | Reticle | mouse | four 4 px ticks and a dot; opens with spread, closes on hit; shows drill reach as a ring while RMB is held |
 
+**Hits have a side.** Every hit with a place of origin shows a red arc of 50 degrees, 2 px thick, 26 px from the player's middle, for 0.5 s; more damage, stronger arc; at most 3. With "Fewer flashes" it swells and fades instead of jumping. Attacks about to come from outside the picture (lit cindertick, borer in its tell, charging lodeback, leaping magmaw, within 260 px) get a small pink arrow at the edge, at most 2, placed before every other arrow. Small enemies on top of the player are drawn in front of him.
+
 The centre 280 x 180 px stays clear apart from the hint line, damage numbers and the reticle. Below 25% health the vignette turns red and slow, without flashing.
 
 **Surge**: horn, "The Deep is awake" at 2x for 2 s, contract panel becomes the tide distance. **Siege**: contract panel shows the Ascender charge.
@@ -369,7 +371,7 @@ The centre 280 x 180 px stays clear apart from the hint line, damage numbers and
 | **Build mode** | strip of 6 at bottom centre, pixel ghost: teal if valid, FLESH hatch if not, reason in the hint line |
 | **Pause** | left column: Resume, Map, Settings, Leave expedition (states exactly what is lost), Quit to title. Right: current upgrades as icons |
 | **Settings** | tabs: Video, Sound, Controls, Accessibility. Rows 14 px, changes apply at once |
-| **Summary** | ore counted up by method (drilled, melted, blasted, lost), Seals stamped onto paper, kills, time, seed. On death: "Lost with the bag" list, then "Safe in the Vault" list. Skippable with any key after 0.5 s |
+| **Summary** | ore counted up by method (drilled, melted, blasted, lost), Seals stamped onto paper, kills, time, seed. On death, under the counts: what killed the player, one line on what helps against it (the same sentence as in the handbook, `Causes`), and the three largest sources of damage; large text drops how the ore was won to make room. On the right "Lost with the bag", then "Safe in the Vault". Skippable with any key after 0.5 s |
 
 ### 9.3 Accessibility
 

@@ -466,7 +466,7 @@ Expeditions are not resumable in the first build. The save is written on every b
 
 ### 17.1 The guide
 
-On the first expedition a panel under the contract shows one step at a time, with a bar where progress can be counted and one arrow to where it is done; all other arrows are hidden. Steps: legs, shaft, drill, 40 ore, gate, bank, Medbay, quota, flight, Ascender, siege, boarding. "Defend yourself" interrupts them while an enemy is near and fewer than 3 have died. The guide only looks on: steps that are already done, or no longer matter, are skipped. Switching hints off switches it off. Before the first drop the loading screen shows four lines and waits for a key. After a loss the summary gives one piece of advice. The handbook (`HandbookScreen`) is on the title and in the pause menu.
+On the first expedition a panel under the contract shows one step at a time, with a bar where progress can be counted and one arrow to where it is done; all other arrows are hidden. Steps: legs, shaft, drill, 40 ore, gate, bank, Medbay, quota, flight, Ascender, siege, boarding. "Defend yourself" interrupts them while an enemy is near and fewer than 3 have died. The guide only looks on: steps that are already done, or no longer matter, are skipped. Switching hints off switches it off. Before the first drop the loading screen shows four lines and waits for a key. After a loss the summary names the cause, what helps against it and what hurt most. Every wound carries its cause and direction (`GameEvent.PlayerHurt`), and the amounts add up to the health and shield lost. The handbook (`HandbookScreen`) is on the title and in the pause menu.
 
 ### 17.2 Hints
 

@@ -8,7 +8,9 @@ import io.worxbend.lodeember.core.api.BagView;
 import io.worxbend.lodeember.core.api.Card;
 import io.worxbend.lodeember.core.api.Channel;
 import io.worxbend.lodeember.core.api.Cost;
+import io.worxbend.lodeember.core.api.Damage;
 import io.worxbend.lodeember.core.api.DirectorView;
+import io.worxbend.lodeember.core.api.EnemyView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.GateView;
 import io.worxbend.lodeember.core.api.Marker;
@@ -30,6 +32,7 @@ import io.worxbend.lodeember.core.gen.WorldGen;
 import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.meta.SaveStores;
+import io.worxbend.lodeember.core.phys.Body;
 import io.worxbend.lodeember.core.run.Expedition;
 import io.worxbend.lodeember.core.run.RunSetup;
 import io.worxbend.lodeember.core.scenario.Arena;
@@ -66,6 +69,7 @@ public final class UiScenarios {
         SCREENS.put("ui-controls", "Settings, controls");
         SCREENS.put("ui-access", "Settings, accessibility");
         SCREENS.put("ui-hud", "The HUD with everything lit");
+        SCREENS.put("ui-hurt", "Hits from three sides and two attacks from outside the picture");
         SCREENS.put("ui-surge", "The HUD in the surge");
         SCREENS.put("ui-siege", "The HUD in the siege, health low");
         SCREENS.put("ui-gate", "Feeding a gate");
@@ -113,11 +117,12 @@ public final class UiScenarios {
             case "title" -> new TitleScreen(services);
             case "contracts" -> new ContractsScreen(services, veteran(), _ -> board(seed));
             case "summary" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.FAILED, spec,
-                    new RunSummary(Map.of("DRILLED", 142, "BLASTED", 19), 12, 64, 87, Cost.FREE, 0),
-                    Map.of("res.iron", 41, "res.gold", 17, "res.blastspar", 9, "res.coal", 3), veteran().bank(), 60 * 731));
+                    new RunSummary(Map.of("DRILLED", 142, "BLASTED", 19), 12, 64, 87, Cost.FREE, 0, "enm.skitterling",
+                            Map.of("enm.skitterling", 64, "mat.fire", 22, "self", 11, "mat.acid", 4)),
+                    Map.of("res.iron", 41, "res.gold", 17, "res.blastspar", 9, "res.coal", 3), veteran().bank(), 60 * 731, null));
             case "ui-extracted" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.EXTRACTED, board(seed).get(2),
                     new RunSummary(Map.of("DRILLED", 181, "MELTED", 66, "BLASTED", 48, "RIG", 40, "SHOT", 6), 23, 341, 412,
-                            ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343));
+                            ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343, null));
             case "ui-ending" -> new EndingScreen(services, 60 * 1711);
             case "ui-first" -> new FirstStartScreen(services);
             case "ui-loading" -> new LoadingScreen(services, spec, veteran(), (_, progress) -> {
@@ -207,6 +212,50 @@ public final class UiScenarios {
         }
     }
 
+    /** An enemy in one pose. */
+    private record Foe(String type, String anim, Body body) implements EnemyView {
+        @Override
+        public int id() {
+            return 1_000_000 + anim.hashCode() % 1000;
+        }
+
+        @Override
+        public float health01() {
+            return 1;
+        }
+
+        @Override
+        public int status() {
+            return 0;
+        }
+
+        @Override
+        public int animTick() {
+            return 0;
+        }
+
+        @Override
+        public boolean facingLeft() {
+            return true;
+        }
+
+        @Override
+        public int upX() {
+            return 0;
+        }
+
+        @Override
+        public int upY() {
+            return -1;
+        }
+    }
+
+    private static Body at(int x, int footY) {
+        Body b = new Body(8, 6);
+        b.placeFeet(x, footY);
+        return b;
+    }
+
     private static Bag bag() {
         Map<String, Integer> units = new LinkedHashMap<>();
         units.put("res.ember", 6);
@@ -248,6 +297,14 @@ public final class UiScenarios {
                 s.with("markers", List.of(new Marker("objective", x + 900, y + 300), new Marker("vein", x - 70, y)));
                 events.add(new GameEvent.Notice("msg.cannot_pay"));
                 events.add(new GameEvent.Banked(42));
+            }
+            case "ui-hurt" -> {
+                s.with("markers", List.of(new Marker("objective", x + 900, y + 10)));
+                s.with("enemies", List.of(new Foe("enm.cindertick", "fuse", at(x + 250, y)), new Foe("enm.borer", "telegraph", at(x - 80, y - 210)),
+                        new Foe("enm.skitterling", "run", at(x + 3, y)), new Foe("enm.skitterling", "run", at(x - 40, y))));
+                events.add(new GameEvent.PlayerHurt(4, Damage.Kind.MELEE, "enm.skitterling", x - 40, y - 4));
+                events.add(new GameEvent.PlayerHurt(18, Damage.Kind.BLAST, "enm.cindertick", x + 60, y - 50));
+                events.add(new GameEvent.PlayerHurt(9, Damage.Kind.FIRE, "mat.lava", x, y + 8));
             }
             case "ui-surge" -> {
                 s.with("phase", RunPhase.SURGE).with("tideY", y + 214).with("channel", new Channel("crank", 0.4f));

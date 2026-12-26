@@ -6,6 +6,7 @@ import io.worxbend.lodeember.client.gfx.Glyph;
 import io.worxbend.lodeember.client.gfx.Palette;
 import io.worxbend.lodeember.client.gfx.PixelFont;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -36,8 +37,7 @@ final class HandbookScreen extends UiScreen {
                 new Entry(Glyph.CLOCK, "Listen for the horn", "The swarm comes in waves. Top right shows when. Be in a tunnel, not in the "
                         + "middle of a cave: they can only come from two sides."),
                 new Entry(Glyph.FUEL, "Fly less", "Fuel returns quickly on the ground and slowly in the air."),
-                new Entry(Glyph.BURNING, "On fire?", "Water puts you out at once. Stay away from burning coal and from oil."),
-                new Entry(Glyph.ARROW_UP, "Stuck?", "Hold {RECALL} to be pulled home. It costs half the bag."))),
+                new Entry(Glyph.ARROW_UP, "Stuck?", "Hold {RECALL} to be pulled home. It costs half the bag.")), Causes.HAZARDS),
         ORES("Ores", List.of(
                 new Entry(Glyph.IRON, "Iron", "Harmless. Everything is built from it."),
                 new Entry(Glyph.COAL, "Coal", "Burns, and so does everything beside it. Counts double as gate fuel."),
@@ -45,22 +45,31 @@ final class HandbookScreen extends UiScreen {
                 new Entry(Glyph.BLASTSPAR, "Blastspar", "Explodes when the drill gets it hot. Tap, wait, tap again, or wet it first."),
                 new Entry(Glyph.RIMEGLASS, "Rimeglass", "Shatters in fire. Blast it or drill it."),
                 new Entry(Glyph.EMBER, "Ember", "Too hot to touch. Pour water on it, then drill."))),
-        CREATURES("Creatures", List.of(
-                new Entry(Glyph.SKULL, "Skitterling", "Many, small, on walls and ceilings. Fight them where the way is narrow."),
-                new Entry(Glyph.SKULL, "Borer", "Comes through the rock. Step aside when the wall shakes."),
-                new Entry(Glyph.SKULL, "Cindertick", "Runs at you and bursts into fire. Shoot it early, near its friends."),
-                new Entry(Glyph.SKULL, "Gasbag", "Leaks gas that burns. Pop it from far away."),
-                new Entry(Glyph.SKULL, "Sludge Spitter", "Lobs acid from a distance. Get close or behind rock."),
-                new Entry(Glyph.SKULL, "Rimeback", "Armoured in front. Hit it from behind, or with fire."),
-                new Entry(Glyph.SKULL, "Magmaw", "Swims in lava. Water turns it to stone for a moment."),
-                new Entry(Glyph.SKULL, "Lodeback", "Eats ore and leaves you alone until you shoot. Drops all it ate.")));
+        CREATURES("Creatures", Causes.CREATURES.stream().map(c -> new Entry(Glyph.SKULL, c.title(), c.text())).toList());
 
         final String title;
         final List<Entry> entries;
 
         Page(String title, List<Entry> entries) {
+            this(title, entries, List.of());
+        }
+
+        /** @param more dangers that come after the entries */
+        Page(String title, List<Entry> entries, List<Causes.Cause> more) {
             this.title = title;
-            this.entries = entries;
+            List<Entry> all = new ArrayList<>(entries);
+            more.stream().filter(c -> c.title() != null).forEach(c -> all.add(new Entry(sign(c.id()), c.title(), c.text())));
+            this.entries = List.copyOf(all);
+        }
+
+        private static Glyph sign(String cause) {
+            return switch (cause) {
+                case "mat.lava", "mat.fire" -> Glyph.BURNING;
+                case "mat.acid" -> Glyph.CORRODED;
+                case "mat.water", "mat.methane" -> Glyph.AIR;
+                case "mat.blastspar" -> Glyph.BLASTSPAR;
+                default -> Glyph.SKULL;
+            };
         }
     }
 

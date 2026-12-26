@@ -275,14 +275,30 @@ final class Actors {
             nugget(run, n);
         }
         for (EnemyView e : run.enemies()) {
-            enemy(e);
+            if (!covers(e, run.player().body())) {
+                enemy(e);
+            }
         }
         lift(0);
         player(run);
+        // What sits on the player must be seen to be shaken off.
+        lift(LIFT);
+        for (EnemyView e : run.enemies()) {
+            if (covers(e, run.player().body())) {
+                enemy(e);
+            }
+        }
+        lift(0);
         shots(run);
         debris(run.debris());
         effects.particles.draw(this::fill);
         flourishes(run);
+    }
+
+    private static boolean covers(EnemyView e, Body b) {
+        Body o = e.body();
+        // Large ones would hide the player instead.
+        return o.w * o.h <= 2 * b.w * b.h && o.x < b.x + b.w && o.x + o.w > b.x && o.y < b.y + b.h && o.y + o.h > b.y;
     }
 
     /** Least glow of the pictures drawn from now on. */

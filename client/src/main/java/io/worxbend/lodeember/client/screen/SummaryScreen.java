@@ -30,11 +30,14 @@ public final class SummaryScreen extends UiScreen {
      * All the screen needs, copied so that the run can go.
      *
      * @param lost what was in the bag of a failed run
+     * @param own the one thing in hand that can hurt its owner, see {@link Causes#own}
      */
-    record Outcome(RunPhase end, RunSpec spec, RunSummary summary, Map<String, Integer> lost, Map<String, Integer> vault, long ticks) {
+    record Outcome(RunPhase end, RunSpec spec, RunSummary summary, Map<String, Integer> lost, Map<String, Integer> vault, long ticks,
+            String own) {
         static Outcome of(Run run) {
             Map<String, Integer> bag = run.phase() == RunPhase.EXTRACTED ? Map.of() : Map.copyOf(run.bag().contents());
-            return new Outcome(run.phase(), run.spec(), run.summary(), bag, Map.copyOf(run.profile().bank()), run.tick());
+            return new Outcome(run.phase(), run.spec(), run.summary(), bag, Map.copyOf(run.profile().bank()), run.tick(),
+                    Causes.own(run.player()));
         }
 
         /** Shown once the last thing in the mountain is dead on its hardest day. */
@@ -152,10 +155,11 @@ public final class SummaryScreen extends UiScreen {
         c.fill(x + 8, y + 17, w - 16, 1, Palette.BONE[2], 1);
         int column = w / 2 - 14;
         int step = compact ? 10 : 12;
-        for (int i = 0; i < rows.size(); i++) {
+        List<Row> table = shown(compact);
+        for (int i = 0; i < table.size(); i++) {
             float progress = Math.clamp((shown - i * LINE_TICKS) / (float) LINE_TICKS, 0, 1);
             if (progress > 0) {
-                Row r = rows.get(i);
+                Row r = table.get(i);
                 c.text(r.name(), x + 8, y + 23 + i * step, Palette.INK[1]);
                 c.textRight(Integer.toString(Math.round(r.count() * progress)), x + 8 + column, y + 23 + i * step, r.rgb());
             }
@@ -168,17 +172,47 @@ public final class SummaryScreen extends UiScreen {
             row = list(c, "Lost with the bag", out.lost(), right, row, x + w - 8, Palette.FLESH[3]) + 5;
         }
         list(c, out.end() == RunPhase.EXTRACTED ? "In the Vault" : "Safe in the Vault", out.vault(), right, row, x + w - 8, Palette.INK[1]);
+        int y1 = y + 25 + (counted() ? shown(compact).size() : 0) * step;
+        if (counted() && out.summary().killedBy() != null) {
+            y1 = cause(c, x + 8, y1, column);
+        }
         c.text("Seed " + out.spec().seed(), x + 8, y + h - 13, Palette.LEATHER[3]);
         String advice = advice(out.end(), out.spec(), out.summary().banked(), out.vault(), out.lost().values().stream().mapToInt(i -> i).sum());
         if (advice != null && counted()) {
             List<String> lines = PixelFont.wrap(advice, column);
             int line = y + h - 18 - lines.size() * 10;
-            for (String l : lines) {
+            // A cause of death says more than general advice.
+            for (String l : line >= y1 ? lines : List.<String>of()) {
                 c.text(l, x + 8, line, Palette.EMBER[2]);
                 line += 10;
             }
         }
         stamps(c, right, y + h - (compact ? 28 : 34));
+    }
+
+    /** With large text the cause of death needs the room of how the ore was won. */
+    private List<Row> shown(boolean compact) {
+        return compact && out.summary().killedBy() != null ? rows.subList(rows.size() - 2, rows.size()) : rows;
+    }
+
+    /** What did it, what helps against it, and what hurt most. Returns where it ends. */
+    private int cause(Canvas c, int x, int y, int width) {
+        String by = out.summary().killedBy();
+        int row = y;
+        for (String l : PixelFont.wrap(Causes.death(by, out.own()), width)) {
+            c.text(l, x, row, Palette.FLESH[3]);
+            row += 10;
+        }
+        for (String l : PixelFont.wrap(Causes.of(by).counter(), width)) {
+            c.text(l, x, row, Palette.INK[1]);
+            row += 10;
+        }
+        row += 2;
+        for (String l : PixelFont.wrap("Most damage: " + Causes.most(out.summary().hurtBy(), 3), width)) {
+            c.text(l, x, row, Palette.LEATHER[3]);
+            row += 10;
+        }
+        return row;
     }
 
     /** One thing to do differently, or to do next. Null for those who know. */
