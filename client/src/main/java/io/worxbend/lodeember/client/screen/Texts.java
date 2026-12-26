@@ -16,7 +16,18 @@ final class Texts {
             Map.entry("msg.wake_warning", "Finishing this will wake the Deep"),
             Map.entry("msg.gate_unpowered", "That gate has no power"),
             Map.entry("msg.save_failed", "The save could not be written. Check the disk"),
-            Map.entry("msg.vein_found", "The ground shifts: a new vein, marked on the map"));
+            Map.entry("msg.vein_found", "The ground shifts: a new vein, marked on the map"),
+            Map.entry("msg.wave_borers", "Borers: the rock is moving"),
+            Map.entry("msg.wave_flood", "Skitterlings, a great many"),
+            Map.entry("msg.wave_spitters", "Spitters are coming. Find cover"),
+            Map.entry("msg.wave_cinderticks", "Cinderticks. Keep your distance"),
+            Map.entry("msg.wave_rimebacks", "Rimebacks. Fire strips their armour"),
+            Map.entry("msg.wave_magmaws", "Magmaws. Water stops them"),
+            Map.entry("msg.siege_left", "They come from the left"),
+            Map.entry("msg.siege_right", "They come from the right"),
+            Map.entry("msg.siege_heavy", "Something heavy is coming"),
+            Map.entry("msg.siege_all", "All of them now"),
+            Map.entry("msg.needs_water", "It needs water, not more coal"));
 
     private static final Map<Stat, String> STATS = Map.ofEntries(
             Map.entry(Stat.MAX_HEALTH, "Health"), Map.entry(Stat.BASE_HEAL, "Healing per second"), Map.entry(Stat.REVIVES, "Revives per run"),

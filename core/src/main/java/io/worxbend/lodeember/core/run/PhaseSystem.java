@@ -27,6 +27,11 @@ final class PhaseSystem {
     private final Tide tide;
     private RunPhase phase = RunPhase.BRIEF;
     private float charge;
+    /** Seconds the present siege needs in all. */
+    private float length;
+    private int act;
+    /** Where the first act of the siege comes from. */
+    private final int side;
     /** Seconds the first expedition stays quiet at most. */
     private float grace;
     private float leaving;
@@ -39,6 +44,7 @@ final class PhaseSystem {
     PhaseSystem(Expedition run) {
         this.run = run;
         tide = new Tide(run);
+        side = run.rng("siege").below(2) * 2 - 1;
     }
 
     RunPhase phase() {
@@ -91,6 +97,7 @@ final class PhaseSystem {
         }
         if (phase == RunPhase.SIEGE && charge > 0 && run.atBase()) {
             charge = Math.max(0, charge - RunContext.DT);
+            play();
         }
         leaveEarly();
     }
@@ -120,8 +127,19 @@ final class PhaseSystem {
 
     private void besiege(float seconds) {
         charge = seconds;
+        length = seconds;
         enter(RunPhase.SIEGE);
         run.director().mode(Director.Mode.SIEGE);
+        play();
+    }
+
+    /** The act of the siege follows what is left of the charge, so leaving the base holds it up too. */
+    private void play() {
+        int now = charge > length * 2 / 3 ? 1 : charge > length / 3 ? 2 : 3;
+        if (now != act) {
+            act = now;
+            run.director().act(now, side);
+        }
     }
 
     private void enter(RunPhase next) {
@@ -138,6 +156,10 @@ final class PhaseSystem {
             bringCrate();
             run.base().deposit();
             reward = ContractTypes.reward(run.spec());
+            float bonus = run.contract().bonus();
+            if (bonus > 0) {
+                reward = reward.plus(reward.times(bonus));
+            }
             SideJob side = SideJob.of(run.spec());
             if (side != null && run.contractView().sideDone() >= side.units()) {
                 reward = reward.plus(side.pay());
@@ -213,6 +235,7 @@ final class PhaseSystem {
     }
 
     int hiddenState() {
-        return ((tide.hiddenState() * 31 + Float.floatToIntBits(grace)) * 31 + Float.floatToIntBits(leaving)) * 31 + crateUnits;
+        int h = ((tide.hiddenState() * 31 + Float.floatToIntBits(grace)) * 31 + Float.floatToIntBits(leaving)) * 31 + crateUnits;
+        return ((h * 31 + Float.floatToIntBits(charge)) * 31 + Float.floatToIntBits(length)) * 31 + act;
     }
 }

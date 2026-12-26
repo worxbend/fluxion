@@ -5,6 +5,10 @@ import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.RunContext;
 import io.worxbend.lodeember.core.phys.Body;
 import io.worxbend.lodeember.core.util.Rng;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Arrays;
+import java.util.List;
 
 /** Turns the threat clock into points and points into enemies: game-design.md section 10. */
 public final class SwarmDirector implements Director {
@@ -25,16 +29,58 @@ public final class SwarmDirector implements Director {
     private static final float SIEGE_FACTOR = 1.1f;
     /** At least 100 points over the 75 s of a siege. */
     private static final float SIEGE_FLOOR = 100 / 75f;
+    /** Factor on the siege's rate by act: a twentieth less in all than an even siege, for its acts hit harder. */
+    private static final float[] ACT = {1, 1, 0.85f, 1};
+    private static final float BREATH = 4;
+    /** The screen says "Hold the base" for this long and shows no other line meanwhile. */
+    private static final float BANNER = 2.1f;
+    /** Who leads the second act, by the layer of the contract, and how many of a hundred they are. */
+    private static final String[] HEAVY = {"", "enm.borer", "enm.spitter", "enm.rimeback", "enm.magmaw"};
+    /** Fewer from tier 2 on: acid stays on the bedrock of the base, and heavy ones left over meet the third act. */
+    private static final int[] HEAVY_SHARE = {0, 65, 45, 45, 45};
     private static final float GENTLE = 0.6f;
     private static final float[] HAZARD = {1, 1, 1.25f, 1.5f};
     private static final float MERCY = 10;
     private static final float MERCY_EVERY = 90;
     private static final float[] ELITE_MINUTES = {4, 8, 12};
+    /** Seconds to save up for a whole pack before a smaller one has to do. */
+    private static final float PATIENCE = 8;
+    /** Waves have a theme from this minute on, every second one, and say so this many seconds ahead. */
+    private static final float THEMES = 2;
+    private static final float NOTICE = 5;
+    /** So long in a layer brings those who live there, whatever the minute; but nobody from the first layer before minute 1. */
+    private static final float AT_HOME = 45;
+    /** Tries to find room for a part of a theme before it is left out. */
+    private static final int TRIES = 4;
     private static final String FILLER = "enm.skitterling";
     private static final String ELITE = "enm.lodeback";
 
+    /** So many of one kind; the small ones come as one pack, the others one by one. */
+    private record Part(String type, int count) {}
+
+    private record Theme(String notice, List<Part> parts) {}
+
+    private static final Part FEW = new Part(FILLER, 4);
+    private static final Part SOME = new Part(FILLER, 5);
+    private static final Part MANY = new Part(FILLER, 6);
+    private static final Theme CINDERTICKS_4 = theme("msg.wave_cinderticks", "enm.cindertick", 4);
+    private static final Theme CINDERTICKS_5 = theme("msg.wave_cinderticks", "enm.cindertick", 5);
+    /** By layer. */
+    private static final List<List<Theme>> WAVES = List.of(List.of(),
+            List.of(theme("msg.wave_borers", "enm.borer", 3), new Theme("msg.wave_flood", List.of(MANY, MANY, MANY))),
+            List.of(theme("msg.wave_spitters", "enm.spitter", 2, SOME), CINDERTICKS_4),
+            List.of(theme("msg.wave_rimebacks", "enm.rimeback", 2, FEW)),
+            List.of(theme("msg.wave_magmaws", "enm.magmaw", 2), CINDERTICKS_5));
+
+    private static Theme theme(String notice, String type, int count, Part... more) {
+        List<Part> parts = new ArrayList<>(Collections.nCopies(count, new Part(type, 1)));
+        parts.addAll(List.of(more));
+        return new Theme(notice, List.copyOf(parts));
+    }
+
     private final RunContext ctx;
     private final Rng rng;
+    private final Rng waves;
     private Mode mode = Mode.OFF;
     private Beat lastBeat = Beat.CALM;
     private float seconds;
@@ -44,6 +90,24 @@ public final class SwarmDirector implements Director {
     private float borrowed;
     private float owed;
     private EnemyDef wish;
+    /** How many of the wish come together, and how long the purse has been too small for them. */
+    private int pack;
+    private float saving;
+    /** Seconds the player has spent in each layer. */
+    private final float[] lived = new float[5];
+    /** What the next or present wave is made of, from its announcement on. */
+    private Theme theme;
+    /** What is left to buy of it, in {@link Theme#parts}. */
+    private int part;
+    private int misses;
+    /** Of the siege, 1 to 3, or 0 for none. */
+    private int act;
+    /** Seconds until those of the next act come. */
+    private float rest;
+    private boolean giant;
+    /** What is still to be said, and in how many seconds. */
+    private String line;
+    private float lineWait;
     private float wait;
     private float mercy;
     private float mercyWait;
@@ -54,6 +118,7 @@ public final class SwarmDirector implements Director {
     public SwarmDirector(RunContext ctx) {
         this.ctx = ctx;
         rng = ctx.rng("director");
+        waves = ctx.rng("waves");
         ctx.events().on(GameEvent.Exploded.class, e -> {
             if (e.radius() >= LOUD_RADIUS) {
                 noise(LOUD_POINTS);
@@ -69,18 +134,24 @@ public final class SwarmDirector implements Director {
         // The threat clock always runs, but the cycle waits while a mode holds one beat.
         if (mode != Mode.OFF) {
             seconds += RunContext.DT;
+            lived[layer()] += RunContext.DT;
         }
         if (mode == Mode.CYCLE) {
             cycle += RunContext.DT;
         }
         announce();
+        speak();
+        prepare(swarm);
         if (mode == Mode.OFF) {
             return;
         }
         mercy();
         earn(swarm.takeRefund());
-        spend(swarm);
-        elite(swarm);
+        rest = Math.max(0, rest - RunContext.DT);
+        if (rest == 0) {
+            spend(swarm);
+            elite(swarm);
+        }
     }
 
     private void announce() {
@@ -97,6 +168,54 @@ public final class SwarmDirector implements Director {
         if (now == Beat.SURGE) {
             Body p = ctx.player().body();
             ctx.events().cue("sfx.surge_horn", p.centerX(), p.centerY());
+        }
+    }
+
+    private void speak() {
+        lineWait -= RunContext.DT;
+        if (line != null && lineWait <= 0) {
+            ctx.events().emit(new GameEvent.Notice(line));
+            line = null;
+        }
+    }
+
+    private int layer() {
+        Body p = ctx.player().body();
+        return Math.clamp(ctx.layout().tierAt((int) p.centerX(), (int) p.centerY()), 0, 4);
+    }
+
+    /** Chooses what the next wave is about in time to say so. */
+    private void prepare(Swarm swarm) {
+        if (mode != Mode.CYCLE || beat() == Beat.SURGE) {
+            return;
+        }
+        float left = untilSurge();
+        if (theme != null && left > NOTICE) {
+            theme = null;
+            wish = null;
+        }
+        // The wave that this cycle ends in, by its number from the first after minute 2.
+        boolean before = left <= NOTICE && left + RunContext.DT > NOTICE;
+        int wave = (int) (cycle / CYCLE);
+        if (!before || ctx.spec().firstRun() || (wave * CYCLE + LULL + BUILD) / 60 < THEMES || wave % 2 == 0) {
+            return;
+        }
+        // At home nothing would come of it.
+        Body p = ctx.player().body();
+        if (swarm.closed(p.centerX(), p.footY()) || ctx.player().dead()) {
+            return;
+        }
+        List<Theme> all = WAVES.get(layer());
+        int first = all.isEmpty() ? 0 : waves.below(all.size());
+        for (int i = 0; i < all.size() && theme == null; i++) {
+            Theme t = all.get((first + i) % all.size());
+            if (swarm.room(t.parts.getFirst().type)) {
+                theme = t;
+                part = 0;
+                misses = 0;
+                wish = null;
+                ctx.events().emit(new GameEvent.Notice(t.notice));
+            }
         }
     }
 
@@ -117,7 +236,7 @@ public final class SwarmDirector implements Director {
         return switch (mode) {
             case OFF -> 0;
             case FLIGHT -> perCycle * BUILD_SHARE / BUILD * FLIGHT_FACTOR;
-            case SIEGE -> Math.max(SIEGE_FLOOR, perMinute() / 60 * SIEGE_FACTOR);
+            case SIEGE -> Math.max(SIEGE_FLOOR, perMinute() / 60 * SIEGE_FACTOR) * ACT[act];
             case SURGE -> perCycle * SURGE_SHARE / SURGE;
             case CYCLE -> switch (beat()) {
                 case LULL -> perCycle * LULL_SHARE / LULL;
@@ -172,18 +291,39 @@ public final class SwarmDirector implements Director {
         if (wait > 0 || swarm.closed(p.centerX(), p.footY()) || ctx.player().dead()) {
             return;
         }
-        if (wish == null) {
-            wish = pick();
-        }
-        // The small ones come in packs, bigger when it is meant to feel like a wave.
-        int pack = !wish.id().equals(FILLER) ? 1 : beat() == Beat.SURGE ? rng.between(3, 6) : rng.between(1, 3);
-        if (purse < wish.cost() * pack) {
+        boolean themed = theme != null && part < theme.parts.size();
+        if (themed && beat() != Beat.SURGE) {
+            // Saved up for the wave that has just been announced.
             return;
         }
+        if (wish == null) {
+            if (themed) {
+                Part next = theme.parts.get(part);
+                wish = EnemyTypes.ALL.get(next.type);
+                pack = next.count;
+                saving = 0;
+            } else {
+                wish(giant ? EnemyTypes.ALL.get(ELITE) : pick());
+            }
+        }
+        if (purse < wish.cost() * pack) {
+            saving += RunContext.DT;
+            if (saving < PATIENCE || purse < wish.cost()) {
+                return;
+            }
+            pack = (int) (purse / wish.cost());
+        }
         Enemy first = swarm.arrive(wish.id(), wish.cost());
+        if (wish.id().equals(ELITE) && (first != null || ++misses >= TRIES)) {
+            giant = false;
+        }
         if (first == null) {
             // No room for this one here. Something else may fit.
             wish = null;
+            if (themed && ++misses >= TRIES) {
+                part++;
+                misses = 0;
+            }
             wait = 0.5f;
             return;
         }
@@ -199,8 +339,19 @@ public final class SwarmDirector implements Director {
                 pay(wish);
             }
         }
+        if (themed) {
+            part++;
+            misses = 0;
+        }
         wish = null;
         wait = beat() == Beat.SURGE ? 0.25f : 0.6f;
+    }
+
+    /** The small ones come in packs, bigger when it is meant to feel like a wave. */
+    private void wish(EnemyDef def) {
+        wish = def;
+        pack = !def.id().equals(FILLER) ? 1 : beat() == Beat.SURGE && act != 2 ? rng.between(3, 6) : rng.between(1, 3);
+        saving = 0;
     }
 
     private void pay(EnemyDef def) {
@@ -214,13 +365,30 @@ public final class SwarmDirector implements Director {
         int tier = mode == Mode.SIEGE ? ctx.spec().tier() : ctx.layout().tierAt((int) p.centerX(), (int) p.centerY());
         int t = Math.clamp(tier, 1, 4) - 1;
         int roll = rng.below(100);
+        if (act == 2) {
+            // However early it is: they have been announced.
+            return EnemyTypes.ALL.get(roll < HEAVY_SHARE[t + 1] ? HEAVY[t + 1] : FILLER);
+        }
         for (EnemyDef def : EnemyTypes.ALL.all()) {
             roll -= def.weight()[t];
             if (roll < 0) {
-                return minute() >= def.firstMinute() ? def : EnemyTypes.ALL.get(FILLER);
+                return due(def) ? def : EnemyTypes.ALL.get(FILLER);
             }
         }
         return EnemyTypes.ALL.get(FILLER);
+    }
+
+    /** Its minute has come, or the player has moved in with it. The first expedition goes by the minute alone. */
+    private boolean due(EnemyDef def) {
+        if (minute() >= def.firstMinute()) {
+            return true;
+        }
+        for (int t = 1; t <= 4 && !ctx.spec().firstRun(); t++) {
+            if (def.weight()[t - 1] > 0 && lived[t] >= AT_HOME && (t > 1 || minute() >= 1)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A lodeback at set minutes, for free. Tries again until it finds room. */
@@ -236,7 +404,52 @@ public final class SwarmDirector implements Director {
 
     @Override
     public void mode(Mode next) {
+        float left = untilSurge(cycle);
+        if (next == Mode.CYCLE && mode != Mode.CYCLE && left > 0 && left < NOTICE) {
+            // Back from a boiler right before a wave: time enough to announce it again.
+            cycle -= NOTICE - left + 0.01f;
+        }
+        if (next != mode) {
+            theme = null;
+            wish = null;
+            act = 0;
+            rest = 0;
+            line = null;
+            giant = false;
+            ((Swarm) ctx.swarm()).side(0);
+        }
         mode = next;
+    }
+
+    /** Everything that decides who comes next and is not to be seen from outside, for the hash of the run. */
+    public int hiddenState() {
+        int h = mode.ordinal() * 31 + act;
+        h = h * 31 + (wish == null ? 0 : wish.id().hashCode());
+        h = h * 31 + (line == null ? 0 : line.hashCode() + Float.floatToIntBits(lineWait));
+        h = h * 31 + (theme == null ? 0 : theme.notice().hashCode());
+        for (int n : new int[] {pack, part, misses, elites, spent, giant ? 1 : 0}) {
+            h = h * 31 + n;
+        }
+        for (float f : new float[] {seconds, cycle, purse, borrowed, owed, saving, rest, wait, mercy, mercyWait}) {
+            h = h * 31 + Float.floatToIntBits(f);
+        }
+        return h * 31 + Arrays.hashCode(lived);
+    }
+
+    @Override
+    public void act(int next, int side) {
+        act = next;
+        wish = null;
+        misses = 0;
+        giant = next == 2 && ctx.spec().tier() == 1 && !ctx.spec().firstRun();
+        ((Swarm) ctx.swarm()).side(next == 1 ? side : 0);
+        line = next == 1 ? side < 0 ? "msg.siege_left" : "msg.siege_right" : next == 2 ? "msg.siege_heavy" : "msg.siege_all";
+        lineWait = next == 1 ? BANNER : 0;
+        if (next > 1) {
+            rest = BREATH;
+            Body p = ctx.player().body();
+            ctx.events().cue("sfx.surge_horn", p.centerX(), p.centerY());
+        }
     }
 
     @Override
@@ -254,8 +467,12 @@ public final class SwarmDirector implements Director {
 
     @Override
     public float untilSurge() {
+        return mode == Mode.CYCLE ? untilSurge(cycle) : 0;
+    }
+
+    private static float untilSurge(float cycle) {
         float at = cycle % CYCLE;
-        return mode == Mode.CYCLE && at < LULL + BUILD ? LULL + BUILD - at : 0;
+        return at < LULL + BUILD ? LULL + BUILD - at : 0;
     }
 
     @Override

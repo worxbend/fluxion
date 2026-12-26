@@ -26,7 +26,7 @@ final class Machines {
     private static final int TURRET_MUZZLE = 10;
     private static final int LOOK_EVERY = 6;
 
-    static final float SMELTER_SECONDS = 45;
+    static final float SMELTER_SECONDS = 90;
     static final int SMELTER_RADIUS = 40;
     private static final int SMELTER_INTENSITY = 60;
 

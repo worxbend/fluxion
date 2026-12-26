@@ -20,6 +20,8 @@ final class CrucibleContract implements Contract {
     private static final int H = 36;
     private static final int KEEP_WARM = 40;
     private static final int CELLS_PER_SOLID_UNIT = 8;
+    /** On top of the pay if every cell was poured in molten. */
+    private static final float POUR_BONUS = 0.5f;
     private static final float FULL = 0.85f;
 
     private final Expedition run;
@@ -32,6 +34,8 @@ final class CrucibleContract implements Contract {
     private int room;
     private int inside;
     private int swallowed;
+    /** Cells that came as solid gold from the bag. All others arrived molten. */
+    private int thrown;
     private boolean complete;
 
     CrucibleContract(Expedition run) {
@@ -123,6 +127,7 @@ final class CrucibleContract implements Contract {
         }
         run.loot().take("res.gold", units);
         int cells = units * CELLS_PER_SOLID_UNIT;
+        thrown += cells;
         // Poured in as real metal as far as it fits, from the bottom up.
         for (int y = at.y() - 1; y >= at.y() - H && cells > 0; y--) {
             for (int x = at.x() - W / 2; x < at.x() + W / 2 && cells > 0; x++) {
@@ -161,9 +166,18 @@ final class CrucibleContract implements Contract {
         return "The Pour";
     }
 
+    private int poured() {
+        return Math.clamp(inside + swallowed - thrown, 0, target);
+    }
+
+    @Override
+    public float bonus() {
+        return POUR_BONUS * poured() / target;
+    }
+
     @Override
     public String task() {
-        return "Fill the crucible with molten gold";
+        return "Fill the crucible. Poured molten: +" + (int) (100 * bonus() + 1e-3f) + "% pay";
     }
 
     @Override
@@ -178,7 +192,7 @@ final class CrucibleContract implements Contract {
 
     @Override
     public void spots(List<Spot> out) {
-        String prompt = complete ? null : "Throw in solid gold";
+        String prompt = complete ? null : "Throw in solid gold, no bonus";
         out.add(new Spot(new Prop(5000, "prop.crucible", null, at.x(), at.y(), W, H, complete ? "open" : done() > 0 ? "work" : "idle",
                 progress01(), prompt), W / 2 + 20, this::throwIn));
     }
@@ -191,6 +205,6 @@ final class CrucibleContract implements Contract {
 
     @Override
     public int hiddenState() {
-        return (guard.hiddenState() * 31 + inside) * 31 + swallowed;
+        return ((guard.hiddenState() * 31 + inside) * 31 + swallowed) * 31 + poured();
     }
 }

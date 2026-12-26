@@ -15,6 +15,7 @@ import io.worxbend.lodeember.core.api.Prop;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.cell.Mat;
+import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.meta.SideJob;
 import io.worxbend.lodeember.core.phys.Blast;
@@ -22,6 +23,7 @@ import io.worxbend.lodeember.core.scenario.Arena;
 import io.worxbend.lodeember.core.scenario.Scenario;
 import io.worxbend.lodeember.core.scenario.Scenarios;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** The three other contracts, the vein guard, places of interest, and the way out. */
@@ -173,7 +175,7 @@ class ContractsTest {
             int before = run.mission().done();
             run.player().teleport(vessel.x() - 36, vessel.y());
             healthy(run, 2);
-            assertEquals("Throw in solid gold", run.focus().prompt());
+            assertEquals("Throw in solid gold, no bonus", run.focus().prompt());
             press(run);
             healthy(run, 10);
             int used = 60 - run.bag().count("res.gold");
@@ -181,6 +183,101 @@ class ContractsTest {
             assertEquals(RunPhase.SURGE, run.phase());
             assertEquals(900, run.mission().done());
         }
+    }
+
+    @Test
+    void aPressTakesCoalOnlyAndNamesWhatWouldBurnInstead() {
+        try (Expedition run = RunRules.scenario("boilers")) {
+            RunRules.idle(run, 2);
+            Prop b = props(run, "prop.boiler").getFirst();
+            run.player().teleport(b.x(), b.y());
+            run.loot().empty();
+            run.loot().stow("res.coal", 3);
+            run.loot().stow("res.gold", 40);
+            run.loot().stow("res.iron", 7);
+            RunRules.idle(run, 1);
+            assertEquals("Put in coal, 8 missing", run.focus().prompt());
+            press(run);
+            assertEquals(Map.of("res.gold", 40, "res.iron", 7), run.bag().contents(), "coal only");
+            assertEquals("Burn 6 iron instead of 3 coal", run.focus().prompt());
+            // Whoever walks away and comes back is asked again.
+            run.player().teleport(b.x() + 150, b.y());
+            RunRules.idle(run, 2);
+            run.player().teleport(b.x(), b.y());
+            RunRules.idle(run, 2);
+            assertEquals("Put in coal, 5 missing", run.focus().prompt());
+            press(run);
+            assertEquals(Map.of("res.gold", 40, "res.iron", 7), run.bag().contents());
+            press(run);
+            assertEquals(Map.of("res.gold", 40, "res.iron", 1), run.bag().contents(), "one kind in a press");
+            assertEquals("Burn 4 gold instead of 2 coal", run.focus().prompt());
+            press(run);
+            assertEquals(Map.of("res.gold", 36, "res.iron", 1), run.bag().contents());
+
+            String prompt = run.focus().prompt();
+            assertTrue(prompt.matches("Needs water, \\d+ more: pour it with \\{UTILITY}"), prompt);
+            RunRules.events(run);
+            press(run);
+            assertTrue(RunRules.noticed(run, "msg.needs_water"));
+            assertEquals(36, run.bag().count("res.gold"));
+        }
+    }
+
+    /** Ends The Pour and boards; returns the pay. */
+    private static Map<String, Integer> paid(boolean molten) {
+        try (Expedition run = RunRules.scenario("crucible")) {
+            Prop vessel = props(run, "prop.crucible").getFirst();
+            for (int x = vessel.x() - 80; x < vessel.x() + 80; x++) {
+                for (int y = vessel.y() - 70; y < vessel.y() - 36; y++) {
+                    if (run.world().mat(x, y) == Mat.MOLTEN_GOLD) {
+                        run.world().put(x, y, Mat.AIR);
+                    }
+                }
+            }
+            run.loot().empty();
+            run.player().teleport(vessel.x() - 36, vessel.y());
+            healthy(run, 2);
+            for (int i = 0; i < 40 && run.phase() != RunPhase.SURGE; i++) {
+                if (molten) {
+                    for (int x = vessel.x() - 10; x < vessel.x() + 10; x++) {
+                        run.world().put(x, vessel.y() - 40, Mat.MOLTEN_GOLD);
+                        run.world().put(x, vessel.y() - 41, Mat.MOLTEN_GOLD);
+                    }
+                } else {
+                    run.loot().stow("res.gold", 30);
+                    press(run);
+                }
+                healthy(run, 30);
+                if (run.phase() != RunPhase.SURGE) {
+                    assertTrue(molten ? !run.mission().task().contains("+0%") : run.mission().task().endsWith("Poured molten: +0% pay"),
+                            run.mission().task());
+                }
+            }
+            assertEquals(RunPhase.SURGE, run.phase());
+            assertEquals(molten ? 0.5f : 0, run.contract().bonus(), 0.001f);
+            RunRules.stand(run, 0);
+            Prop ascender = props(run, "prop.ascender").getFirst();
+            run.loot().empty();
+            run.player().teleport(ascender.x(), ascender.y());
+            press(run);
+            for (int i = 0; i < 80 * 60; i++) {
+                run.player().heal(100);
+                run.command(new Command.PickCard(0));
+                run.player().teleport(ascender.x(), ascender.y());
+                RunRules.idle(run, 1);
+            }
+            press(run);
+            assertEquals(RunPhase.EXTRACTED, run.phase());
+            return run.summary().reward().units();
+        }
+    }
+
+    @Test
+    void goldPouredMoltenPaysUpToHalfMoreAndSolidGoldNothing() {
+        Map<String, Integer> plain = ContractTypes.reward(new RunSpec(1, "msn.crucible", 2, "res.gold", 900, 1, false)).units();
+        assertEquals(plain, paid(false));
+        Map<String, Integer> more = paid(true);
+        plain.forEach((id, n) -> assertEquals((int) Math.ceil(n * 1.5), more.get(id), id));
     }
 
     @Test

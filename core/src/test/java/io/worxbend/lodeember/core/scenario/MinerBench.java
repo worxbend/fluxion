@@ -9,7 +9,7 @@ import java.util.TreeMap;
 
 /** Plays contracts with {@link Miner} and prints how it went. Arguments: contract, tier, first seed, seeds, health per second given. */
 final class MinerBench {
-    record Result(RunPhase end, float minutes, Map<String, Float> marks, float hurt, int kills, int level, Feel feel, String where) {}
+    record Result(RunPhase end, float minutes, Map<String, Float> marks, float hurt, int kills, int level, Feel feel, String killed, String where) {}
 
     /** What the time before the siege is like: kills, enemies in view on average, share of time with any, longest calm in seconds. */
     record Feel(int kills, float inView, float busy, int calm) {
@@ -27,8 +27,8 @@ final class MinerBench {
         for (long seed = first; seed < first + Integer.parseInt(args[3]); seed++) {
             long start = System.nanoTime();
             Result r = play(args[0], tier, null, seed, Float.parseFloat(args[4]), args.length > 5);
-            System.out.printf("%s T%d seed %d: %s after %.1f min, hurt %.0f, kills %d, level %d, %s, %s %s (%.0f s)%n", args[0], tier, seed, r.end,
-                    r.minutes, r.hurt, r.kills, r.level, r.feel, r.marks, r.where, (System.nanoTime() - start) / 1e9);
+            System.out.printf("%s T%d seed %d: %s after %.1f min, hurt %.0f, kills %d, level %d, %s, killed %s, %s %s (%.0f s)%n", args[0], tier, seed, r.end,
+                    r.minutes, r.hurt, r.kills, r.level, r.feel, r.killed, r.marks, r.where, (System.nanoTime() - start) / 1e9);
         }
     }
 
@@ -38,6 +38,7 @@ final class MinerBench {
             Miner miner = new Miner();
             Map<String, Float> marks = new TreeMap<>();
             Map<String, Float> hurt = new HashMap<>();
+            Map<String, Integer> killed = new TreeMap<>();
             int t = 0;
             int out = 0;
             int seen = 0;
@@ -66,6 +67,8 @@ final class MinerBench {
                         if (talk) {
                             System.out.printf("  %.2f %s %.0f, health %.0f, near: %s%n", minute, h.kind(), h.amount(), run.player().health(), near(run));
                         }
+                    } else if (e instanceof GameEvent.EnemyKilled k) {
+                        killed.merge(k.type().substring(4), 1, Integer::sum);
                     } else if (talk && (e instanceof GameEvent.GatePowered || e instanceof GameEvent.Teleported || e instanceof GameEvent.Notice)) {
                         System.out.printf("  %.2f %s%n", minute, e);
                     }
@@ -81,6 +84,7 @@ final class MinerBench {
             float sum = hurt.values().stream().reduce(0f, Float::sum);
             return new Result(run.phase(), t / 3600f, marks, sum, run.summary().kills(), run.level(),
                     new Feel(before, seen / (float) Math.max(1, out), busy / (float) Math.max(1, out), longest / 60),
+                    killed.toString(),
                     "at %.0f,%.0f by %s".formatted(b.centerX(), b.footY(), new TreeMap<>(hurt)));
         }
     }

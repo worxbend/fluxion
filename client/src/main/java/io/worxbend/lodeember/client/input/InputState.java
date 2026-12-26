@@ -189,13 +189,16 @@ public final class InputState extends InputAdapter {
 
     /** The tick's input for the simulation, with everything held rather than toggled. */
     public PlayerInput toPlayer(float aimX, float aimY) {
-        return toPlayer(aimX, aimY, true);
+        return toPlayer(aimX, aimY, true, true);
     }
 
-    /** @param standing true with firm ground under the feet, which ends a toggled flight */
-    public PlayerInput toPlayer(float aimX, float aimY, boolean standing) {
-        drillOn = settings.drill == Settings.Press.TOGGLE && drillOn != pressed(Action.DRILL);
-        fireOn = settings.fire == Settings.Press.TOGGLE && fireOn != pressed(Action.FIRE);
+    /**
+     * @param standing true with firm ground under the feet, which ends a toggled flight
+     * @param armed false while the hands build: fire and drill do nothing, and a toggle neither turns on nor stays on
+     */
+    public PlayerInput toPlayer(float aimX, float aimY, boolean standing, boolean armed) {
+        drillOn = armed && settings.drill == Settings.Press.TOGGLE && drillOn != pressed(Action.DRILL);
+        fireOn = armed && settings.fire == Settings.Press.TOGGLE && fireOn != pressed(Action.FIRE);
         boolean jumped = pressed(Action.JUMP);
         jetOn = settings.jetpack == Settings.Press.TOGGLE && (jumped ? !jetOn : jetOn && !standing);
         int b = 0;
@@ -203,8 +206,8 @@ public final class InputState extends InputAdapter {
         b |= held(Action.RIGHT) ? PlayerInput.RIGHT : 0;
         b |= held(Action.JUMP) || jumped || jetOn ? PlayerInput.JUMP : 0;
         b |= held(Action.DOWN) ? PlayerInput.DOWN : 0;
-        b |= held(Action.FIRE) || pressed(Action.FIRE) || fireOn ? PlayerInput.FIRE : 0;
-        b |= held(Action.DRILL) || drillOn ? PlayerInput.DRILL : 0;
+        b |= armed && (held(Action.FIRE) || pressed(Action.FIRE) || fireOn) ? PlayerInput.FIRE : 0;
+        b |= armed && (held(Action.DRILL) || drillOn) ? PlayerInput.DRILL : 0;
         b |= held(Action.UTILITY) || pressed(Action.UTILITY) ? PlayerInput.UTILITY : 0;
         b |= held(Action.INTERACT) || pressed(Action.INTERACT) ? PlayerInput.INTERACT : 0;
         b |= pressed(Action.RELOAD) ? PlayerInput.RELOAD : 0;

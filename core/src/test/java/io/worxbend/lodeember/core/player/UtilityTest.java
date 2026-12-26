@@ -79,12 +79,12 @@ class UtilityTest {
     }
 
     @Test
-    void moltenGoldGoesToTheBagAtHalfAgainItsWorth() {
+    void moltenGoldGoesToTheBagAtTwiceItsWorth() {
         try (Stage s = with("tool.siphon")) {
             s.fill(170, 320, 190, 336, Mat.MOLTEN_GOLD).aim(30, 9).hold(USE).ticks(60);
             int taken = 320 - s.count(Mat.MOLTEN_GOLD) - s.count(Mat.GOLD);
             assertTrue(taken > 200, "taken " + taken);
-            assertEquals(taken / 32 * 3, s.run.bag().count("res.gold"));
+            assertEquals(taken / 32 * 4, s.run.bag().count("res.gold"));
             assertEquals(0, amount(s));
         }
     }

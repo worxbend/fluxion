@@ -33,7 +33,8 @@ public final class TitleScreen extends UiScreen {
         cave = Expedition.start(new RunSetup(RunSpec.first(1), nobody, SaveStores.memory(nobody), new TitleCave()), _ -> { });
         cave.player().teleport(TitleCave.X, TitleCave.FLOOR);
         renderer = GameRenderer.create(services.sprites(), services.settings());
-        warning = warning(services.saves().load().source());
+        services.saves().retry();
+        warning = warning(services.saves());
         // Let the falls reach the ground before anyone looks.
         for (int i = 0; i < 90; i++) {
             step(TitleCave.X + 90, TitleCave.FLOOR - 40);
@@ -61,7 +62,15 @@ public final class TitleScreen extends UiScreen {
                 : new ContractsScreen(services, profile);
     }
 
-    private static String warning(SaveStore.Source source) {
+    /** What the player has to know about the save before anything else, or null. */
+    static String warning(SaveStore saves) {
+        SaveStore.Source source = saves.load().source();
+        if (source != SaveStore.Source.TOO_NEW && saves.locked()) {
+            return "Another copy of the game is open. Nothing will be saved here";
+        }
+        if (saves.unsaved()) {
+            return "Not saved yet. The game will try again";
+        }
         return switch (source) {
             case BACKUP -> "The save was damaged. The backup from before the last change was loaded";
             case NEW_AFTER_DAMAGE -> "The save was damaged and set aside. This is a new start";

@@ -23,6 +23,8 @@ final class Backdrop {
     private static final int NEAR = 3;
     private static final int HOT = 4;
     private static final int SKY_BAND = 24;
+    /** Px below the ridge that are remembered. */
+    private static final int SHOULDER = 256;
     /** Half the band in which two layers mix. */
     private static final int BAND = 20;
 
@@ -31,18 +33,18 @@ final class Backdrop {
     /** Not made in a static initialiser: the threads that help would wait for the class, and it for them. */
     private static Backdrop baked;
 
-    private final int[][] wall = new int[TIERS][];
-    private final byte[][] far = new byte[TIERS][];
-    private final byte[][] near = new byte[TIERS][];
+    private final int[][] wall;
+    private final byte[][] far;
+    private final byte[][] near;
     /** Noise that tears holes into the wall, about -1 to 1 times 100. */
-    private final byte[] torn = new byte[SPAN * SPAN];
+    private final byte[] torn;
     /** Which columns carry a shaft of light; slanted when drawn. */
-    private final boolean[] beams = new boolean[SPAN];
-    private final int[] peaks = new int[RIDGE];
-    private final int[] hills = new int[RIDGE];
-    private final int[] pines = new int[RIDGE];
+    private final boolean[] beams;
+    private final int[] peaks;
+    private final int[] hills;
+    private final int[] pines;
     /** x of the burning crack by depth below the peak. */
-    private final int[] crack = new int[90];
+    private final int[] crack;
     private int peakX;
 
     // The frame being drawn.
@@ -54,19 +56,55 @@ final class Backdrop {
     private int tier;
     private int row;
     private final int[] rowColor = new int[10];
+    /** Colours of the ridges in this row: pines, hills before either sky colour. */
+    private int pineColor;
+    private final int[] hillColor = new int[2];
+    /** The layer the wall of this row belongs to, and how far the next one reaches into it. */
+    private int wallTier;
+    private boolean frays;
+    private int frayAbove;
+    private int tornRow;
+    private int wallRow;
+    /** Right below the ground nothing shows through. */
+    private boolean shallow;
+    /** Snow and light on the mountain by {@code depth << 10 | column}, worked out when first seen: 4 known, 2 snow, 1 lit. */
+    private final byte[] shoulder = new byte[RIDGE * SHOULDER];
     private int skyA;
     private int skyB;
     private int skyMix;
     private float skyBlend;
 
+    /** One for each painter: the pictures are shared, the frame being drawn is not. */
     static synchronized Backdrop get() {
         if (baked == null) {
             baked = new Backdrop();
         }
-        return baked;
+        return new Backdrop(baked);
+    }
+
+    private Backdrop(Backdrop from) {
+        wall = from.wall;
+        far = from.far;
+        near = from.near;
+        torn = from.torn;
+        beams = from.beams;
+        peaks = from.peaks;
+        hills = from.hills;
+        pines = from.pines;
+        crack = from.crack;
+        peakX = from.peakX;
     }
 
     private Backdrop() {
+        wall = new int[TIERS][];
+        far = new byte[TIERS][];
+        near = new byte[TIERS][];
+        torn = new byte[SPAN * SPAN];
+        beams = new boolean[SPAN];
+        peaks = new int[RIDGE];
+        hills = new int[RIDGE];
+        pines = new int[RIDGE];
+        crack = new int[90];
         IntStream.range(0, TIERS * 3 + 1).parallel().forEach(job -> {
             if (job == TIERS * 3) {
                 for (int i = 0; i < torn.length; i++) {
@@ -239,6 +277,7 @@ final class Backdrop {
         groundY = newGroundY;
         nightfall = newNightfall;
         ablaze = isAblaze;
+        pineColor = Palette.rgba(Palette.mix(0x141726, 0x0c0d1c, nightfall * 0.25f), 150);
     }
 
     void row(int y) {
@@ -263,6 +302,36 @@ final class Backdrop {
         skyA = sky((int) band * SKY_BAND / 230f);
         skyB = sky(((int) band + 1) * SKY_BAND / 230f);
         skyBlend = band - (int) band;
+        hillColor[0] = hill(skyA);
+        hillColor[1] = hill(skyB);
+        wallTier = Math.max(1, tier);
+        int border = Biomes.BY_TIER.get(wallTier).y1();
+        frays = wallTier < 4 && wy > border - BAND;
+        frayAbove = (border + BAND / 2 - wy) * 2;
+        tornRow = (wy & 511) << 9;
+        wallRow = (wy & 255) << 8;
+        shallow = wy < groundY + 14;
+    }
+
+    private int hill(int sky) {
+        return Palette.rgba(Palette.mix(Palette.mix(0x33304c, sky, 0.12f), 0x0c0d1c, nightfall * 0.2f), 170);
+    }
+
+    /** Snow on the shoulders that face the light. */
+    private int shoulder(int p, int depth) {
+        int at = depth < SHOULDER ? depth * RIDGE + p : -1;
+        if (at >= 0 && shoulder[at] != 0) {
+            return shoulder[at];
+        }
+        float fold = RIDGES.smooth(p + depth * 0.6f, depth, 17, 32, 3);
+        boolean snow = depth < 6 + fold * 26 && peaks[p] > 82 + fold * 12;
+        int slope = peaks[Math.floorMod(p + 9, RIDGE)] - peaks[Math.floorMod(p - 9, RIDGE)];
+        boolean lit = slope * 0.03f + (RIDGES.smooth(p + depth * 0.9f, depth, 23, 32, 9) - 0.5f) * 1.6f > 0;
+        int look = 4 | (snow ? 2 : 0) | (lit ? 1 : 0);
+        if (at >= 0) {
+            shoulder[at] = (byte) look;
+        }
+        return look;
     }
 
     private int sky(float down) {
@@ -275,7 +344,8 @@ final class Backdrop {
     int skyAt(int x) {
         int dither = BAYER[(row & 3) << 2 | x & 3];
         // The second half of each band is dithered into the next.
-        int color = (skyBlend - 0.5f) / 0.5f > (dither + 0.5f) / 16 ? skyB : skyA;
+        boolean next = (skyBlend - 0.5f) / 0.5f > (dither + 0.5f) / 16;
+        int color = next ? skyB : skyA;
         int glow = 205;
         int wy = top + row;
         int drift = top - (groundY - 190);
@@ -287,10 +357,10 @@ final class Backdrop {
         int q = Math.floorMod(x + left / 4, RIDGE);
         int r = Math.floorMod(x + left / 2, RIDGE);
         if (pineBase < pines[r] - 4) {
-            return Palette.rgba(Palette.mix(0x141726, 0x0c0d1c, nightfall * 0.25f), 150);
+            return pineColor;
         }
         if (hillBase < hills[q]) {
-            return Palette.rgba(Palette.mix(Palette.mix(0x33304c, color, 0.12f), 0x0c0d1c, nightfall * 0.2f), 170);
+            return hillColor[next ? 1 : 0];
         }
         int depth = peaks[p] - peakBase;
         if (depth > 0) {
@@ -306,12 +376,9 @@ final class Backdrop {
                     return Palette.rgba(Palette.mix(0x4a3a58, Palette.EMBER[3], (ablaze ? 0.5f : 0.3f) - off * 0.06f), 190);
                 }
             }
-            // Snow on the shoulders that face the light.
-            float fold = RIDGES.smooth(p + depth * 0.6f, depth, 17, 32, 3);
-            boolean snow = depth < 6 + fold * 26 && peaks[p] > 82 + fold * 12;
-            int slope = peaks[Math.floorMod(p + 9, RIDGE)] - peaks[Math.floorMod(p - 9, RIDGE)];
-            boolean lit = slope * 0.03f + (RIDGES.smooth(p + depth * 0.9f, depth, 23, 32, 9) - 0.5f) * 1.6f > 0;
-            int rock = snow ? lit ? 0x9a8aa8 : 0x6c6488 : lit ? 0x54476a : 0x443c5c;
+            int look = shoulder(p, depth);
+            boolean lit = (look & 1) != 0;
+            int rock = (look & 2) != 0 ? lit ? 0x9a8aa8 : 0x6c6488 : lit ? 0x54476a : 0x443c5c;
             return Palette.rgba(Palette.mix(Palette.mix(rock, color, 0.25f), 0x0c0d1c, nightfall * 0.2f), 185);
         }
         if (above > 130 && (TileNoise.hash(x + left / 16, wy, 77) & 1023) < 1 + nightfall) {
@@ -327,19 +394,17 @@ final class Backdrop {
      */
     int caveAt(int x, float open) {
         int wx = left + x;
-        int wy = top + row;
-        int t = Math.max(1, tier);
+        int tear = torn[tornRow | wx & 511];
         // Two layers fray into each other instead of meeting at a line.
-        int border = Biomes.BY_TIER.get(t).y1();
-        if (t < 4 && wy > border - BAND) {
-            t += torn[(wy & 511) << 9 | wx & 511] > (border + BAND / 2 - wy) * 2 ? 1 : 0;
-        }
-        float hole = (open - 0.58f) * 2.4f + torn[(wy & 511) << 9 | wx & 511] / 100f * 0.75f;
-        if (hole < 0.08f || wy < groundY + 14) {
-            return Palette.rgba(wall[t][(wy & 255) << 8 | wx & 255], 0);
-        }
+        int t = frays && tear > frayAbove ? wallTier + 1 : wallTier;
+        float hole = (open - 0.58f) * 2.4f + tear / 100f * 0.75f;
+        return hole < 0.08f || shallow ? Palette.rgba(wall[t][wallRow | wx & 255], 0) : through(x, wx, t, hole);
+    }
+
+    /** What shows through a hole in the wall, and the thin edge of the hole. */
+    private int through(int x, int wx, int t, float hole) {
         if (hole < 0.14f) {
-            return Palette.rgba(Palette.mix(wall[t][(wy & 255) << 8 | wx & 255], BiomeLook.of(t).mistTop(), 0.3f), 20);
+            return Palette.rgba(Palette.mix(wall[t][wallRow | wx & 255], BiomeLook.of(t).mistTop(), 0.3f), 20);
         }
         int kind = near[t][(row + top / 2 & 511) << 9 | x + left / 2 & 511];
         if (kind == MIST) {

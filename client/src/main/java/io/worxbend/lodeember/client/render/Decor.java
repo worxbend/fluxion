@@ -32,6 +32,15 @@ final class Decor {
             int row = world.idx(0, y);
             for (int x = Math.max(4, left - CRYSTAL); x < Math.min(world.w - 4, left + W + CRYSTAL); x++) {
                 int here = world.cells[row + x] & 255;
+                // Only the edge of the rock carries anything; that is a few px of many.
+                if (here == 0) {
+                    continue;
+                }
+                boolean below = world.cells[row + x + world.stride] == 0;
+                boolean above = world.cells[row + x - world.stride] == 0;
+                if (!below && !above) {
+                    continue;
+                }
                 boolean gem = here == Mat.EMBER || here == Mat.RIMEGLASS || here == Mat.BLASTSPAR;
                 if (!gem && !natural(here)) {
                     continue;
@@ -39,14 +48,14 @@ final class Decor {
                 int luck = TileNoise.hash(x, y, 501);
                 if (gem) {
                     if (luck % 1000 < 110) {
-                        crystals(x, y, row, here, luck / 1000);
+                        crystals(x, y, above, here, luck / 1000);
                     }
                     continue;
                 }
-                if (world.cells[row + x + world.stride] == 0) {
+                if (below) {
                     hang(x, y + 1, tier, here, luck, still ? 0 : s.tick());
                 }
-                if (y > top - 2 && world.cells[row + x - world.stride] == 0) {
+                if (y > top - 2 && above) {
                     grow(x, y - 1, y <= surface[x] + 3 ? 0 : tier, here, luck / 7);
                 }
             }
@@ -87,12 +96,7 @@ final class Decor {
     }
 
     /** A shard that grows out of a vein into the open, away from the rock. */
-    private void crystals(int x, int y, int row, int vein, int luck) {
-        boolean up = world.cells[row + x - world.stride] == 0;
-        boolean down = world.cells[row + x + world.stride] == 0;
-        if (!up && !down) {
-            return;
-        }
+    private void crystals(int x, int y, boolean up, int vein, int luck) {
         int[] ramp = vein == Mat.EMBER ? Palette.EMBER : vein == Mat.RIMEGLASS ? Palette.ICE : Palette.BLAST;
         int glow = vein == Mat.EMBER ? 225 : vein == Mat.RIMEGLASS ? 120 : 90;
         int length = 5 + luck % (CRYSTAL - 5);

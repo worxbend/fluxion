@@ -67,6 +67,11 @@ public final class Swarm implements Enemies {
         return besieged;
     }
 
+    /** Where the siege comes from: -1 left, 1 right, 0 from all sides. */
+    void side(int only) {
+        burrows.only = only;
+    }
+
     /** Points of enemies that got lost since the last call. */
     int takeRefund() {
         int points = refund;
@@ -118,6 +123,11 @@ public final class Swarm implements Enemies {
             }
         }
         return e;
+    }
+
+    /** True if {@link #arrive} would find a place for this type now. */
+    boolean room(String type) {
+        return burrows.room(EnemyTypes.ALL.get(type), modeOf(type));
     }
 
     // ---- questions of its members

@@ -31,6 +31,11 @@ interface Contract {
         return null;
     }
 
+    /** What a job done well pays on top, as a share of the reward. */
+    default float bonus() {
+        return 0;
+    }
+
     /** Whatever the public view does not show but decides the future. */
     default int hiddenState() {
         return 0;

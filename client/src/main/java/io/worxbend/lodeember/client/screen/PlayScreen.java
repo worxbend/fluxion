@@ -94,12 +94,12 @@ public final class PlayScreen implements Screen {
     private PlayerInput hands(InputState in) {
         float x = pointerX(in);
         float y = pointerY(in);
-        PlayerInput input = in.toPlayer(x, y, run.player().body().onGround);
+        PlayerInput input = in.toPlayer(x, y, run.player().body().onGround, !build.on());
         if (!build.on()) {
             return input;
         }
         build.tick(in, x, y);
-        return new PlayerInput(input.buttons() & ~(PlayerInput.FIRE | PlayerInput.DRILL | PlayerInput.INTERACT), x, y);
+        return new PlayerInput(input.buttons() & ~PlayerInput.INTERACT, x, y);
     }
 
     private float pointerX(InputState in) {
@@ -238,6 +238,20 @@ public final class PlayScreen implements Screen {
             return;
         }
         services.screens().show(new SummaryScreen(services, SummaryScreen.Outcome.of(run)));
+        if (services.saves().unsaved()) {
+            unsaved(services, "Your progress is kept while the game is open, but the disk refused it.");
+        }
+    }
+
+    /** Says that the last save failed, over whatever is open, until it works or the player moves on. */
+    static void unsaved(Services services, String text) {
+        services.screens().push(new ConfirmScreen(services, "Not saved yet", text, "Try again", "Go on", () -> {
+            services.screens().pop();
+            if (!services.saves().retry()) {
+                services.audio().ui("sfx.ui_deny");
+                unsaved(services, "Still refused. Is the disk full, or another copy of the game open? Your progress is kept while this one runs.");
+            }
+        }));
     }
 
     @Override

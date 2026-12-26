@@ -204,15 +204,15 @@ class StructureSystemTest {
     }
 
     @Test
-    void theSmelterHeatsForFortyFiveSeconds() {
+    void theSmelterHeatsForNinetySeconds() {
         try (Stage s = rich()) {
             List<HeatZone> zones = new ArrayList<>();
             StructureSystem system = new StructureSystem(Stage.recordingHeat(s.run, zones));
             assertNull(system.build("str.smelter", 170, 308, 0));
-            for (int i = 0; i < 46 * 60; i++) {
+            for (int i = 0; i < 91 * 60; i++) {
                 system.tick();
             }
-            assertEquals(45 * 60, zones.size(), 2);
+            assertEquals(90 * 60, zones.size(), 2);
             assertTrue(zones.stream().allMatch(z -> z.radius() == 40 && !z.cold()));
             assertEquals("idle", system.all().getFirst().state());
             assertEquals(0, system.all().getFirst().value01());

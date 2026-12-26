@@ -30,6 +30,9 @@ final class LitRenderer implements GameRenderer {
     private Explored explored;
     private boolean ticked;
     private int frame;
+    private final Repaint repaint = new Repaint();
+    /** The last picture. Nothing but {@link #paint} draws into its buffer, so it stays good. */
+    private TextureRegion picture;
 
     LitRenderer(Sprites sprites, Settings settings) {
         this.settings = settings;
@@ -40,6 +43,7 @@ final class LitRenderer implements GameRenderer {
     @Override
     public void event(GameEvent event) {
         effects.event(event);
+        repaint.changed();
     }
 
     @Override
@@ -50,11 +54,17 @@ final class LitRenderer implements GameRenderer {
         effects.tick(seen, camera.left, camera.top);
         actors.tick(seen);
         ticked = true;
+        repaint.changed();
     }
 
     @Override
     public boolean holdsTime() {
-        return effects.impact.holds();
+        boolean holds = effects.impact.holds();
+        if (holds) {
+            // The world stands still, but the shake does not.
+            repaint.changed();
+        }
+        return holds;
     }
 
     @Override
@@ -74,6 +84,13 @@ final class LitRenderer implements GameRenderer {
 
     @Override
     public TextureRegion draw(RunView run) {
+        if (repaint.due(System.nanoTime())) {
+            picture = paint(run);
+        }
+        return picture;
+    }
+
+    private TextureRegion paint(RunView run) {
         RunView seen = Staged.of(run);
         if (!ticked) {
             camera.follow(seen.player(), seen.world());
@@ -128,6 +145,10 @@ final class LitRenderer implements GameRenderer {
         int ground = run.layout().groundY();
         for (int gy = top >> 2; gy <= top + WorldPainter.H >> 2; gy++) {
             for (int gx = left >> 2; gx <= left + WorldPainter.W >> 2; gx++) {
+                // The formula of the lamp is dear, and most of the view has been known for long.
+                if (explored.settled(gx, gy)) {
+                    continue;
+                }
                 float x = gx * 4 + 2;
                 float y = gy * 4 + 2;
                 if (y < ground + 12 || grid.at(x, y) * 1.8f > SEEN || lamp.at(x, y) > SEEN) {

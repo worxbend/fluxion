@@ -134,7 +134,7 @@ Yield is the share of the vein's units recovered as nuggets. Nuggets are entitie
 |---|---|---|---|
 | `mat.iron` | drill, 100% | fire `wpn.arc_coil` into a vein: everything touching that vein is shocked | none; the teaching ore |
 | `mat.coal` | drill, 100% | light it on purpose: a vein burns for 20 to 40 s, spreading, and is a free furnace that melts nearby gold and ice | burnt cells yield 0% and fill the tunnel with smoke |
-| `mat.gold` in `mat.quartz` | drill through quartz, 100%, slow | melt it (smelter, burning coal, lava, flamer), let it run into a pit, siphon it: **150%** and about 3x faster | molten gold leaks down cracks, burns you, sets elsewhere (recoverable) |
+| `mat.gold` in `mat.quartz` | drill through quartz, 100%, slow | melt it (smelter, burning coal, lava, flamer), let it run into a pit, siphon it: **200%**. The clever way must pay: at 150% it was hardly worth the smelter | molten gold leaks down cracks, burns you, sets elsewhere (recoverable) |
 | `mat.blastspar` | soak with water first: inert for 10 s, then drill, 100% | light one edge from afar: the vein chain-detonates, opens a cavern and kills the swarm, 35% | dry drilling heats it: 1.2 s of continuous drilling starts a 0.6 s fizz, then it blows. Pulsing the drill is the skilled dry method |
 | `mat.rimeglass` | drill, 100%; each 16 cells broken release a cold burst (radius 10) that chills you and freezes liquids | blast it: it shatters cleanly, **100%** instantly, and the cold bridges a whole lava lake | any fire or lava turns it to water: 0% |
 | `mat.ember` | quench with water or cryo, then drill, 100% | break the wall of a lake above it and let physics do the quenching for the whole vein | dry drilling yields 40%, and every 8 cells spill 4 lava cells |
@@ -216,8 +216,8 @@ The board at the Hearth shows 3 contracts, rerolled after every expedition. High
 | Reward | 40 Fe, 20 Co | 40 Fe, 25 Au, 15 Bs | 50 Fe, 30 Au, 25 Rg | 60 Fe, 30 Au, 25 Em |
 
 - **Haul.** The quota is more than a bag holds, so it takes a trip home or two (measured: the first quotas of 45 to 90 units were met within a minute). On reaching the quota, that amount is sealed into a mission crate in the bag: weightless, cannot be spent, lost only by death. Boarding the Ascender puts it in the bank: the guild pays for the work and lets you keep the ore. Anything already banked counts, and is not taken from the bank.
-- **Crucible.** A 48 x 36 vessel with an open top, placed in the lower half of the biome in a hall at least 160 wide, with 2 gold veins within 300 px. It keeps gold molten within 40 px. A loaner siphon is issued if the player has none. Carried solid gold may be thrown in at 8 cells per unit (half value), so it is always finishable.
-- **Boilers.** Three sites, 350 to 900 px apart, each with a water pocket of at least 900 cells within 120 px. Water may be siphoned or simply dug a channel for: any water reaching the tank counts. A loaner siphon is issued as in The Pour. Coal may be replaced by twice as much of any other ore. While the player is within 60 px the boiler also condenses 4 cells/s by itself, 10 when too little water is left around it. During the hold the director runs a surge (section 10) and the player must stay within 100 px; leaving pauses progress, never resets it. The boiler has 300 health and loses the melee damage of every enemy that touches it; at 0 it stalls and needs 3 s of drill contact to repair.
+- **Crucible.** A 48 x 36 vessel with an open top, placed in the lower half of the biome in a hall at least 160 wide, with 2 gold veins within 300 px. It keeps gold molten within 40 px. A loaner siphon is issued if the player has none. Carried solid gold may be thrown in at 8 cells per unit (half value), so it is always finishable, but pays nothing extra. Every cell that arrives molten does: up to +50% of the pay, in proportion to its share of the goal, before the side job is added. The task line shows the bonus as it grows.
+- **Boilers.** Three sites, 350 to 900 px apart, each with a water pocket of at least 900 cells within 120 px. Water may be siphoned or simply dug a channel for: any water reaching the tank counts. A loaner siphon is issued as in The Pour. A press puts in coal and nothing else. If coal is still missing, the prompt then offers twice as much of another ore by name, the cheapest first (iron, blastspar, rimeglass, gold, ember), and the next press burns that one. When only water is missing the prompt says how much. While the player is within 60 px the boiler also condenses 4 cells/s by itself, 10 when too little water is left around it. During the hold the director runs a surge (section 10) and the player must stay within 100 px; leaving pauses progress, never resets it. The boiler has 300 health and loses the melee damage of every enemy that touches it; at 0 it stalls and needs 3 s of drill contact to repair.
 - **Queen.** See section 8.2. Drops 1 Hs and 40 Em.
 
 **Side job.** Every contract but the first also names a little of another ore of its layer (T1 90 Fe or 60 Co; T2 110 Fe, 50 Au or 50 Bs; T3 60 Au, 60 Rg or 120 Fe; T4 60 Au or 35 Em). Carried and banked both count; it adds 75% of the contract's resource reward, only on extraction. It exists so that the length of a run is the player's choice: whoever is strong stays longer.
@@ -238,9 +238,9 @@ Final health = base x (1 + 0.05 x threat minute) x tier factor (1 / 1.1 / 1.2 / 
 | `enm.borer` | Borer | T1 to T4 | 45 | 55 (30 in rock) | 11 lunge | 3 | 12 x 10 |
 | `enm.cindertick` | Cindertick | T1, T2, T4 | 20 | 95 | 18 blast, radius 14 | 2 | 8 x 7 |
 | `enm.gasbag` | Gasbag | T1, T2 | 30 | 28, flies | 0 | 2 | 14 x 14 |
-| `enm.spitter` | Sludge Spitter | T2, T3 | 40 | 45 | 10 + acid | 4 | 12 x 12 |
-| `enm.rimeback` | Rimeback | T3 | 100 | 40 | 16 slam | 6 | 20 x 14 |
-| `enm.magmaw` | Magmaw | T4 | 90 | 70, 130 in lava | 14 + burning | 6 | 24 x 10 |
+| `enm.spitter` | Sludge Spitter | T2, T3 | 40 | 45 | 10 + acid | 5 | 12 x 12 |
+| `enm.rimeback` | Rimeback | T3 | 100 | 40 | 16 slam | 8 | 20 x 14 |
+| `enm.magmaw` | Magmaw | T4 | 90 | 70, 130 in lava | 14 + burning | 8 | 24 x 10 |
 | `enm.lodeback` | Lodeback (elite) | T1 to T4 | 240 | 35 | 18 charge | 15 | 28 x 22 |
 
 | Id | Behaviour | Terrain interaction | Counterplay |
@@ -314,12 +314,14 @@ The threat clock starts when the player first leaves the safe zone and runs unti
 | Tier | skitterling | borer | cindertick | gasbag | spitter | rimeback | magmaw |
 |---|---|---|---|---|---|---|---|
 | T1 | 70 | 12 | 12 | 6 | 0 | 0 | 0 |
-| T2 | 52 | 12 | 14 | 10 | 12 | 0 | 0 |
-| T3 | 54 | 14 | 0 | 0 | 14 | 18 | 0 |
-| T4 | 50 | 14 | 18 | 0 | 0 | 0 | 18 |
+| T2 | 38 | 16 | 18 | 12 | 16 | 0 | 0 |
+| T3 | 38 | 20 | 0 | 0 | 18 | 24 | 0 |
+| T4 | 38 | 18 | 22 | 0 | 0 | 0 | 22 |
 
 - On the surface outside the safe zone the T1 mix applies.
-- Borers from minute 2, gasbags and spitters from minute 3, rimebacks and magmaws from minute 5 (their weight goes to skitterlings before that).
+- The weights are wishes, not kills: skitterlings come in packs of 1 to 3, in a wave of 3 to 6, all others alone. The size is rolled with the wish; if the purse cannot pay it within 8 s, a smaller pack has to do. (Measured with 52, 54 and 50 for skitterlings: 83 to 88% of all kills in tiers 2 and 3. With 38 it is 70 to 80%.) Spitters cost 5 and rimebacks and magmaws 8, not 4 and 6 as at first: once they came as often as they were meant to, the same points were worth more in tier 3.
+- Borers from minute 2, gasbags and spitters from minute 3, rimebacks and magmaws from minute 5, **or** after 45 s in a layer they live in (in T1 not before minute 1). Their weight goes to skitterlings before that. On the first expedition only the minutes count.
+- **Waves with a theme.** The first wave after minute 2 and every second one from there is about one kind, chosen by the layer the player is in: T1 three borers, or a flood of 18 skitterlings; T2 two spitters with 5 skitterlings, or four cinderticks; T3 two rimebacks with 4 skitterlings; T4 two magmaws, or five cinderticks. A line says so 5 s ahead, and nothing new comes in those 5 s. The theme is bought first and from the same points; what finds no room is left out, and a kind that has no room at all is never announced. Never on the first expedition, nor while the player is at home. If a boiler starts its own wave in between, the announced one is put off and announced again.
 - A `enm.lodeback` arrives outside the budget at minutes 4, 8 and 12, and guards each shrine.
 - **Placement**: 40 to 120 px outside the view, in open cells connected to the player, or as a burrow emergence if none exist. Never within 140 px of the player.
 - **Limits**: 60 living enemies; unspent budget carries over, at most 50 points.
@@ -364,7 +366,7 @@ Self-damage from the player's own explosions is 40%; from materials it is 100%.
 | `tool.drill` | Drill | reach 28, disc radius 9 swept from the body towards the aim point, so near rock goes first, 1100 E/s, 25 damage/s; no fuel. A 16 px tunnel advances about 69 px/s in loam, 23 in stone, 14 in basalt | start |
 | `tool.fabricator` | Fabricator | places structures within 64 px; shows a pixel ghost; dismantling refunds 50% | start |
 | `tool.satchel` | Satchel Charge | sticks; press again to detonate; 100 damage, radius 26, 40 E per cell; 3 charges, one returns every 20 s | Workshop 1: 50 Fe, 30 Co |
-| `tool.siphon` | Siphon | sucks any liquid at 500 cells/s from 48 px, tank 400 cells of one liquid, sprays at 600 cells/s; molten gold can be stored straight into the bag at 3 units per 32 cells (the 150% yield) | Workshop 2: 80 Fe, 40 Co, 20 Au |
+| `tool.siphon` | Siphon | sucks any liquid at 500 cells/s from 48 px, tank 400 cells of one liquid, sprays at 600 cells/s; molten gold can be stored straight into the bag at 4 units per 32 cells (the 200% yield) | Workshop 2: 80 Fe, 40 Co, 20 Au |
 
 **Siphon control.** One key does both, decided when F is pressed and kept until it is released: if the aim point is within 6 px of liquid the tank can take (any liquid when empty, else the same one, and not full), it sucks; otherwise it sprays. Molten gold goes to the bag, except in `msn.crucible`, where it fills the tank first.
 
@@ -379,7 +381,7 @@ Paid from the bag. They persist until the expedition ends. A bore rig drops what
 | `str.platform` | Platform | 1 Fe | 24 x 2 | one-way floor; snaps to neighbours; free if the player has no Fe (one per 10 s) | 40 | 80 | start |
 | `str.bulwark` | Bulwark | 4 Fe | 8 x 24, rotates | blocks enemies, lava and water; acid eats it slowly | 200 | 30 | 1 |
 | `str.turret` | Rivet Turret | 12 Fe, 4 Co | 12 x 12 | 7 damage, 4/s, reach 130, needs line of sight | 100 | 4 | 1 |
-| `str.smelter` | Smelter | 10 Fe, 6 Co | 16 x 12 | heats radius 40 for 45 s: melts gold and ice, lights coal | 100 | 3 | 2 |
+| `str.smelter` | Smelter | 10 Fe, 6 Co | 16 x 12 | heats radius 40 for 90 s: melts gold and ice, lights coal | 100 | 3 | 2 |
 | `str.bore_rig` | Bore Rig | 20 Fe, 8 Co | 16 x 16 | mines ore within 30 px at 40 cells/s, 100% yield, holds 40 units; soaks blastspar itself; draws the swarm | 150 | 2 | 3 |
 | `str.relay_gate` | Relay Gate | 30 Fe, 10 Au, 10 Rg | 24 x 24 | a player-placed teleporter, powered at once | 200 | 1 | 4 |
 
@@ -433,7 +435,7 @@ Run states: `BRIEF -> DEPLOY -> OBJECTIVE -> SURGE -> SIEGE -> EXTRACTED`, with 
 1. **Warning.** At 80% of the objective the ground rumbles and the HUD says "Finishing this will wake the Deep". The player decides when to finish.
 2. **Surge** (`evt.surge`). All gates lose power. They can be restarted only by cranking, with the Gatehouse crank time. The director switches to permanent Build at x1.1.
 3. **Ember tide** (`evt.ember_tide`). A lava front starts at y = min(6000, player y + 700). It waits max(10, 40 - gap / 22) seconds, where gap is its distance to the player, so the player always has at least 40 s where they stand. Then it rises 22 px/s, slowing down to 10 px/s as it gets from 600 to 150 px behind the player (a climb under attack makes about 13), and stops at y = 640. Submerged gates are dead. The front is drawn as a glow with falling ash well before it arrives. Contact counts as lava. Climbing by jetpack beats it on an open route; stopping to drill basalt does not.
-4. **Siege** (`evt.siege`). At the base, start the Ascender with E. It charges for 75 s while the safe zone is down. Director budget: 1.25x the current rate, at least 100 points in total, using the spawn mix and tier factors of the contract's tier, from both sides of the surface and from below. The player has to survive and stay, not clear the field. Ramparts and the player's own structures matter here; the bank may pay for structures. Leaving the 420 px base pauses the charge.
+4. **Siege** (`evt.siege`). At the base, start the Ascender with E. It charges for 75 s while the safe zone is down. Director budget: 1.1x the current rate, at least 100 points in 75 s, using the tier factors of the contract's tier. It has **three acts**, a third of the charge each, with 5% fewer points in total than one even siege: first everything comes from one side, drawn from the seed (rate x1.0, "They come from the left"); then the heavy ones of the contract's layer with a few skitterlings (x0.85, "Something heavy is coming": T1 borers and one lodeback, T2 spitters, T3 rimebacks, T4 magmaws; no lodeback on the first expedition; they come however early it is); then the normal mix from both sides of the surface and from below (x1.0, "All of them now"; x1.15 would keep the sum exactly, but the bot lost more sieges in tier 3). Before the second and third act the horn sounds and nobody new comes for 4 s; the points earned meanwhile are kept. The player has to survive and stay, not clear the field. Ramparts and the player's own structures matter here; the bank may pay for structures. Leaving the 420 px base pauses the charge, and with it the acts.
 5. **Extraction.** Board (E). The bag is banked, the reward and Seals are paid, and the summary shows ore by method (drilled, melted, blasted, lost to fire), kills and the seed.
 
 ## 16. End states and soft-lock prevention
