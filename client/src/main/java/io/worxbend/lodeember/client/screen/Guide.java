@@ -29,6 +29,9 @@ final class Guide {
     private static final int POCKET = 40;
     private static final int KILLS = 3;
     private static final int LOOK_EVERY = 6;
+    /** px at which a chest is pointed out, and at which it is forgotten again. */
+    private static final int CHEST_SEEN = 200;
+    private static final int CHEST_LOST = 260;
 
     /**
      * @param done true when there is nothing left to do here
@@ -45,6 +48,10 @@ final class Guide {
     private final List<Step> steps = new ArrayList<>();
     private final Step fight = new Step("Defend yourself", () -> "They heard you. {FIRE} fires where you point. Keep moving", () -> false, () -> false,
             () -> killed() / (float) KILLS, () -> null);
+    private final Step chest = new Step("A chest", () -> "Take one of three: ore, a card or a rest. {INTERACT} opens it", () -> false, () -> false, null,
+            this::chestMarker);
+    /** The closed chest nearby, or null. */
+    private Prop found;
     private int at;
     private int sinceStep = 1000;
     private long tick;
@@ -130,6 +137,7 @@ final class Guide {
     List<Step> steps() {
         List<Step> all = new ArrayList<>(steps);
         all.add(fight);
+        all.add(chest);
         return all;
     }
 
@@ -159,6 +167,7 @@ final class Guide {
         if (tick % LOOK_EVERY != 0) {
             return false;
         }
+        found = chest();
         int was = at;
         // Whoever has done a later step knows the ones before it.
         for (int i = steps.size() - 1; i >= at; i--) {
@@ -180,12 +189,17 @@ final class Guide {
         if (at >= steps.size()) {
             return null;
         }
-        return kills < KILLS && !home() && run.phase() == RunPhase.OBJECTIVE && enemyNear() ? fight : steps.get(at);
+        if (home() || run.phase() != RunPhase.OBJECTIVE) {
+            return steps.get(at);
+        }
+        boolean near = (kills < KILLS || found != null) && enemyNear();
+        return near && kills < KILLS ? fight : !near && found != null ? chest : steps.get(at);
     }
 
-    /** For example "3/12"; the fight comes when it comes and has no number. */
+    /** For example "3/12"; fights and chests come when they come and have no number. */
     String count() {
-        return now() == fight ? "" : at + 1 + "/" + steps.size();
+        Step now = now();
+        return now == fight || now == chest ? "" : at + 1 + "/" + steps.size();
     }
 
     int sinceStep() {
@@ -207,11 +221,33 @@ final class Guide {
     private boolean enemyNear() {
         Body b = run.player().body();
         for (EnemyView e : run.enemies()) {
-            if (Math.abs(e.body().centerX() - b.centerX()) < 200 && Math.abs(e.body().centerY() - b.centerY()) < 120) {
+            // A glutton is a prize and no danger.
+            if (!e.type().equals("enm.glutton") && Math.abs(e.body().centerX() - b.centerX()) < 200 && Math.abs(e.body().centerY() - b.centerY()) < 120) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** The nearest chest still shut. One that is pointed out already may be a little further away. */
+    private Prop chest() {
+        Body b = run.player().body();
+        Prop best = null;
+        double least = Double.MAX_VALUE;
+        for (Prop p : run.props()) {
+            if (p.type().equals("poi.cache") && p.prompt() != null) {
+                double d = Math.hypot(p.x() - b.centerX(), p.y() - b.centerY());
+                if (d < least && d < (found != null && found.id() == p.id() ? CHEST_LOST : CHEST_SEEN)) {
+                    least = d;
+                    best = p;
+                }
+            }
+        }
+        return best;
+    }
+
+    private Marker chestMarker() {
+        return found == null ? null : new Marker("guide", found.x(), found.y() - found.h());
     }
 
     private Marker marker(String type) {

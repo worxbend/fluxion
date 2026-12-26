@@ -25,6 +25,9 @@ final class Plan {
     private static final int GATE_ASIDE = 66;
     static final int ARENA_FLOOR = 5800;
 
+    /** px between the first gate and the first chest at most. */
+    static final int CHEST_NEAR = 330;
+
     /** No room for something: the caller starts again with another seed. */
     static final class Failed extends RuntimeException {
         Failed(String what) {
@@ -229,11 +232,28 @@ final class Plan {
         }
         place(b, 0.3f, 0.92f, "a shrine", (x, y) -> new Room(Room.Kind.SHRINE, "poi.shrine", tier, x, y, 92, 66, 16, 0, 0), _ -> true);
         for (int i = 0; i < 3; i++) {
+            if (i == 0 && tier == 1 && spec.firstRun() && firstChest(b)) {
+                continue;
+            }
             // One cache per third of the layer.
             float from = 0.06f + i * 0.3f;
             place(b, from, from + 0.28f, "a cache",
                     (x, y) -> new Room(Room.Kind.CACHE, "poi.cache", tier, x, y, 44, 32, 14, 0, 0), _ -> true);
         }
+    }
+
+    /** Those who play for the first time find a chest where they find their first gate. False if there is no room. */
+    private boolean firstChest(BiomeDef b) {
+        Room gate = firstGates.getFirst();
+        for (int tries = 0; tries < 300; tries++) {
+            int x = gate.x() + rng.between(-CHEST_NEAR, CHEST_NEAR);
+            Room r = new Room(Room.Kind.CACHE, "poi.cache", b.tier(), x, gate.y() + rng.between(-CHEST_NEAR, CHEST_NEAR), 44, 32, 14, 0, 0);
+            if (r.distance(gate) <= CHEST_NEAR && inside(b, r) && free(r)) {
+                rooms.add(r);
+                return true;
+            }
+        }
+        return false;
     }
 
     private interface Shape {
@@ -249,13 +269,16 @@ final class Plan {
         for (int tries = 0; tries < 300; tries++) {
             int y = b.y0() + Math.round(height * rng.range(from, to));
             Room r = shape.at(rng.between(40, CellWorld.DEFAULT_W - 40), y);
-            boolean inside = r.left() - r.shell() >= SIDE + 8 && r.right() + r.shell() <= CellWorld.DEFAULT_W - SIDE - 8
-                    && r.top() - r.shell() >= b.y0() + 24 && r.y() + r.shell() <= b.y1() - 24;
-            if (inside && fits.test(r) && free(r)) {
+            if (inside(b, r) && fits.test(r) && free(r)) {
                 return r;
             }
         }
         throw new Failed(what + " in " + b.id());
+    }
+
+    private static boolean inside(BiomeDef b, Room r) {
+        return r.left() - r.shell() >= SIDE + 8 && r.right() + r.shell() <= CellWorld.DEFAULT_W - SIDE - 8
+                && r.top() - r.shell() >= b.y0() + 24 && r.y() + r.shell() <= b.y1() - 24;
     }
 
     private boolean free(Room r) {

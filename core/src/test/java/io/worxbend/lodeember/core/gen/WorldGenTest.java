@@ -186,4 +186,25 @@ class WorldGenTest {
             WorldChecks.all(spec, made.world(), made.layout().places());
         }
     }
+
+    /** Rooms alone, without the rock around them, so it is quick. */
+    @Test
+    void theFirstExpeditionHasAChestNearItsFirstGate() {
+        int near = 0;
+        int plans = 0;
+        for (long seed = 1; plans < 20; seed++) {
+            Plan plan;
+            try {
+                plan = new Plan(RunSpec.first(seed), seed);
+            } catch (Plan.Failed e) {
+                continue;
+            }
+            plans++;
+            Room gate = plan.rooms.stream().filter(r -> r.ref().equals("gate.t1_a")).findFirst().orElseThrow();
+            List<Room> chests = plan.rooms.stream().filter(r -> r.kind() == Room.Kind.CACHE && r.tier() == 1).toList();
+            assertEquals(3, chests.size());
+            near += chests.stream().anyMatch(r -> r.distance(gate) <= Plan.CHEST_NEAR) ? 1 : 0;
+        }
+        assertTrue(near >= 18, near + " of 20");
+    }
 }

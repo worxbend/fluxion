@@ -16,6 +16,7 @@ import io.worxbend.lodeember.core.api.Marker;
 import io.worxbend.lodeember.core.api.Prop;
 import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.api.RunPhase;
+import io.worxbend.lodeember.core.phys.Body;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.api.Stat;
 import io.worxbend.lodeember.core.cell.Mat;
@@ -374,6 +375,21 @@ class PlayTextsTest {
         assertEquals("Take it home", after(g).title());
         g.event(new GameEvent.Banked(40));
         assertEquals("Finish the quota", after(g).title(), "nothing to buy");
+    }
+
+    @Test
+    void aChestNearbyIsPointedOutUntilItIsOpenOrFarAway() {
+        Body b = real.player().body();
+        for (int far : new int[] {150, 230, 300}) {
+            Prop shut = new Prop(1000, "poi.cache", "res.iron", (int) b.centerX() + far, (int) b.centerY(), 20, 14, "idle", 0, "Open");
+            Staged stage = new Staged(real).with("phase", RunPhase.OBJECTIVE).with("profile", Profile.fresh(1));
+            Guide g = new Guide(stage.with("props", List.of(shut)).run());
+            assertEquals(far < 200 ? "A chest" : "Try your legs", after(g).title());
+            assertEquals(far < 200, g.count().isEmpty());
+        }
+        Prop open = new Prop(1000, "poi.cache", "res.iron", (int) b.centerX() + 50, (int) b.centerY(), 20, 14, "open", 0, null);
+        Guide g = new Guide(new Staged(real).with("phase", RunPhase.OBJECTIVE).with("props", List.of(open)).run());
+        assertEquals("Try your legs", after(g).title());
     }
 
     @Test
