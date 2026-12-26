@@ -434,7 +434,7 @@ JUnit 6, two at a time, under a minute in total. Small worlds: `CellWorld` takes
 | Bodies | slopes, 4 px steps, platforms, ceilings, never ends inside solids over random terrain |
 | Dig, blast | energy accounting; walls cast shadows; chain cap |
 | Generation | 4 seeds at full size in the fast suite, 100 in `slowTest`, every guarantee in 11; same seed, same hash |
-| Run | a scripted player finishes a haul contract headless; replaying its inputs gives the same `hash()` |
+| Run | a scripted player finishes a haul contract headless; replaying its inputs gives the same `hash()`, which also covers what no view shows: the purse and plans of the director, the acts of the siege, boilers and crucible |
 | Saves | cut the write at every step and reload; damaged main, damaged both, newer version |
 | Desktop | one capture per scenario, no GL errors, not a blank picture |
 

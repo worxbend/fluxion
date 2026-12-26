@@ -7,6 +7,7 @@ import io.worxbend.lodeember.core.phys.Body;
 import io.worxbend.lodeember.core.util.Rng;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Arrays;
 import java.util.List;
 
 /** Turns the threat clock into points and points into enemies: game-design.md section 10. */
@@ -403,6 +404,20 @@ public final class SwarmDirector implements Director {
             ((Swarm) ctx.swarm()).side(0);
         }
         mode = next;
+    }
+
+    /** Everything that decides who comes next and is not to be seen from outside, for the hash of the run. */
+    public int hiddenState() {
+        int h = mode.ordinal() * 31 + act;
+        h = h * 31 + (wish == null ? 0 : wish.id().hashCode());
+        h = h * 31 + (theme == null ? 0 : theme.notice().hashCode());
+        for (int n : new int[] {pack, part, misses, elites, spent, giant ? 1 : 0}) {
+            h = h * 31 + n;
+        }
+        for (float f : new float[] {seconds, cycle, purse, borrowed, owed, saving, rest, wait, mercy, mercyWait}) {
+            h = h * 31 + Float.floatToIntBits(f);
+        }
+        return h * 31 + Arrays.hashCode(lived);
     }
 
     @Override

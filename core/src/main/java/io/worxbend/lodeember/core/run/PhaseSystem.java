@@ -235,6 +235,7 @@ final class PhaseSystem {
     }
 
     int hiddenState() {
-        return ((tide.hiddenState() * 31 + Float.floatToIntBits(grace)) * 31 + Float.floatToIntBits(leaving)) * 31 + crateUnits;
+        int h = ((tide.hiddenState() * 31 + Float.floatToIntBits(grace)) * 31 + Float.floatToIntBits(leaving)) * 31 + crateUnits;
+        return ((h * 31 + Float.floatToIntBits(charge)) * 31 + Float.floatToIntBits(length)) * 31 + act;
     }
 }

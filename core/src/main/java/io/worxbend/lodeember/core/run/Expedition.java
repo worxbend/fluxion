@@ -85,7 +85,7 @@ public final class Expedition implements Run, RunContext {
     private final PropSystem props;
     private final Player player;
     private final Enemies swarm;
-    private final Director director;
+    private final SwarmDirector director;
     private final Structures structures;
     private final ProjectileSystem projectiles;
     private final BlastQueue blasts;
@@ -299,7 +299,7 @@ public final class Expedition implements Run, RunContext {
     private long hiddenState() {
         long h = loot.hiddenState();
         for (int part : new int[] {levels.offer().hashCode(), levels.rerollsLeft(), gates.hiddenState(), pois.hiddenState(),
-                contract().hiddenState(), phases.hiddenState(), mission.done(), profile().hashCode()}) {
+                contract().hiddenState(), phases.hiddenState(), director.hiddenState(), mission.done(), profile().hashCode()}) {
             h = Rng.mix(h * 31 + part);
         }
         return h;
