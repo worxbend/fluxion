@@ -37,8 +37,12 @@ class FeatTrackerTest {
         return run.feats().stream().filter(v -> v.id().equals(id)).findFirst().orElseThrow();
     }
 
-    private static void cue(Expedition run, String id, int strength) {
-        run.events().emit(new GameEvent.Cue(id, 0, 0, strength));
+    /** Kills in a row, with the drill in hand; they go on with those of the last seconds. */
+    private static void chain(Expedition run, int kills) {
+        RunRules.hold(run, PlayerInput.DRILL, 1);
+        for (int i = 0; i < kills; i++) {
+            run.events().emit(new GameEvent.EnemyKilled("enm.skitterling", 0, 0, 0));
+        }
     }
 
     private static void dig(Expedition run, int cells) {
@@ -54,8 +58,7 @@ class FeatTrackerTest {
         Profile after;
         try (Expedition run = start(Profile.fresh(1))) {
             dig(run, 120);
-            cue(run, "vfx.chain", 10);
-            cue(run, "vfx.chain", 5);
+            chain(run, 10);
             RunRules.idle(run, 1);
             assertEquals(120, view(run, "feat.dig").done());
             assertEquals(0, view(run, "feat.dig").before());
@@ -72,7 +75,7 @@ class FeatTrackerTest {
             RunRules.events(run);
             assertEquals(120, view(run, "feat.dig").before());
             dig(run, 79);
-            cue(run, "vfx.chain", 5);
+            chain(run, 5);
             RunRules.idle(run, 1);
             assertFalse(view(run, "feat.dig").finished());
             int iron = run.profile().banked("res.iron");
@@ -86,7 +89,7 @@ class FeatTrackerTest {
             assertEquals(1, run.profile().records().get("feat.dig"));
             assertEquals(5, run.marks().get("chain"));
             assertFalse(run.marks().containsKey("best.chain"));
-            cue(run, "vfx.chain", 20);
+            chain(run, 15);
             run.command(new Command.Abandon());
             RunRules.idle(run, 1);
             assertEquals(RunPhase.ABANDONED, run.phase());
@@ -129,6 +132,23 @@ class FeatTrackerTest {
             assertFalse(view(run, "feat.close").finished());
             assertEquals(run.bank().broughtHome(), run.profile().records().get("top.home"));
             assertEquals(run.bank().broughtHome(), run.profile().records().get("sum.banked"));
+        }
+    }
+
+    @Test
+    void aGateThatIsCrankedAgainIsNoNewGate() {
+        try (Expedition run = start(Profile.fresh(1))) {
+            run.events().emit(new GameEvent.GatePowered("gate.t1_a"));
+            RunRules.idle(run, 1);
+            run.gateSystem().powerDown();
+            run.events().emit(new GameEvent.GatePowered("gate.t1_a"));
+            RunRules.idle(run, 1);
+            assertEquals(1, view(run, "feat.gates").done());
+            long before = run.hash();
+            run.events().emit(new GameEvent.GatePowered("gate.t2_a"));
+            assertTrue(before != run.hash());
+            RunRules.idle(run, 1);
+            assertEquals(2, view(run, "feat.gates").done());
         }
     }
 

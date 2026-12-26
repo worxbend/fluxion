@@ -17,6 +17,7 @@ import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.meta.TaskTypes;
 import io.worxbend.lodeember.core.scenario.Arena;
 import io.worxbend.lodeember.core.scenario.Scenario;
+import io.worxbend.lodeember.core.scenario.Scenarios;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.DoubleConsumer;
@@ -209,5 +210,46 @@ class TasksTest {
             }
         }
         assertTrue(seen);
+    }
+
+    @Test
+    void whatIsCalledOffDoesNotUseUpTheSix() {
+        Sinking world = new Sinking();
+        RunSpec spec = new RunSpec(1, "msn.haul", 4, "res.gold", 60, 1, false);
+        int off = 0;
+        for (long seed = 1; seed < 40 && off == 0; seed++) {
+            world.tier = 1;
+            try (Expedition run = Scenario.named("test", "").withWorld(world).withProfile(Profile.fresh(1)).withSpec(spec).start(seed)) {
+                RunRules.idle(run, 1);
+                RunRules.stand(run, 260);
+                RunRules.idle(run, 90);
+                if (run.tasks().stream().noneMatch(t -> t.id().equals("task.coal"))) {
+                    continue;
+                }
+                world.tier = 4;
+                RunRules.idle(run, 61);
+                off++;
+                world.tier = 1;
+                List<String> seen = work(run, 240);
+                // Those that were there already are seen as new by work().
+                assertEquals(TaskTypes.MOST, seen.size(), seen.toString());
+                assertEquals(TaskTypes.MOST, run.marks().get("tasks"));
+            }
+        }
+        assertEquals(1, off);
+    }
+
+    @Test
+    void theBoilersNeedTheirCoalThemselves() {
+        for (long seed = 1; seed < 25; seed++) {
+            try (Expedition run = Scenarios.all().get("boilers").start(seed)) {
+                for (int i = 0; i < 90; i++) {
+                    run.command(new Command.SkipCards());
+                    RunRules.idle(run, 1);
+                }
+                assertEquals(2, run.tasks().size());
+                assertTrue(run.tasks().stream().noneMatch(t -> t.id().equals("task.coal")));
+            }
+        }
     }
 }

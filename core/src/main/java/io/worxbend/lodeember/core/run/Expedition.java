@@ -625,6 +625,11 @@ public final class Expedition implements Run, RunContext {
         return chain.count();
     }
 
+    /** The longest chain of this run. */
+    int bestChain() {
+        return chain.best();
+    }
+
     @Override
     public float chainLeft01() {
         return chain.left01();

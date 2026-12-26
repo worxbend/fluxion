@@ -131,6 +131,8 @@ final class Tasks {
         } else if (look && !fits(s.type, 2)) {
             s.type = null;
             s.wait = WAIT;
+            // It could not be finished, so it does not count as one of the run's few.
+            drawn--;
         }
     }
 
@@ -161,7 +163,8 @@ final class Tasks {
                 yield tier > 0 && tier <= run.spec().tier();
             }
             // One layer deeper it may still be on the way home; below that it would only block the place of another.
-            case "task.coal" -> run.layout().tierAt((int) b.centerX(), (int) b.footY()) <= COAL + reach - 1;
+            // The boilers need every piece of it: one goal for the same coal is enough.
+            case "task.coal" -> !run.spec().contractId().equals("msn.boilers") && run.layout().tierAt((int) b.centerX(), (int) b.footY()) <= COAL + reach - 1;
             case "task.blast" -> "tool.satchel".equals(run.player().utility()) || carries("wpn.mortar");
             case "task.cache" -> cache(b, CACHE * reach);
             default -> true;
