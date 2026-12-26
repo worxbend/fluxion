@@ -265,7 +265,7 @@ final class Effects {
             case "vfx.frost" -> burst(FROST, c.x(), c.y(), 16, 80, 26);
             case "vfx.chain" -> {
                 rings.add(new Ring(c.x(), c.y(), 22, Palette.BRASS, now, 12));
-                word("x" + Math.round(c.strength()), Palette.BRASS, 40, c.x(), c.y() - 14);
+                word("x" + Math.round(c.strength()), Palette.BRASS, 40, c.x(), c.y() - 24);
             }
             case "vfx.multi" -> multi(c);
             case "vfx.vein_done" -> {
@@ -297,7 +297,9 @@ final class Effects {
         for (int tries = 0; tries < 6; tries++) {
             float free = at;
             for (Number n : numbers) {
-                if ((n.word != null || n == haul) && Math.abs(n.x - x) < 60 && Math.abs(n.y - at) < 10) {
+                // It will rise past a haul, so it starts above it.
+                int room = n == haul ? 24 : 10;
+                if ((n.word != null || n == haul) && Math.abs(n.x - x) < 60 && Math.abs(n.y - at) < room) {
                     free = Math.min(free, n.y - 10);
                 }
             }
@@ -572,6 +574,13 @@ final class Effects {
         if (haul != null && run != null) {
             haul.x = run.player().body().centerX();
             haul.y = run.player().body().y - HAUL_Y;
+            for (Number n : numbers) {
+                float far = haul.y - (n.y - n.rise());
+                if (n.word != null && Math.abs(n.x - haul.x) < 60 && Math.abs(far) < 9) {
+                    // Slips below a word it would run into.
+                    haul.y += 9 - far;
+                }
+            }
         }
     }
 

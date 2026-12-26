@@ -428,8 +428,12 @@ public final class UiScenarios {
                 top = p -> new MapScreen(services, p, true);
             }
             case "ui-cache" -> top = p -> new CacheScreen(services, p, new Prop(1, "poi.cache", "res.iron", x + 10, y, 20, 14, "idle", 0, "Open"));
-            case "ui-levelup" -> s.with("offer", List.of(new Card("up.demolitionist", 1), new Card("up.blood_iron", 1), new Card("up.thick_hide", 2)))
+            case "ui-levelup" -> {
+                events.add(new GameEvent.LevelUp(7));
+                events.add(new GameEvent.PickedUp("res.iron", 18, x, y));
+                s.with("offer", List.of(new Card("up.demolitionist", 1), new Card("up.blood_iron", 1), new Card("up.thick_hide", 2)))
                     .with("stats", new Ranks(real.stats(), Map.of("up.hot_loads", 2, "up.conductor", 1, "up.thick_hide", 1, "up.quick_hands", 1)));
+            }
             case "ui-levelup-guns" -> s.with("offer", List.of(new Card("up.combustor", 1), new Card("up.quick_hands", 2), new Card("up.rock_shield", 1)))
                     .with("stats", new Ranks(real.stats(), Map.of("up.hot_loads", 2, "up.conductor", 1, "up.thick_hide", 1, "up.quick_hands", 1)));
             case "ui-levelup-overclocks" -> s.with("offer", List.of(new Card("up.oc_rivet", 1), new Card("up.oc_scatter", 1), new Card("up.combustor", 2)))

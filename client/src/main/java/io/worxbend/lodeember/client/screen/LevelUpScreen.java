@@ -341,7 +341,7 @@ final class LevelUpScreen extends UiScreen {
         if (rarity == UpgradeDef.Rarity.COMMON || since < 0) {
             return;
         }
-        int rgb = rarity == UpgradeDef.Rarity.RARE ? Palette.RIME[4] : Palette.EMBER[6];
+        int rgb = rarity == UpgradeDef.Rarity.RARE ? Palette.RIME[5] : Palette.EMBER[6];
         if (services.settings().reduceMotion || services.settings().reduceFlashes) {
             c.frame(x, y, w, h, Palette.mix(color(rarity), rgb, 0.5f));
             return;
@@ -349,9 +349,9 @@ final class LevelUpScreen extends UiScreen {
         if (rarity == UpgradeDef.Rarity.RARE) {
             if (since < ROUND) {
                 float head = since * 2f * (w + h) / ROUND;
-                for (int i = 0; i < 26; i++) {
+                for (int i = 0; i < 40; i++) {
                     float[] at = around(head - i, w, h);
-                    c.fill(x + at[0], y + at[1], 1, 1, rgb, 1 - i / 26f);
+                    c.fill(x + Math.min(at[0], w - 2), y + Math.min(at[1], h - 2), 2, 2, rgb, 1 - i / 40f);
                 }
             }
             return;

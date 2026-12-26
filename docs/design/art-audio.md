@@ -301,8 +301,11 @@ Two lessons from the proof that must survive: glowing pixels are **not** also li
 | Event | Trauma | Hit-stop (ticks) |
 |---|---|---|
 | Rivet shot / scattergun / mortar | .04 / .16 / .20 | 0 |
-| Drilling rock | held at .08 | 0 |
+| Drilling rock / ore | held at .08 / .12 | 0 |
 | Enemy killed / elite killed | .03 / .30 | 0 / 4 |
+| 3, 5, 8 or more kills within 6 ticks | min(.3, .05 per kill) | 2, 3, 4 |
+| Level-up / vein cleared | .2 / .12 | 0 |
+| Contract fulfilled | .4 | 0 |
 | Player hurt | .35 | 3 |
 | Explosion | min(.8, radius / 40) | 2 if radius is 18 or more |
 | Objective done, surge horn | .5 | 0 |
@@ -321,12 +324,17 @@ Effects are started by typed events (`Exploded`, `EnemyHurt`...) or by `Cue` eve
 | Dig | 1 particle per 3 cells in that cell's own colour, out of the hole; dust puff per 20 cells |
 | Jet | flame body 17 px, embers fall in a 0.9 rad cone, cooling 5 to 3 |
 | Explosion | 2-tick white disc, ring of real fire cells, 20 to 60 rock cells thrown, smoke gas, scorch darkening the rim 1 index |
-| Pickup | nugget arcs in, 3 px brass ring, number floats 12 px |
-| Level-up | brass ring to 40 px, time slows to 0 over 12 ticks, then cards |
-| Bank loot | nuggets stream one by one from bag to Vault, each ticking the counter |
+| Pickup | nugget arcs in, 5 px brass ring. One running total for the haul follows 26 px above the head while pickups come within 60 ticks, brighter from 15 and 40; at 10, 25, 50 and 100 a ring around the player |
+| Ore under the drill | up to 4 brass chips a tick on top of the chips of the rock |
+| Several kills at once (`vfx.multi`, strength = kills) | ember ring, radius min(60, 20 + 4 per kill), in their middle |
+| Step of a chain (`vfx.chain`, strength = kills in a row) | brass ring of 22 px and "x5" for 40 ticks where the last one fell |
+| Vein cleared (`vfx.vein_done`, strength = veins so far) | two brass rings (26 px in 10 ticks, 44 in 18), 24 coins, soft light of 80 px, "Vein cleared" for 45 ticks |
+| Level-up | brass rings of 40 and 90 px, 8 rays of cinders, coins, "Level 3" above the head. The run stands still for 14 ticks (4 with "Less motion") before the cards cover it |
+| Bank loot | up to 90 coins fly from the bag to the Vault while it is counted; a brass ring on the Vault when the last one lands |
+| Contract fulfilled | 100 ticks before the summary, any key ends it after 15: one warm light that only fades, steam at the Ascender, embers from above (a quarter of them with "Less motion"), "Contract fulfilled" |
 | Teleport | body dissolves into 120 teal pixels that spiral into the gate |
 
-Damage numbers: small font, EMBER 6, rise 10 px in 30 ticks, merged per enemy within 6 ticks. Can be turned off.
+Damage numbers: small font, EMBER 6, rise 10 px in 30 ticks, merged per enemy within 6 ticks. Can be turned off, and the total of a haul with them; words about something achieved stay. A word starts above any other word or total near it, and with large text keeps left of the panels at the top right. The lights of these rewards are dimmed to 40% by "Fewer flashes"; none of them blinks.
 
 ## 8. Fonts
 
@@ -352,12 +360,14 @@ Coordinates are on the 480x270 canvas, origin top left. **Panel style**: INK 0 o
 | Health | 5, 7, 104, 7 | heart, 74 px bar, number. Damage leaves a pale ghost that drains in 0.5 s |
 | Fuel | 5, 17, 72, 7 | flame, 58 px bar; turns FLESH 5 below 20% |
 | Level | 5, 29 | "Lv 7" |
+| Kills in a row | 5, 42, 42, 13 | from 5 kills: "5 in a row" (large text "x5") and a bar with the time left for the next; what is below moves down. Gone without a word when the chain ends |
 | Air, status effects | 5, 41, 90, 9 | only while relevant: icon and shrinking bar |
 | Contract | 329, 6, 146, 33 | name, count, bar, "Wave in 0:42", "Wave" or, while the director is off, "Quiet for now"; depth. Below it the task line: 10 s after a change, for The Pour and Cold Boilers always |
 | Task arrows | screen edge | at most 2, on a dark plate: the nearest with icon and distance, the next one small and dim without a number. Cold Boilers adds "2 left" |
 | Gate compass | screen edge | teal arrow and distance, only with a bag 60% full, below half health or once the Deep is awake |
 | Tool slots | 5, 241, 106, 24 | weapon 1, weapon 2, drill (RMB), utility (F) with charges. Reload sweeps across the slot |
 | Bag | 339, 250, 136, 15 | top 3 ores, total / capacity. At 70% the total turns EMBER 5; full pulses and says "Bag full" |
+| Payday | 339, above the bag, 136 wide | 100 ticks after banking: one row per ore, largest first, at most 5, the rest as "Other ore". The amount runs down while the total in the Vault runs up, in 24 ticks + 1 for 2 units, at most 80. It moves above hint and prompt, takes fewer rows where there is no room, and folds the guide with large text. Afterwards up to 3 buildings that can be paid for get a brass arrow while the player stays at the base, not in surge or siege, not during the guide |
 | Hint line | centre, y 222 | one line, BONE 5, action key drawn as a cap |
 | Boss bar | 120, 250, 210, 8 | replaces nothing; name above |
 | Reticle | mouse | four 4 px ticks and a dot; opens with spread, closes on hit; shows drill reach as a ring while RMB is held |
@@ -381,7 +391,7 @@ The centre 280 x 180 px stays clear apart from the hint line, damage numbers and
 | **Contracts** | timber wall. Three paper cards, 146 x 184 at y = 34, pinned with ember tacks: name, biome strip painted with its real textures and a tag for the kind of work, objective, condition with a mark and a sentence, side job with what it pays, reward, tier, Hazard, Seals. Top right: Seals, seed, what the Vault holds. Below: tier of the last card, Hazard, "Start the expedition", and the nearest goal (`Goals.next`: "1 more Seal and 9 coal: Hearth 2"). Large text: cards 98 x 90 with names and numbers only, the sentence of the chosen one below them. "Commissions 4 of 12" opens a tab with the three active commissions on paper strips |
 | **Building** | panel on the right, 220 x 230 at 252, 20, so the building stays visible on the left. Level pips, what the next level changes as "1100 -> 1450", costs as icon with have / need. Missing amounts in FLESH 5 with a minus sign. Hold E 0.4 s to buy; the new part slams onto the building with dust |
 | **Forge, Workshop** | same panel with recipe rows, 196 x 20: icon, name, one line on what it does to material, always the price, or "1 2" to equip. The recipe with the focus opens a box beside the panel: damage per second with the reload in it, reach and magazine as bars, the weapon in hand as a pale line below each, the whole text and have / need. Locked recipes can be looked at too and say which level they need. With large text the box takes the place of the Vault list. "Health 100 > 110" also for a building that is not there yet |
-| **Level-up** | world frozen and desaturated 50%. Three cards, 124 x 150 at y = 54: 16 px icon at 2x, the equipped item it works with, name, each number now and afterwards (from `Stats.with`), its rule, rank pips. Rarity by frame, ground **and** corners: common steel on grey with none, rare cyan on night blue with one, epic ember on dark red with four. Below: reroll (R) and skip (4), then the cards taken so far, those the focused card builds on lit. After a reroll the focus is on the middle card. Keys 1 2 3. Input ignored for the first 15 ticks to stop accidental picks |
+| **Level-up** | world frozen and desaturated 50%. Three cards, 124 x 150 at y = 54: 16 px icon at 2x, the equipped item it works with, name, each number now and afterwards (from `Stats.with`), its rule, rank pips. Rarity by frame, ground **and** corners: common steel on grey with none, rare cyan on night blue with one, epic ember on dark red with four. Below: reroll (R) and skip (4), then the cards taken so far, those the focused card builds on lit. After a reroll the focus is on the middle card. Keys 1 2 3. The cards rise 14 px into place one after the other, 5 ticks apart, each with a higher tone; a rare one has a light run round its frame once, embers rise along the edges of an epic one, and with "Less motion" or "Fewer flashes" both have a still, brighter frame. Input is ignored until all can be read (20 ticks, 15 without the rise) |
 | **Map** | explored world at 1:8 (256 x 768), scrolls vertically, 256 x 230 window at 112, 20. The legend stands in the right margin; with large text there is none. The pointer names what it is on, with its depth, in the line below. Enter or a click sets or takes away one mark of the player's own; the HUD points to it until 40 px away. Caches and shrines show once their place has been seen, dim when used; the nearest unused one within 300 px gets a small arrow. A pulsing ring around the player (still with "Less motion"). Material colours, biome names at the left, gates as teal rings (hollow if unpowered), base, contract marks, player. Choosing a gate from a gate uses this same screen |
 | **Build mode** | strip of 6 at bottom centre, pixel ghost: teal if valid, FLESH hatch if not, reason in the hint line |
 | **Pause** | left column: Resume, Map, Settings, How to play, Leave expedition (states exactly what is lost: units in the bag, and the sealed crate by name unless at the base), Quit to title, on a panel. Right: current upgrades as icons, below them the commissions with their count (left out if there is no room). A menu below another one shows only its backdrop |
@@ -503,7 +513,12 @@ No information is carried by colour alone. Even with flash reduction off, no ful
 | `sfx.gate_crank` / `sfx.gate_power` | ratchet: N BP(1500,6) every .12 s, pitch rises with progress / D2 A2 D3 A3 stacked at .08 s, e(.02,1.4), rev(.5) |
 | `sfx.gate_travel` | N BP(300>3000/.6, 5) + reversed gate_power; arrival is the same, falling |
 | `sfx.gate_dead` | gate_power falling an octave, LP closing |
-| `sfx.bank_tick` / `sfx.bank_done` | pickup at fixed pitch, -6 dB / D5 F5 A5 D6 at .06 s |
+| `sfx.bank_tick` / `sfx.bank_done` | pickup at fixed pitch, -6 dB / D5 F5 A5 D6 at .06 s. While the payday counts, a tick every 4 ticks up the scale, then the chord |
+| `sfx.chain_tick` / `sfx.chain_step` | O(tri 440) e(.001,.05), .06 s, very soft, from the third kill in a row, one note of the scale higher every 3 kills, at most every 4 ticks / bells A4, E5 @.06, higher with each step |
+| `sfx.multi` | O(sine 90>45/.12) e(.001,.15) |
+| `sfx.vein_done` | bells D5, F#5, A5 @0, .09, .18, rev(.25); one note higher per vein, at most 5 |
+| `sfx.haul_step` | bells A5, D6 @.04; higher with each step |
+| `sfx.card_rare_show` / `sfx.card_epic_show` | bells E5, A5 / D4, D5, A5, D6 at .05 s, rev(.3); as the card arrives |
 | `sfx.upgrade` | anvil: O(sine 420, 1130, 1790, 2610) e(.001,.9) + thud, then D minor-9 chord swell, rev(.4) |
 | `sfx.level_up` | D4 A4 D5 E5 at .07 s, tri + sine, rev(.4) |
 | `sfx.card_hover` / `sfx.card_pick` | O(tri 660) e(.001,.02) / anvil at -6 dB + rare or epic adds a fifth or an octave |

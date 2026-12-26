@@ -5,7 +5,8 @@ import io.worxbend.lodeember.core.gen.Place;
 import io.worxbend.lodeember.core.run.Expedition;
 
 /**
- * How much glimmer kill chains and cleared veins add to a run of the bot. Arguments: contract, tier, first seed, seeds.
+ * How much glimmer kill chains and cleared veins add to a run of the bot. Arguments: contract, tier, first seed, seeds; any
+ * more makes it tell when each came, to look at that moment with play.py.
  * The steps of a chain are written down here a second time, on purpose: the bench reads what the player is told.
  */
 final class PayoffBench {
@@ -28,6 +29,9 @@ final class PayoffBench {
                             n[6] += p.units();
                         } else if (e instanceof GameEvent.Cue c) {
                             int strength = Math.round(c.strength());
+                            if (args.length > 4 && (c.id().equals("vfx.chain") || c.id().equals("vfx.multi") || c.id().equals("vfx.vein_done"))) {
+                                System.out.println("  tick " + run.tick() + " " + c.id() + " " + strength);
+                            }
                             switch (c.id()) {
                                 case "vfx.chain" -> {
                                     n[0] += switch (strength) {

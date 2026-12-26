@@ -893,6 +893,10 @@ final class Actors {
 
     // ---- drawn at full brightness, after the light
 
+    /** Where the panels begin with large text and how far down they reach, in px of the picture. */
+    private static final int PANELS_X = 249;
+    private static final int PANELS_H = 150;
+
     void numbers(SpriteBatch into, int viewLeft, int viewTop) {
         batch = into;
         left = viewLeft;
@@ -905,6 +909,10 @@ final class Actors {
             String text = n.text();
             int x = Math.round(n.x - PixelFont.width(text) / 2f);
             int y = Math.round(n.y - n.rise()) - 7;
+            if (n.word != null && settings.largeText && y - top < PANELS_H) {
+                // The panels at the top right reach to the middle there.
+                x = Math.min(x, left + PANELS_X - PixelFont.width(text));
+            }
             boolean fading = n.fading();
             write(text, x + 1, y + 1, Palette.INK[0], fading ? 0.5f : 1);
             write(text, x, y, n.ramp[n.color()], fading ? 0.6f : 1);
@@ -916,7 +924,7 @@ final class Actors {
         int cx = x - left;
         for (int i = 0; i < text.length(); i++) {
             String[] rows = PixelFont.glyph(text.charAt(i));
-            for (int gy = 0; gy < rows.length; gy++) {
+            for (int gy = 0; gy < rows.length && text.charAt(i) != ' '; gy++) {
                 for (int gx = 0; gx < rows[gy].length(); gx++) {
                     if (rows[gy].charAt(gx) == '#') {
                         batch.draw(sprites.dot(), cx + gx, y - top + gy, 1, 1);

@@ -315,7 +315,8 @@ public final class PlayScreen implements Screen {
         } else if (run.phase() == RunPhase.FAILED) {
             c.dim(Palette.INK[0], Math.min(0.8f, sinceEnd / (float) LAST_LOOK));
         } else if (run.phase() == RunPhase.EXTRACTED && services.screens().top() == this) {
-            c.labelCentered("Contract fulfilled", c.w() / 2f, c.w() < 400 ? 40 : 60, Palette.EMBER[5], 2);
+            // Above the tower, which stands in the middle now.
+            c.labelCentered("Contract fulfilled", c.w() / 2f, c.w() < 400 ? 6 : 14, Palette.EMBER[5], 2);
         }
     }
 

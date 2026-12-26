@@ -454,6 +454,15 @@ Measured with `OverclockBench` (20 skitterlings and 3 borers in the arena, one i
 
 `up.field_ration` (filler, not counted in the 31): heals 30 and gives 10 Fe.
 
+### Veins and chains
+
+Two short goals that keep finishing. Both pay a little glimmer where it happened.
+
+- **Kills in a row** (`KillChain`). Each kill within 2.5 s of the last adds one, else the chain ends without a word. The 5th, 10th, 20th, 35th and 50th pay 1, 2, 3, 4 and 5 glimmer, after that every 25th pays 3. Only if the player fired, drilled or used the tool within the last 2.5 s: idling behind turrets pays nothing.
+- **Vein cleared** (`VeinTally`). A vein pays 2 + its tier, once, when at most 8% and at most 40 cells of its ore are left and the player won at least 60% of what is missing, by any method; gold that melted counts unless the lava front did it. What burnt, was eaten or drowned pays nothing. Veins with fewer than 60 cells do not count.
+
+Measured with `PayoffBench`, bot, no aid. First contract, seeds 201 and 301 to 304: 10 to 21 glimmer from chains and 9 to 12 from 3 or 4 veins, together 22 to 33 (27 on average) of 56 to 107 picked up. Tier 2 haul, seed 301: 54 of 242. Most of the chains come in the siege. Blows of three and more are rare with the rivet gun (none in four of the five).
+
 ## 14. Teleporters
 
 - **Placement**: 2 gates per biome, 8 in all. `gate.t1_a` to `gate.t4_a` stand on the main route in the upper third of each biome; `gate.t1_b` to `gate.t4_b` lie off the route in the lower third, at least 500 px away horizontally. `gate.base` at the Gatehouse is always powered. Each has a bedrock plinth and a cleared 64 x 64 room (the ring is 58 px) that liquids are kept out of.
