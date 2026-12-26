@@ -44,7 +44,7 @@ final class HandbookScreen extends UiScreen {
                 new Entry(Glyph.SEAL, "Get out", "Start the Ascender at the base, hold out while it charges, then board it. Only that pays the "
                         + "reward and the Seals that raise your Hearth."),
                 new Entry(Glyph.CLOCK, "One more vein?", "Later contracts have a side job: a little of another ore for three quarters more pay. "
-                        + "Nobody makes you stay for it."),
+                        + "And once the Ascender is ready, the bell starts shifts that add 15% pay each. Death takes it all."),
                 new Entry(Glyph.CACHE, "Caches and shrines", "A cache gives one of three things: ore, an upgrade or a rest. Opening it is loud. "
                         + "A shrine gives a good upgrade, once its guardian is dead or far away."))),
         SURVIVE("Staying alive", List.of(

@@ -308,7 +308,7 @@ final class PhaseSystem {
         }
         if (phase == RunPhase.SIEGE && !run.spec().firstRun() && (charge == 0 || overtime)) {
             out.add(new Spot(new Prop(52, "prop.bell", null, x + BELL, y, 14, 18, overtime ? "work" : "idle", 0,
-                    overtime ? null : "One more shift: +15% pay, but falling loses it"), 10, this::ring));
+                    overtime ? null : "One more shift: +15% pay, but death takes it all"), 10, this::ring));
         }
     }
 

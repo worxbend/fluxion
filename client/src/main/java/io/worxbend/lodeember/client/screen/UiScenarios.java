@@ -394,7 +394,7 @@ public final class UiScenarios {
             case "ui-shift", "ui-bell" -> {
                 boolean rung = name.equals("ui-shift");
                 Prop bell = new Prop(52, "prop.bell", null, x + 34, y, 14, 18, rung ? "work" : "idle", 0,
-                        rung ? null : "One more shift: +15% pay, but falling loses it");
+                        rung ? null : "One more shift: +15% pay, but death takes it all");
                 List<Prop> props = new ArrayList<>(real.props());
                 props.add(bell);
                 s.with("phase", RunPhase.SIEGE).with("siegeLeft", rung ? 18f : 0f).with("shift", rung ? 3 : 0).with("props", props);
