@@ -530,6 +530,22 @@ class PlayTextsTest {
     }
 
     @Test
+    void nobodyIsToldToFeedAGateThatTakesNothing() {
+        int x = arena.baseX() + 300;
+        real.player().teleport(x, arena.groundY());
+        Set<String> known = Set.of("hint.move", "hint.wake", "hint.siege", "hint.shoot", "hint.drill", "hint.ore");
+        Staged s = new Staged(real).with("phase", RunPhase.OBJECTIVE).with("profile", Profile.fresh(1).withHints(known))
+                .with("gates", List.of(new GateView("gate.t1_a", x + 50, arena.groundY(), true, false, 0, false)));
+        Hints h = new Hints(s.run(), _ -> { });
+        h.event(new GameEvent.GateFound("gate.t1_a"));
+        ticks(h, 20);
+        assertTrue(h.current().startsWith("Feed it ore"), h.current());
+        s.with("phase", RunPhase.SURGE);
+        ticks(h, 20);
+        assertEquals("Stand by the gate to crank it. Cranking is loud", h.current());
+    }
+
+    @Test
     void whoStandsAtABoilerIsNotStuck() {
         real.player().teleport(arena.baseX() + 300, arena.groundY());
         List<Prop> boiler = List.of(new Prop(5000, "prop.boiler", null, arena.baseX() + 330, arena.groundY(), 40, 40, "idle", 0, null));

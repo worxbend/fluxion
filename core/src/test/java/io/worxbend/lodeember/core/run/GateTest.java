@@ -9,6 +9,7 @@ import io.worxbend.lodeember.core.api.Damage;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.GateView;
 import io.worxbend.lodeember.core.api.PlayerInput;
+import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.scenario.Scenarios;
 import org.junit.jupiter.api.Test;
@@ -104,6 +105,25 @@ class GateTest {
             assertTrue(gate(run, g.id()).powered());
             assertEquals(had - 20, run.bag().count("res.iron"));
             assertEquals(quota - 20, run.mission().done());
+        }
+    }
+
+    @Test
+    void aGateOffersFuelOnlyWhileItTakesIt() {
+        RunSpec small = new RunSpec(1, "msn.haul", 1, "res.iron", 40, 1, true);
+        try (Expedition run = Scenarios.all().get("nuggets").withSpec(small).start(1)) {
+            GateView g = gate(run, "gate.t1_a");
+            run.player().teleport(g.x(), g.y());
+            RunRules.idle(run, 1);
+            assertEquals("Wake the gate: the guild pays", run.focus().prompt());
+            run.loot().stow("res.iron", 40);
+            RunRules.idle(run, 2);
+            assertEquals(RunPhase.SURGE, run.phase());
+            RunRules.idle(run, 1);
+            assertEquals("Stand by to crank the gate", run.focus().prompt());
+            run.command(new Command.FuelGate(g.id(), "res.iron"));
+            RunRules.idle(run, 1);
+            assertFalse(gate(run, g.id()).powered(), "nobody pays in the surge");
         }
     }
 

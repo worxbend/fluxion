@@ -12,6 +12,7 @@ import io.worxbend.lodeember.core.build.StructureDef;
 import io.worxbend.lodeember.core.build.StructureTypes;
 import io.worxbend.lodeember.core.cell.CellEvents;
 import io.worxbend.lodeember.core.cell.Mat;
+import io.worxbend.lodeember.core.meta.Conditions;
 import io.worxbend.lodeember.core.phys.Body;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -143,7 +144,8 @@ final class Hints {
         add("hint.drill", "Hold {DRILL} to drill", () -> run.phase() != RunPhase.BRIEF && depth() > -60 && !home() || dug > 0, () -> dug >= 100);
         add("hint.ore", "Ore glints. Drill it, then walk over the nuggets", () -> oreNear.contains(Mat.IRON),
                 () -> run.bag().contents().values().stream().mapToInt(Integer::intValue).sum() >= 5);
-        add("hint.gate", "Feed it ore with {INTERACT}, or stand by and crank it. Cranking is loud", () -> gateFound && nearUnpowered(), () -> gatePowered);
+        hints.add(new Hint("hint.gate", () -> fuelled() ? "Feed it ore with {INTERACT}, or stand by and crank it. Cranking is loud"
+                : "Stand by the gate to crank it. Cranking is loud", () -> gateFound && nearUnpowered(), () -> gatePowered));
         add("hint.bag", "Bag filling up. Loot is only safe at the Vault: take the gate home",
                 () -> !home() && run.bag().used() >= 0.7f * run.bag().capacity(), () -> banked);
         add("hint.coal", "Coal burns. One spark sets the vein alight", () -> oreNear.contains(Mat.COAL),
@@ -369,6 +371,11 @@ final class Hints {
             }
         }
         return false;
+    }
+
+    /** Do gates take ore now? Not in a broken network, nor once the Deep is awake. */
+    private boolean fuelled() {
+        return run.phase() != RunPhase.SURGE && run.phase() != RunPhase.SIEGE && !Conditions.is(run.spec(), Conditions.BROKEN_GATES);
     }
 
     private boolean nearUnpowered() {

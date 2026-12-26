@@ -387,7 +387,7 @@ final class GateSystem implements Gates {
             String state = g.dead ? "broken" : g.powered ? "open" : g == cranking ? "work" : "idle";
             String prompt = g.dead || run.phase().ended() ? null : g.powered ? "Travel"
                     : gift() && !awake() ? "Wake the gate: the guild pays"
-                    : broken ? "Stand by to crank the gate" : "Feed the gate, or stand by to crank";
+                    : broken || awake() ? "Stand by to crank the gate" : "Feed the gate, or stand by to crank";
             // At the base the Gatehouse stands around it: only its middle is the gate.
             int reach = g.id.equals(BASE) ? 14 : g.id.equals(RELAY) ? 16 : ROOM / 2;
             out.add(new Spot(new Prop(id++, "prop.gate", g.id, g.x, g.y, 58, 60, state, g.powered ? 1 : g.progress, prompt),

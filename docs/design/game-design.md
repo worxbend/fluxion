@@ -558,7 +558,7 @@ One line at a time, bottom centre, never pausing. Each is shown until done, then
 | `hint.drill` | near the shaft | Hold right mouse to drill | 100 cells dug |
 | `hint.ore` | iron within 80 px | Ore glints. Drill it, then walk over the nuggets | 5 units carried |
 | `hint.shoot` | first enemy on screen | Left mouse to fire | first kill |
-| `hint.gate` | first gate found | Feed it ore, or stand by and crank it. Cranking is loud | gate powered |
+| `hint.gate` | first gate found | Feed it ore, or stand by and crank it. Cranking is loud (in a broken network or once the Deep is awake: Stand by the gate to crank it. Cranking is loud) | gate powered |
 | `hint.bag` | bag at 70% | Bag filling up. Loot is only safe at the Vault: take the gate home | loot banked |
 | `hint.coal` | first coal within 80 px | Coal burns. One spark sets the vein alight | 5 Co carried or 40 coal cells burnt |
 | `hint.build` | first structure recipe | B to build. Structures cost ore from your bag | first placement |
