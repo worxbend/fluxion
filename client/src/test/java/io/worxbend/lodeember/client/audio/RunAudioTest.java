@@ -144,6 +144,16 @@ class RunAudioTest {
     }
 
     @Test
+    void goodNewsMakesNoSoundOfItsOwn() {
+        try (Expedition run = arena()) {
+            audio.event(new GameEvent.Notice("msg.joy.test"), run);
+            assertTrue(ear.once.isEmpty());
+            audio.event(new GameEvent.Notice("msg.not_ready"), run);
+            assertTrue(ear.heard("sfx.ui_deny"));
+        }
+    }
+
+    @Test
     void everyIdAskedForExists() {
         for (String mat : List.of("stone", "soft", "metal", "ice")) {
             assertTrue(SoundTable.ALL.has("sfx.step_" + mat));
