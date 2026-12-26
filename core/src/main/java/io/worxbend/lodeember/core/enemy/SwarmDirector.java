@@ -29,13 +29,13 @@ public final class SwarmDirector implements Director {
     private static final float SIEGE_FACTOR = 1.1f;
     /** At least 100 points over the 75 s of a siege. */
     private static final float SIEGE_FLOOR = 100 / 75f;
-    /** Share of the siege's rate by act; the three make up the whole. */
-    private static final float[] ACT = {1, 1, 0.85f, 1.15f};
+    /** Factor on the siege's rate by act: a twentieth less in all than an even siege, for its acts hit harder. */
+    private static final float[] ACT = {1, 1, 0.85f, 1};
     private static final float BREATH = 4;
     /** Who leads the second act, by the layer of the contract, and how many of a hundred they are. */
     private static final String[] HEAVY = {"", "enm.borer", "enm.spitter", "enm.rimeback", "enm.magmaw"};
-    /** Fewer spitters: the base stands on bedrock, and their acid stays there. */
-    private static final int[] HEAVY_SHARE = {0, 65, 45, 65, 65};
+    /** Fewer from tier 2 on: acid stays on the bedrock of the base, and heavy ones left over meet the third act. */
+    private static final int[] HEAVY_SHARE = {0, 65, 45, 45, 45};
     private static final float GENTLE = 0.6f;
     private static final float[] HAZARD = {1, 1, 1.25f, 1.5f};
     private static final float MERCY = 10;

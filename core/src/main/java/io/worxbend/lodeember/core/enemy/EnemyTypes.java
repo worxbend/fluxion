@@ -11,9 +11,9 @@ public final class EnemyTypes {
         add("enm.borer", "Borer", 45, 55, 11, 3, 12, 10, 2, 12, 16, 20, 18);
         add("enm.cindertick", "Cindertick", 20, 95, 18, 2, 8, 7, 0, 12, 18, 0, 22);
         add("enm.gasbag", "Gasbag", 30, 28, 0, 2, 14, 14, 3, 6, 12, 0, 0);
-        add("enm.spitter", "Sludge Spitter", 40, 45, 10, 4, 12, 12, 3, 0, 16, 18, 0);
-        add("enm.rimeback", "Rimeback", 100, 40, 16, 6, 20, 14, 5, 0, 0, 24, 0);
-        add("enm.magmaw", "Magmaw", 90, 70, 14, 6, 24, 10, 5, 0, 0, 0, 22);
+        add("enm.spitter", "Sludge Spitter", 40, 45, 10, 5, 12, 12, 3, 0, 16, 18, 0);
+        add("enm.rimeback", "Rimeback", 100, 40, 16, 8, 20, 14, 5, 0, 0, 24, 0);
+        add("enm.magmaw", "Magmaw", 90, 70, 14, 8, 24, 10, 5, 0, 0, 0, 22);
         // Placed by rules, not bought by weight.
         add("enm.lodeback", "Lodeback", 240, 35, 18, 15, 28, 22, 4, 0, 0, 0, 0);
         add("boss.mother_furnace", "Mother Furnace", 6000, 30, 30, 100, 64, 48, 0, 0, 0, 0, 0);

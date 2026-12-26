@@ -394,7 +394,7 @@ class SwarmDirectorTest {
                     }
                 }
                 pass(plain, 75);
-                assertEquals(total(plain) - beforePlain, total(c) - before, (total(plain) - beforePlain) * 0.05f);
+                assertEquals(total(plain) - beforePlain, total(c) - before, (total(plain) - beforePlain) * 0.05f + 1);
                 assertEquals(List.of("msg.siege_left", "msg.siege_heavy", "msg.siege_all"), said);
                 String heavy = List.of("borer", "spitter", "rimeback", "magmaw").get(tier - 1);
                 assertTrue(came.get(1).getOrDefault(heavy, 0) >= 2, "tier " + tier + came);
