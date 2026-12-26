@@ -42,6 +42,10 @@ public final class ContractTypes {
     /** Factor on resource rewards, by Hazard level 1 to 3. */
     private static final float[] HAZARD_REWARD = {1, 1.4f, 1.8f};
 
+    /** What a shift pays is a share of the table times this: the first, the second, and every later one. */
+    private static final float SHIFT_BASE = 2.5f;
+    private static final float[] SHIFT_SHARE = {0.15f, 0.20f, 0.25f};
+
     private ContractTypes() {}
 
     /** The quotas a haul of this tier may ask for, tier 1 to 4. */
@@ -65,9 +69,25 @@ public final class ContractTypes {
         float work = switch (spec.contractId()) {
             case "msn.boilers" -> 2.5f;
             case "msn.crucible" -> 2;
+            case "msn.queen" -> 3.5f;
             default -> 1;
         };
         return table(spec, work * Conditions.pay(spec));
+    }
+
+    /**
+     * What so many shifts after the siege add to it, rounded once. A share of the table and not of the contract's own pay,
+     * so that a haul is worth a shift too.
+     */
+    public static Cost shiftPay(RunSpec spec, int shifts) {
+        if (shifts <= 0) {
+            return Cost.FREE;
+        }
+        float share = 0;
+        for (int i = 0; i < shifts; i++) {
+            share += SHIFT_SHARE[Math.min(i, SHIFT_SHARE.length - 1)];
+        }
+        return table(spec, share * SHIFT_BASE * Conditions.pay(spec));
     }
 
     /** The table alone, for whatever is a share of it. */

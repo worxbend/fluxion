@@ -11,6 +11,7 @@ import io.worxbend.lodeember.core.gen.Biomes;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -136,5 +137,18 @@ class ContractBoardTest {
         assertEquals(56, ContractTypes.reward(haul.withCondition(Conditions.BROKEN_GATES)).units().get("res.iron"));
         assertEquals(32, ContractTypes.reward(haul.withCondition(Conditions.QUIET)).units().get("res.iron"));
         assertNull(SideJob.of(haul.withCondition(Conditions.QUIET)));
+        RunSpec queen = new RunSpec(1, "msn.queen", 4, "res.heartstone", 1, 1, false);
+        assertEquals(Map.of("res.iron", 210, "res.gold", 105, "res.ember", 88), ContractTypes.reward(queen).units());
+    }
+
+    @Test
+    void aShiftPaysTheSameForEveryContractAndMoreEachTime() {
+        RunSpec haul = new RunSpec(1, "msn.haul", 2, "res.gold", 180, 1, false);
+        assertEquals(Map.of(), ContractTypes.shiftPay(haul, 0).units());
+        assertEquals(List.of(15, 35, 60, 85), IntStream.rangeClosed(1, 4)
+                .mapToObj(n -> ContractTypes.shiftPay(haul, n).units().get("res.iron")).toList());
+        assertEquals(ContractTypes.shiftPay(haul, 2), ContractTypes.shiftPay(new RunSpec(1, "msn.boilers", 2, "res.coal", 3, 1, false), 2));
+        assertEquals(21, ContractTypes.shiftPay(haul.withCondition(Conditions.BROKEN_GATES), 1).units().get("res.iron"));
+        assertEquals(27, ContractTypes.shiftPay(haul.withHazard(3), 1).units().get("res.iron"));
     }
 }
