@@ -221,6 +221,21 @@ class OvertimeTest {
     }
 
     @Test
+    void theEleventhShiftPaysNothingAndTheBellSaysSo() {
+        try (Expedition run = held(SPEC)) {
+            shifts(run, 9);
+            assertTrue(bell(run).prompt().startsWith("One more shift: +25 iron, "), bell(run).prompt());
+            shifts(run, 1);
+            assertEquals("One more shift: adds no pay; death loses all pay", bell(run).prompt());
+            events.clear();
+            shifts(run, 1);
+            assertTrue(events.contains(new GameEvent.Notice("msg.joy.shift_unpaid")));
+            press(run, Base.ASCENDER);
+            assertEquals(ContractTypes.reward(SPEC).plus(ContractTypes.shiftPay(SPEC, 10)), run.summary().reward());
+        }
+    }
+
+    @Test
     void theBellNamesWhatTheNextShiftPays() {
         RunSpec spec = new RunSpec(1, "msn.haul", 2, "res.gold", 40, 1, false);
         try (Expedition run = Scenario.named("test", "").withWorld(new Arena()).withSpec(spec).start(1)) {

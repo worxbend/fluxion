@@ -509,6 +509,31 @@ class SwarmDirectorTest {
         }
     }
 
+    /** Whoever spends minutes 1 to 6 at home finds one glutton outside, not two. */
+    @Test
+    void a_late_glutton_puts_off_the_next() {
+        try (Cave c = new Cave()) {
+            c.run.player().teleport(520, Cave.FLOOR);
+            for (int i = 0; i < 6 * 60 * 60; i++) {
+                // Any mode but the cycle holds them back, as being at home does.
+                c.director.mode(Director.Mode.SURGE);
+                c.director.tick();
+                clear(c);
+            }
+            c.director.mode(Director.Mode.CYCLE);
+            List<Float> came = new ArrayList<>();
+            for (int i = 0; i < 4 * 60 * 60; i++) {
+                c.director.tick();
+                if (c.swarm.living().stream().anyMatch(v -> v.type().equals("enm.glutton"))) {
+                    came.add(c.director.minute());
+                }
+                clear(c);
+            }
+            assertEquals(2, came.size(), came.toString());
+            assertTrue(came.get(1) - came.get(0) >= 1.5f, came.toString());
+        }
+    }
+
     @Test
     void the_swarm_earns_half_while_the_queen_is_fought() {
         Place arena = new Place(Place.Type.BOSS_ARENA, "", 4, 540, Cave.FLOOR, 380, 140);

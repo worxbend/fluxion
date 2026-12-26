@@ -33,6 +33,7 @@ final class Texts {
             Map.entry("msg.siege_heavy", "Something heavy is coming"),
             Map.entry("msg.siege_all", "All of them now"),
             Map.entry("msg.joy.shift", "Shift done: more pay at the Ascender"),
+            Map.entry("msg.joy.shift_unpaid", "Shift done: the guild pays for no more"),
             Map.entry("msg.joy.crate", "The crate is safe in the Vault"),
             Map.entry("msg.joy.layer_dust", "Dust Galleries: the roof is loose"),
             Map.entry("msg.joy.layer_blackdamp", "Blackdamp Works: mind the gas"),

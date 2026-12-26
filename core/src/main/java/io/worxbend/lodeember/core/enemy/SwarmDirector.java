@@ -70,6 +70,8 @@ public final class SwarmDirector implements Director {
     private static final String PRIZE = "enm.glutton";
     /** Minutes between which a glutton comes: the first, the first of the first expedition, and the second. */
     private static final float[][] PRIZE_MINUTES = {{1.5f, 3.5f}, {1, 1.5f}, {4, 5.5f}};
+    /** Minutes at least between the two, also when the first came late because the player was at home. */
+    private static final float PRIZE_GAP = 1.5f;
     private static final int PRIZE_MIN = 150;
     private static final int PRIZE_MAX = 230;
     /** Tries, one a second, to find it a place in reach before any place will do. */
@@ -474,6 +476,9 @@ public final class SwarmDirector implements Director {
         if (swarm.emerge(PRIZE, prizes, PRIZE_MIN, PRIZE_MAX) || ++prizeTries > PRIZE_TRIES && swarm.arrive(PRIZE, 0) != null) {
             prizesSent++;
             prizeTries = 0;
+            if (prizesSent < prizeAt.length) {
+                prizeAt[prizesSent] = Math.max(prizeAt[prizesSent], minute() + PRIZE_GAP);
+            }
         }
     }
 
@@ -508,7 +513,7 @@ public final class SwarmDirector implements Director {
                 ((Swarm) ctx.swarm()).hiddenState()}) {
             h = h * 31 + n;
         }
-        for (float f : new float[] {seconds, cycle, purse, borrowed, owed, saving, rest, wait, mercy, mercyWait}) {
+        for (float f : new float[] {seconds, cycle, purse, borrowed, owed, saving, rest, wait, mercy, mercyWait, prizeAt[1]}) {
             h = h * 31 + Float.floatToIntBits(f);
         }
         return (h * 31 + Arrays.hashCode(lived)) * 31 + overtime;

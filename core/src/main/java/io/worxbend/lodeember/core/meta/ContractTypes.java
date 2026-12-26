@@ -45,6 +45,8 @@ public final class ContractTypes {
     /** What a shift pays is a share of the table times this: the first, the second, and every later one. */
     private static final float SHIFT_BASE = 2.5f;
     private static final float[] SHIFT_SHARE = {0.15f, 0.20f, 0.25f};
+    /** The guild pays for so many shifts. A good base can hold for ever, and must not be a mint. */
+    public static final int PAID_SHIFTS = 10;
 
     private ContractTypes() {}
 
@@ -84,7 +86,7 @@ public final class ContractTypes {
             return Cost.FREE;
         }
         float share = 0;
-        for (int i = 0; i < shifts; i++) {
+        for (int i = 0; i < Math.min(shifts, PAID_SHIFTS); i++) {
             share += SHIFT_SHARE[Math.min(i, SHIFT_SHARE.length - 1)];
         }
         return table(spec, share * SHIFT_BASE * Conditions.pay(spec));

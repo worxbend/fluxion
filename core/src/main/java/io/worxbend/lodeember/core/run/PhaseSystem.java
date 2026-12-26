@@ -201,7 +201,7 @@ final class PhaseSystem {
         Body b = run.player().body();
         run.events().cue("sfx.shift_done", b.centerX(), b.centerY());
         run.events().emit(new GameEvent.Cue("vfx.shift_done", b.centerX(), b.centerY(), shifts));
-        run.notice("msg.joy.shift");
+        run.notice(shifts <= ContractTypes.PAID_SHIFTS ? "msg.joy.shift" : "msg.joy.shift_unpaid");
         if (shifts % 2 == 0) {
             run.levels().freeChoice(shifts >= RARE_FROM ? UpgradeDef.Rarity.RARE : UpgradeDef.Rarity.COMMON);
         }
@@ -324,6 +324,9 @@ final class PhaseSystem {
 
     /** What the bell promises. By the difference, so that the promises add up to what is paid. */
     private String offer() {
+        if (shifts >= ContractTypes.PAID_SHIFTS) {
+            return "One more shift: adds no pay; death loses all pay";
+        }
         Map<String, Integer> now = ContractTypes.shiftPay(run.spec(), shifts).units();
         StringJoiner more = new StringJoiner(", ", "One more shift: +", "; death loses all pay");
         ContractTypes.shiftPay(run.spec(), shifts + 1).units().forEach((id, n) ->
