@@ -1,6 +1,7 @@
 package io.worxbend.lodeember.client.render;
 
 import io.worxbend.lodeember.core.cell.CellWorld;
+import java.util.Arrays;
 
 /**
  * The headlamp of art-audio.md 6.1. How much light gets through is worked out here once per angle and distance, which
@@ -16,12 +17,22 @@ final class Lamp {
     private static final float ROCK = 0.90f;
     private static final float[] COS = new float[ANGLES];
     private static final float[] SIN = new float[ANGLES];
+    /** What is left after so many steps through rock, 0 to 255. After the last entry it is dark. */
+    private static final byte[] LEFT;
 
     static {
         for (int a = 0; a < ANGLES; a++) {
             COS[a] = (float) Math.cos(a * 2 * Math.PI / ANGLES);
             SIN[a] = (float) Math.sin(a * 2 * Math.PI / ANGLES);
         }
+        byte[] left = new byte[STEPS];
+        int n = 0;
+        float t = 1;
+        for (; t > 0.02f; t *= ROCK) {
+            left[n++] = (byte) Math.round(t * 255);
+        }
+        left[n++] = (byte) Math.round(t * 255);
+        LEFT = Arrays.copyOf(left, n);
     }
 
     /** 0 to 255, {@code step * ANGLES + angle}. */
@@ -35,19 +46,19 @@ final class Lamp {
         y = atY;
         aim = direction;
         for (int a = 0; a < ANGLES; a++) {
-            float t = 1;
-            for (int s = 0; s < STEPS; s++) {
-                if (t > 0.02f) {
-                    float d = (s + 0.5f) * STEP;
-                    int cx = (int) Math.floor(atX + COS[a] * d);
-                    int cy = (int) Math.floor(atY + SIN[a] * d);
-                    if (WorldPainter.solid(world.mat(cx, cy))) {
-                        t *= ROCK;
-                    }
-                } else {
-                    t = 0;
+            int s = 0;
+            int depth = 0;
+            for (; s < STEPS && depth < LEFT.length - 1; s++) {
+                float d = (s + 0.5f) * STEP;
+                int cx = (int) Math.floor(atX + COS[a] * d);
+                int cy = (int) Math.floor(atY + SIN[a] * d);
+                if (WorldPainter.solid(world.mat(cx, cy))) {
+                    depth++;
                 }
-                through[s * ANGLES + a] = (byte) Math.round(t * 255);
+                through[s * ANGLES + a] = LEFT[depth];
+            }
+            for (; s < STEPS; s++) {
+                through[s * ANGLES + a] = 0;
             }
         }
     }

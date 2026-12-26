@@ -1,5 +1,6 @@
 package io.worxbend.lodeember.client.render;
 
+import io.worxbend.lodeember.client.gfx.Canvas;
 import io.worxbend.lodeember.core.cell.Cell;
 import io.worxbend.lodeember.core.cell.CellWorld;
 import io.worxbend.lodeember.core.cell.Mat;
@@ -21,11 +22,23 @@ final class LightGrid {
     private static final float ROCK = 0.70f;
     private static final float[] STRAIGHT = new float[17];
     private static final float[] DIAGONAL = new float[17];
+    /** Px across what openness looks at, and the open share of it by the number of solid px in it. */
+    private static final int SIDE = 2 * WIDE + 1;
+    private static final float[] SHARE = new float[16 * SIDE * SIDE + 1];
+    /** Materials that may give light. Everything can while it burns. */
+    private static final boolean[] GLOWS = new boolean[256];
 
     static {
         for (int solid = 0; solid <= 16; solid++) {
             STRAIGHT[solid] = AIR + (ROCK - AIR) * solid / 16;
             DIAGONAL[solid] = (float) Math.pow(STRAIGHT[solid], 1.414);
+        }
+        float[] glow = MaterialTiles.get().glow;
+        for (int rock = 0; rock < SHARE.length; rock++) {
+            SHARE[rock] = 1 - rock / (16f * SIDE * SIDE);
+        }
+        for (int m = 0; m < glow.length; m++) {
+            GLOWS[m] = glow[m] > 0 || m == Mat.BLASTSPAR;
         }
     }
 
@@ -39,6 +52,17 @@ final class LightGrid {
     private final float[] open = new float[W * H];
     private final int[] sums = new int[(W + 1) * (H + 1)];
     private final float[] smooth = new float[W * H * 3];
+    /** What each channel of each cell lets through, straight on and across. */
+    private final float[] straight = new float[W * H * 3];
+    private final float[] diagonal = new float[W * H * 3];
+    private final float[] arriving = new float[W * 3];
+    /** The last sweep that changed a row. */
+    private final int[] movedIn = new int[H];
+    /** Where the columns of the view lie between those of the grid. */
+    private final int[] columnAt = new int[Canvas.W];
+    private final float[] columnPart = new float[Canvas.W];
+    private int rowAt;
+    private float rowPart;
 
     /** Reads the world: what blocks light and what gives it. Clears all light first. */
     void read(CellWorld world, int left, int top) {
@@ -69,6 +93,9 @@ final class LightGrid {
                         if (WorldPainter.solid(m)) {
                             n++;
                         }
+                        if (!GLOWS[m] && (c & Cell.BURNING) == 0) {
+                            continue;
+                        }
                         float glow = tiles.glow[m];
                         int shine = tiles.shine[m];
                         if ((c & Cell.BURNING) != 0) {
@@ -89,6 +116,12 @@ final class LightGrid {
                 }
             }
         }
+        for (int i = 0; i < solid.length; i++) {
+            for (int k = i * 3; k < i * 3 + 3; k++) {
+                straight[k] = STRAIGHT[solid[i]];
+                diagonal[k] = DIAGONAL[solid[i]];
+            }
+        }
         spaciousness();
     }
 
@@ -107,7 +140,8 @@ final class LightGrid {
                 int l = Math.max(0, x - WIDE);
                 int r = Math.min(W, x + WIDE + 1);
                 int rock = sums[b * (W + 1) + r] - sums[a * (W + 1) + r] - sums[b * (W + 1) + l] + sums[a * (W + 1) + l];
-                open[y * W + x] = 1 - rock / (16f * (b - a) * (r - l));
+                boolean whole = b - a == SIDE && r - l == SIDE;
+                open[y * W + x] = whole ? SHARE[rock] : 1 - rock / (16f * (b - a) * (r - l));
             }
         }
     }
@@ -127,52 +161,73 @@ final class LightGrid {
         }
     }
 
-    /** Lets the light spread. Each round goes there and back once. */
+    /** Lets the light spread. Each round goes there and back once, unless all light has arrived before. */
     void flow(int rounds) {
-        for (int round = 0; round < rounds; round++) {
-            sweep(1);
-            sweep(-1);
+        Arrays.fill(movedIn, 0);
+        for (int sweep = 1; sweep <= 2 * rounds; sweep++) {
+            int dir = (sweep & 1) != 0 ? 1 : -1;
+            for (int n = 0; n < H - 2; n++) {
+                int y = dir > 0 ? 1 + n : H - 2 - n;
+                // Going the same way twice changes nothing, unless something else moved in between.
+                if ((sweep <= 2 || movedIn[y] >= sweep - 1 || movedIn[y - dir] >= sweep - 1) && spread(y, dir)) {
+                    movedIn[y] = sweep;
+                }
+            }
         }
         soften();
     }
 
-    private void sweep(int dir) {
+    /** Light comes into a row from the one before it and along the row. True if any did. */
+    private boolean spread(int y, int dir) {
         float[] l = light;
-        for (int n = 0; n < H - 2; n++) {
-            int y = dir > 0 ? 1 + n : H - 2 - n;
-            for (int m = 0; m < W - 2; m++) {
-                int x = dir > 0 ? 1 + m : W - 2 - m;
-                int i = y * W + x;
-                float t = STRAIGHT[solid[i]];
-                float d = DIAGONAL[solid[i]];
-                int o = i * 3;
-                int before = (i - dir) * 3;
-                int above = (i - dir * W) * 3;
-                int corner = (i - dir * W - dir) * 3;
-                int other = (i - dir * W + dir) * 3;
-                for (int k = 0; k < 3; k++) {
-                    float v = Math.max(l[before + k], l[above + k]) * t;
-                    float w = Math.max(l[corner + k], l[other + k]) * d;
-                    l[o + k] = Math.max(l[o + k], Math.max(v, w));
-                }
+        float[] in = arriving;
+        int row = y * W * 3;
+        int from = (y - dir) * W * 3;
+        // From the other row first: nothing in it depends on its neighbours, so the machine does several at once.
+        for (int k = 3; k < W * 3 - 3; k++) {
+            in[k] = Math.max(l[from + k] * straight[row + k], Math.max(l[from + k - 3], l[from + k + 3]) * diagonal[row + k]);
+        }
+        boolean moved = false;
+        int o = dir > 0 ? 3 : W * 3 - 6;
+        float r = l[row + o - 3 * dir];
+        float g = l[row + o - 3 * dir + 1];
+        float b = l[row + o - 3 * dir + 2];
+        for (int m = 0; m < W - 2; m++, o += 3 * dir) {
+            float t = straight[row + o];
+            r = Math.max(in[o], r * t);
+            g = Math.max(in[o + 1], g * t);
+            b = Math.max(in[o + 2], b * t);
+            float r0 = l[row + o];
+            float g0 = l[row + o + 1];
+            float b0 = l[row + o + 2];
+            if (r > r0 || g > g0 || b > b0) {
+                moved = true;
+                l[row + o] = r = Math.max(r, r0);
+                l[row + o + 1] = g = Math.max(g, g0);
+                l[row + o + 2] = b = Math.max(b, b0);
+            } else {
+                r = r0;
+                g = g0;
+                b = b0;
             }
         }
+        return moved;
     }
 
     /** Rounds off the octagons a maximum rule leaves behind. */
     private void soften() {
-        System.arraycopy(light, 0, smooth, 0, light.length);
         for (int y = 1; y < H - 1; y++) {
-            for (int x = 1; x < W - 1; x++) {
-                int o = (y * W + x) * 3;
-                for (int k = o; k < o + 3; k++) {
-                    float cross = light[k - 3] + light[k + 3] + light[k - 3 * W] + light[k + 3 * W];
-                    float corners = light[k - 3 * W - 3] + light[k - 3 * W + 3] + light[k + 3 * W - 3] + light[k + 3 * W + 3];
-                    smooth[k] = (light[k] * 4 + cross * 2 + corners) / 16;
-                }
+            int end = (y * W + W - 1) * 3;
+            for (int k = (y * W + 1) * 3; k < end; k++) {
+                float cross = light[k - 3] + light[k + 3] + light[k - 3 * W] + light[k + 3 * W];
+                float corners = light[k - 3 * W - 3] + light[k - 3 * W + 3] + light[k + 3 * W - 3] + light[k + 3 * W + 3];
+                smooth[k] = (light[k] * 4 + cross * 2 + corners) / 16;
             }
         }
-        System.arraycopy(smooth, 0, light, 0, light.length);
+        for (int y = 1; y < H - 1; y++) {
+            int from = (y * W + 1) * 3;
+            System.arraycopy(smooth, from, light, from, (W - 2) * 3);
+        }
     }
 
     /** Strongest channel at a world position. */
@@ -183,19 +238,28 @@ final class LightGrid {
         return Math.max(light[o], Math.max(light[o + 1], light[o + 2]));
     }
 
-    /** Openness along a row of px, interpolated. */
-    void openness(int left, int wy, float[] row) {
-        float fy = (wy - y0) / (float) CELL - 0.5f;
-        int gy = (int) fy;
-        float v = fy - gy;
-        for (int x = 0; x < row.length; x++) {
+    /** Says where the view begins, for {@link #openAt}. */
+    void columns(int left) {
+        for (int x = 0; x < columnAt.length; x++) {
             float fx = (left + x - x0) / (float) CELL - 0.5f;
-            int gx = (int) fx;
-            float u = fx - gx;
-            int i = gy * W + gx;
-            float a = open[i] + (open[i + 1] - open[i]) * u;
-            float b = open[i + W] + (open[i + W + 1] - open[i + W]) * u;
-            row[x] = a + (b - a) * v;
+            columnAt[x] = (int) fx;
+            columnPart[x] = fx - (int) fx;
         }
+    }
+
+    /** Says which row {@link #openAt} is about. */
+    void row(int wy) {
+        float fy = (wy - y0) / (float) CELL - 0.5f;
+        rowAt = (int) fy * W;
+        rowPart = fy - (int) fy;
+    }
+
+    /** Openness at a column of the view in the current row, interpolated. */
+    float openAt(int x) {
+        int i = rowAt + columnAt[x];
+        float u = columnPart[x];
+        float a = open[i] + (open[i + 1] - open[i]) * u;
+        float b = open[i + W] + (open[i + W + 1] - open[i + W]) * u;
+        return a + (b - a) * rowPart;
     }
 }

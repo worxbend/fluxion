@@ -13,7 +13,7 @@ Status: baseline for the first build. Companion to `game-design.md` (rules, ids,
 | Active area | 16x12 chunks (1024x768) around the **player**, not the camera | camera shake must not change the simulation |
 | Far chunks | frozen exactly as they are, still in memory | simple, exact, free |
 | Heat | contact reactions, a per-cell timer and a few heat zones; **no temperature field** | every heat rule in the game design fits; a field would cost a second full-world pass |
-| Drawing the world | rebuild one 482x272 texture every frame, **not** one texture per chunk | about 0.3 ms with upload, no cache to go stale, lava and fire animate for free. This deviates from the brief; see 10 |
+| Drawing the world | rebuild one 480x270 texture every tick, **not** one texture per chunk | no cache per chunk to go stale, lava and fire animate for free. This deviates from the brief; see 10 |
 | LWJGL | force **3.3.6** instead of the 3.3.3 that libGDX 1.14.2 asks for | 3.3.3 warns it may crash on Java 25; see 14 |
 | Threads | one tick/render thread; workers exist only inside `CellSim.step`, world generation and audio synthesis | no locks anywhere in gameplay code |
 | Mid-run save | none; only the profile is saved | matches game design section 16 |
@@ -209,6 +209,10 @@ Alpha carries glow, as `art-audio.md` 6.1 expects. The client keeps its own look
 
 **Lighting.** The CPU light grid of `art-audio.md` 6.1 is the design: 136 x 84 cells of 4 x 4 px, RGB floats, sweeps with a maximum rule. It is pure Java in `client.render`, so it is unit-tested without GL. My own similar grid (152 x 99, 4 sweeps) took 1.0 ms of CPU; the art prototype reports 1.4 ms. Run it on a worker while the frame composes if a slow machine needs it. The headlamp cone and the composition are fragment shaders.
 
+**Paint once per tick.** `Repaint` keeps the last picture while no tick, event or shake has happened, so a 144 Hz screen costs no more than a 60 Hz one. While nothing moves (a menu holds the run) the picture is still made anew 10 times a second, for changed settings.
+
+**Cheaper, never different.** Work on speed in `WorldPainter`, `Backdrop`, `Decor`, `LightGrid` and `Lamp` must leave every px as it is: `SamePictureTest` holds a hash of 20 pictures. `PaintBench` in the client tests tells what a frame costs without a window. What paid off: look at the neighbours before hashing (decor), skip eight px at once deep in the rock (distances), sweep a light row again only if its surroundings moved, remember the snow on the mountain, and keep the loop over all px small enough to be inlined.
+
 **GL level**: OpenGL 3.2 core, GLSL 150. *Checked* on llvmpipe and a real Radeon. Risk: some arm64 boards offer only 3.1 plus OpenGL ES 3.1; see section 16.
 
 ## 11. World generation
@@ -262,7 +266,8 @@ Repairs are followed by a second validation. If that fails, generation starts ag
 - **Writing**: write `profile.json.tmp`, `force(true)`, copy the current good file to `profile.json.bak` by the same route, `ATOMIC_MOVE` tmp over the main file, then `force` the directory. A crash at any point leaves either the old or the new file.
 - **Reading**: main, else backup, else a new profile; a damaged file is renamed to `profile.damaged-<n>.json`, never deleted, and the player is told.
 - **When**: on every banking, purchase and run end. The file is a few KB, so it is written on a single background thread; the newest version wins, and exit waits for it.
-- A lock file (`FileChannel.tryLock`) stops two copies of the game from fighting over it.
+- A lock file (`FileChannel.tryLock`) stops two copies of the game from fighting over it. The second copy says so on the title (`SaveStore.locked`). If the first has ended and saved in the meantime, the second still refuses to write over it.
+- **When the disk refuses**: `KeepingStore`, around the file store, keeps the newest profile in memory, hands it to the title and the next run, and tries again with every save, on the title, and when the player presses "Try again" after a run. Nothing is kept for a save from a newer game.
 
 ## 13. Modules and contracts
 
@@ -392,6 +397,15 @@ Whole frames at 960 x 540 (`play.py live 8`: tick, light, drawing, graphics card
 | `cellstorm` | 3.1 | 12.7 | 18 |
 | `swarm` | 8.2 | 14.9 | 22 |
 | `art_swarm`, 100 enemies and effects | 10.4 | 19.5 | 36 |
+
+After the painter was made cheaper and paints once per tick (December 2026, load average 5 to 16, third of three rounds; the processor time is for the whole process in 8 s):
+
+| | Before | After |
+|---|---|---|
+| Light, picture, lamp per frame (`PaintBench`, processor ms) | 1.3 + 3.0 + 0.26 | 1.15 + 1.9 + 0.17 |
+| `tier2`: median frame, processor time | 6.8 to 7.6 ms, 3.8 s | 6.2 to 7.0 ms, 3.0 s |
+| `swarm`: the same | 7.3 to 7.6 ms, 3.9 s | 5.7 to 7.3 ms, 3.1 s |
+| Pause menu over `swarm` | paints 60 times a second | 0.4 ms, 0.8 s |
 
 So 60 frames a second hold at the median everywhere, with dropped frames at the 99th percentile under this load. Not measured on an idle machine.
 

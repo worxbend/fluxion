@@ -23,7 +23,7 @@ public interface GameRenderer extends Disposable {
     /** True while a hit-stop holds the simulation. Asked once per tick, before it. */
     boolean holdsTime();
 
-    /** Draws into its own buffers and returns the finished 480 x 270 picture. */
+    /** The finished 480 x 270 picture, in a buffer of its own. Painted only if something happened since the last call, or now and then. */
     TextureRegion draw(RunView run);
 
     /** True once the player has seen this spot, for the map. */

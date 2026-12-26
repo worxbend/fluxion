@@ -24,6 +24,11 @@ final class Explored {
         }
     }
 
+    /** Nothing more to learn about this square. */
+    boolean settled(int squareX, int squareY) {
+        return level(squareX, squareY) == 255;
+    }
+
     /** 0 to 255. Outside the world nothing is known. */
     int level(int squareX, int squareY) {
         return squareX >= 0 && squareY >= 0 && squareX < w && squareY < h ? level[squareY * w + squareX] & 255 : 0;

@@ -9,10 +9,13 @@ import io.worxbend.lodeember.core.cell.CellWorld;
 import io.worxbend.lodeember.core.cell.Kind;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.cell.Materials;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
+import java.nio.ByteOrder;
 import java.util.Arrays;
 
 /**
- * Turns the cells in view, and what is behind them, into unlit pixels. The whole view is painted every frame; there is
+ * Turns the cells in view, and what is behind them, into unlit pixels. The whole view is painted every time; there is
  * nothing to go stale. Plain Java, no GL.
  */
 final class WorldPainter {
@@ -26,20 +29,32 @@ final class WorldPainter {
 
     private static final boolean[] SOLID = new boolean[256];
     private static final boolean[] LIQUID = new boolean[256];
+    private static final boolean[] POWDER = new boolean[256];
     private static final boolean[] VEIN = new boolean[256];
+    /** Rock that is only rock, and needs none of the questions asked about the others. */
+    private static final boolean[] PLAIN = new boolean[256];
     /** Edge shading by distance to the open, in 1/16 levels. */
     private static final int[] RIM_LEVEL = new int[RIM + 1];
     /** Glowing cracks in basalt. */
     private static final boolean[] CRACK = new boolean[1 << 16];
     private static final int ORE_PULSE = 40;
+    /** Distance to the open before it is measured, by material. */
+    private static final byte[] START = new byte[256];
+    private static final VarHandle EIGHT = MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.nativeOrder());
+    private static final long ALL_DEEP = 0x0101010101010101L * RIM;
 
     static {
         for (int m = 0; m < Materials.count(); m++) {
             SOLID[m] = Materials.KIND[m] == Kind.SOLID || Materials.KIND[m] == Kind.POWDER;
+            POWDER[m] = Materials.KIND[m] == Kind.POWDER;
             LIQUID[m] = Materials.KIND[m] == Kind.LIQUID;
+            START[m] = (byte) (SOLID[m] ? RIM : 0);
         }
         for (int m : new int[] {Mat.IRON, Mat.COAL, Mat.GOLD, Mat.BLASTSPAR, Mat.RIMEGLASS, Mat.EMBER, Mat.EMBER_QUENCHED}) {
             VEIN[m] = true;
+        }
+        for (int m = 0; m < Materials.count(); m++) {
+            PLAIN[m] = SOLID[m] && !VEIN[m] && m != Mat.BASALT;
         }
         for (int d = 0; d <= RIM; d++) {
             RIM_LEVEL[d] = Math.round((1.25f - 0.22f * d) * 16);
@@ -63,7 +78,7 @@ final class WorldPainter {
     private final int[] color = tiles.color.clone();
     private final byte[] near = new byte[NW * NH];
     private final int[] depth = new int[W];
-    private final float[] open = new float[W];
+    private final int[] heat = new int[W];
     private int[] surface;
 
     static boolean solid(int mat) {
@@ -89,32 +104,41 @@ final class WorldPainter {
         backdrop.frame(s.left, s.top, s.groundY, s.nightfall, s.ablaze);
         breathe(s.tick);
         startLiquids(world, s.left, s.top);
-        Arrays.fill(mask, 255);
+        grid.columns(s.left);
+        short[][] texel = tiles.tile;
+        int[] cells = world.cells;
+        int[] px = pixels;
+        int[] marks = mask;
+        int[] deep = depth;
         boolean lava = false;
         int flow = (int) (s.tick / 6);
         for (int y = 0; y < H; y++) {
             int wy = s.top + y;
-            grid.openness(s.left, wy, open);
+            grid.row(wy);
             backdrop.row(y);
             int row = wy >= 0 && wy < world.h ? world.idx(0, wy) : -1;
             for (int x = 0; x < W; x++) {
                 int wx = s.left + x;
                 int i = y * W + x;
-                int c = row < 0 || wx < 0 || wx >= world.w ? Mat.BEDROCK : world.cells[row + wx];
+                int c = row < 0 || wx < 0 || wx >= world.w ? Mat.BEDROCK : cells[row + wx];
                 int m = c & Cell.MAT_MASK;
                 if (SOLID[m]) {
-                    depth[x] = 2;
-                    pixels[i] = rock(c, m, wx, wy, near((y + RIM) * NW + x + RIM), s, settings);
+                    deep[x] = 2;
+                    marks[i] = 255;
+                    int around = near((y + RIM) * NW + x + RIM);
+                    int t = texel[m][(wy & 255) << 8 | wx & 255];
+                    int look = look(c, m, t, around);
+                    px[i] = PLAIN[m] && !Cell.burning(c) ? look : rock(c, m, t, look, wx, wy, around, s, settings);
                 } else if (LIQUID[m]) {
-                    pixels[i] = liquid(c, m, wx, wy, depth[x], flow, s.tick);
-                    depth[x] = Math.min(DEEPEST, depth[x] + 1);
-                    mask[i] = (m == Mat.WATER ? 120 : 190) << 24 | 255;
+                    px[i] = liquid(c, m, wx, wy, deep[x], flow, s.tick);
+                    deep[x] = Math.min(DEEPEST, deep[x] + 1);
+                    marks[i] = (m == Mat.WATER ? 120 : 190) << 24 | 255;
                     lava |= m == Mat.LAVA;
                 } else {
-                    depth[x] = 0;
-                    mask[i] |= 255 << 8;
-                    int behind = wx >= 0 && wx < world.w && wy < surface[wx] ? backdrop.skyAt(x) : backdrop.caveAt(x, open[x]);
-                    pixels[i] = m == Mat.AIR ? behind : air(c, m, wx, wy, behind, s.tick);
+                    deep[x] = 0;
+                    marks[i] = 255 << 8 | 255;
+                    int behind = wx >= 0 && wx < world.w && wy < surface[wx] ? backdrop.skyAt(x) : backdrop.caveAt(x, grid.openAt(x));
+                    px[i] = m == Mat.AIR ? behind : air(c, m, wx, wy, behind, s.tick);
                 }
             }
         }
@@ -125,24 +149,53 @@ final class WorldPainter {
     }
 
     private int near(int i) {
-        // Bits: distance, then which neighbours are open.
-        return near[i] | (near[i - NW] == 0 ? 16 : 0) | (near[i - 1] == 0 ? 32 : 0) | (near[i + NW] == 0 ? 64 : 0)
+        // Bits: distance, then which neighbours are open. Only the outermost px has any.
+        int d = near[i];
+        return d > 1 ? d : d | (near[i - NW] == 0 ? 16 : 0) | (near[i - 1] == 0 ? 32 : 0) | (near[i + NW] == 0 ? 64 : 0)
                 | (near[i + 1] == 0 ? 128 : 0);
     }
 
     /** City-block distance of every solid px to the nearest open one, capped. */
     private void distances(CellWorld world, int left, int top) {
+        // Usually the view lies within the border of the world and can be read straight from the array.
+        boolean bordered = left - RIM >= -CellWorld.PAD && left + W + RIM <= world.w + CellWorld.PAD
+                && top - RIM >= -CellWorld.PAD && top + H + RIM <= world.h + CellWorld.PAD;
         for (int y = 0; y < NH; y++) {
             int wy = top - RIM + y;
+            int at = world.idx(left - RIM, wy);
             for (int x = 0; x < NW; x++) {
-                near[y * NW + x] = (byte) (SOLID[world.mat(left - RIM + x, wy)] ? RIM : 0);
+                near[y * NW + x] = START[bordered ? world.cells[at + x] & Cell.MAT_MASK : world.mat(left - RIM + x, wy)];
             }
         }
-        for (int i = NW; i < near.length; i++) {
-            near[i] = (byte) Math.min(near[i], Math.min(near[i - 1], near[i - NW]) + 1);
+        // Eight px at a time where nothing is to be done: most of the view is air or deep in the rock.
+        byte[] all = near;
+        for (int i = NW; i < all.length; ) {
+            if (i + 8 <= all.length) {
+                long eight = (long) EIGHT.get(all, i);
+                if (eight == 0 || eight == ALL_DEEP && all[i - 1] == RIM && (long) EIGHT.get(all, i - NW) == ALL_DEEP) {
+                    i += 8;
+                    continue;
+                }
+            }
+            for (int end = Math.min(all.length, i + 8); i < end; i++) {
+                if (all[i] != 0) {
+                    all[i] = (byte) Math.min(all[i], Math.min(all[i - 1], all[i - NW]) + 1);
+                }
+            }
         }
-        for (int i = near.length - NW - 1; i >= 0; i--) {
-            near[i] = (byte) Math.min(near[i], Math.min(near[i + 1], near[i + NW]) + 1);
+        for (int i = all.length - NW - 1; i >= 0; ) {
+            if (i >= 7) {
+                long eight = (long) EIGHT.get(all, i - 7);
+                if (eight == 0 || eight == ALL_DEEP && all[i + 1] == RIM && (long) EIGHT.get(all, i - 7 + NW) == ALL_DEEP) {
+                    i -= 8;
+                    continue;
+                }
+            }
+            for (int end = Math.max(-1, i - 8); i > end; i--) {
+                if (all[i] > 1) {
+                    all[i] = (byte) Math.min(all[i], Math.min(all[i + 1], all[i + NW]) + 1);
+                }
+            }
         }
     }
 
@@ -156,8 +209,8 @@ final class WorldPainter {
         }
     }
 
-    private int rock(int c, int m, int wx, int wy, int around, Scene s, Settings settings) {
-        int t = tiles.tile[m][(wy & 255) << 8 | wx & 255];
+    /** Any solid px by its texture, its place in the rock and the damage it has taken. */
+    private int look(int c, int m, int t, int around) {
         int layer = t >> 8;
         int level = t & 255;
         int edge = RIM_LEVEL[around & 15];
@@ -166,7 +219,7 @@ final class WorldPainter {
         edge -= (around & 64) != 0 ? 14 : 0;
         edge -= (around & 128) != 0 ? 8 : 0;
         int shade = Cell.shade(c);
-        if (Materials.KIND[m] == Kind.POWDER) {
+        if (POWDER[m]) {
             // The grain travels with the cell, so falling powder does not flicker.
             level += (shade - 7) * (m == Mat.GRAVEL ? 4 : 2);
         } else {
@@ -175,15 +228,22 @@ final class WorldPainter {
                 edge /= 3;
             }
             int cost = Materials.DIG_E16[m];
-            if (cost > 0) {
-                level -= Math.min(28, Cell.aux(c) * 28 / cost);
+            int dug = Cell.aux(c);
+            if (dug > 0 && cost > 0) {
+                level -= Math.min(28, dug * 28 / cost);
             }
         }
-        int glow = 0;
         if (layer == MaterialTiles.ORE) {
             edge >>= 1;
         }
-        int out = color[m << 6 | layer << 4 | Math.clamp(level + edge + 8 >> 4, 0, 15)];
+        return color[m << 6 | layer << 4 | Math.clamp(level + edge + 8 >> 4, 0, 15)];
+    }
+
+    /** What burns, glows or cracks: changes the plain {@link #look}. */
+    private int rock(int c, int m, int t, int look, int wx, int wy, int around, Scene s, Settings settings) {
+        int layer = t >> 8;
+        int glow = 0;
+        int out = look;
         if (m == Mat.BASALT && CRACK[(wy & 255) << 8 | wx & 255] && (around & 15) > 1) {
             out = Palette.rgba(Palette.EMBER[(wx * 7 + wy * 3 & 3) == 0 ? 5 : 3], 190);
         }
@@ -283,13 +343,14 @@ final class WorldPainter {
 
     /** Marks the air above lava, where the picture shimmers. */
     private void hotAir(CellWorld world, int left, int top) {
-        for (int x = 0; x < W; x++) {
-            int heat = 0;
-            for (int y = H - 1; y >= 0; y--) {
+        Arrays.fill(heat, 0);
+        for (int y = H - 1; y >= 0; y--) {
+            for (int x = 0; x < W; x++) {
                 int m = world.mat(left + x, top + y);
-                heat = m == Mat.LAVA ? 255 : SOLID[m] ? 0 : Math.max(0, heat - 5);
+                int h = m == Mat.LAVA ? 255 : SOLID[m] ? 0 : Math.max(0, heat[x] - 5);
+                heat[x] = h;
                 if (m != Mat.LAVA) {
-                    mask[y * W + x] |= heat << 16;
+                    mask[y * W + x] |= h << 16;
                 }
             }
         }
