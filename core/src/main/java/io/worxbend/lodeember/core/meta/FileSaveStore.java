@@ -1,5 +1,6 @@
 package io.worxbend.lodeember.core.meta;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -10,13 +11,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.util.Objects;
 import java.util.function.LongSupplier;
 
 /**
  * The profile as {@code profile.json} in a folder, with {@code profile.json.bak} beside it. A crash at any moment
  * leaves the old or the new profile; a damaged file is renamed and kept; a file from a newer game is never written over.
  */
-final class FileSaveStore implements SaveStore, AutoCloseable {
+final class FileSaveStore implements SaveStore, Closeable {
     private static final String MAIN = "profile.json";
     private static final String BACKUP = "profile.json.bak";
 
@@ -34,6 +36,10 @@ final class FileSaveStore implements SaveStore, AutoCloseable {
     private final Step step;
     private FileChannel lockFile;
     private FileLock lock;
+    /** Another copy held the lock at the last try. */
+    private boolean refused;
+    /** The main file as it was when the profile was last handed out or written. */
+    private String seen;
 
     FileSaveStore(Path dir, LongSupplier newSeed) {
         this(dir, newSeed, _ -> {});
@@ -48,6 +54,7 @@ final class FileSaveStore implements SaveStore, AutoCloseable {
     @Override
     public synchronized Loaded load() {
         Read main = read(MAIN);
+        seen = text(MAIN);
         if (main.state == State.GOOD) {
             return new Loaded(main.profile, Source.MAIN);
         }
@@ -111,8 +118,14 @@ final class FileSaveStore implements SaveStore, AutoCloseable {
     @Override
     public synchronized void save(Profile profile) throws IOException {
         Files.createDirectories(dir);
+        boolean late = refused;
         if (!tryLock()) {
             throw new IOException("Another copy of the game is using " + dir);
+        }
+        if (late && !Objects.equals(seen, text(MAIN))) {
+            // The other copy has ended, but what it saved is newer than what this one began with.
+            refused = true;
+            throw new IOException("Another copy of the game has saved to " + dir);
         }
         Read main = read(MAIN);
         if (main.state == State.TOO_NEW || read(BACKUP).state == State.TOO_NEW) {
@@ -130,6 +143,26 @@ final class FileSaveStore implements SaveStore, AutoCloseable {
         try (FileChannel folder = FileChannel.open(dir, StandardOpenOption.READ)) {
             folder.force(true);
         }
+        seen = text(MAIN);
+    }
+
+    /** What is in a file, or null. */
+    private String text(String name) {
+        try {
+            return Files.readString(dir.resolve(name));
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    @Override
+    public synchronized boolean locked() {
+        boolean late = refused;
+        if (!tryLock()) {
+            return refused;
+        }
+        refused = late && !Objects.equals(seen, text(MAIN));
+        return refused;
     }
 
     private void write(String name, String text) throws IOException {
@@ -167,10 +200,13 @@ final class FileSaveStore implements SaveStore, AutoCloseable {
                 lockFile = FileChannel.open(dir.resolve("profile.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
             }
             lock = lockFile.tryLock();
-            return lock != null;
-        } catch (IOException | OverlappingFileLockException e) {
-            return false;
+            refused = lock == null;
+        } catch (OverlappingFileLockException e) {
+            refused = true;
+        } catch (IOException e) {
+            refused = false;
         }
+        return lock != null;
     }
 
     @Override

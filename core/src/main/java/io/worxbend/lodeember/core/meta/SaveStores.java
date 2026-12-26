@@ -9,12 +9,12 @@ public final class SaveStores {
 
     /** The player's real save, under {@code $XDG_DATA_HOME/lode-and-ember} or {@code ~/.local/share/lode-and-ember}. */
     public static SaveStore standard() {
-        return new FileSaveStore(folder(System.getenv(), System.getProperty("user.home")), System::nanoTime);
+        return inFolder(folder(System.getenv(), System.getProperty("user.home")));
     }
 
     /** The save files in a folder of your choice. */
     public static SaveStore inFolder(Path dir) {
-        return new FileSaveStore(dir, System::nanoTime);
+        return new KeepingStore(new FileSaveStore(dir, System::nanoTime));
     }
 
     /** By the XDG rules a relative path does not count. */

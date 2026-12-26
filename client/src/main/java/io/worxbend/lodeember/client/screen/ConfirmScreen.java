@@ -13,6 +13,7 @@ final class ConfirmScreen extends UiScreen {
     private final String title;
     private final String text;
     private final String yes;
+    private final String no;
     private final Runnable action;
     private List<String> lines = List.of();
     private int left;
@@ -20,7 +21,12 @@ final class ConfirmScreen extends UiScreen {
     private int height;
 
     ConfirmScreen(Services services, String title, String text, String yes, Runnable action) {
+        this(services, title, text, yes, "Stay", action);
+    }
+
+    ConfirmScreen(Services services, String title, String text, String yes, String no, Runnable action) {
         super(services);
+        this.no = no;
         this.title = title;
         this.text = text;
         this.yes = yes;
@@ -35,7 +41,7 @@ final class ConfirmScreen extends UiScreen {
         left = (w - W) / 2;
         top = (h - height) / 2;
         int y = top + height - 17;
-        buttons.text("no", "Stay", left + 15, y, this::back);
+        buttons.text("no", no, left + 15, y, this::back);
         buttons.text("yes", yes, left + W - 15 - PixelFont.width(yes), y, action);
     }
 
