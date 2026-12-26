@@ -703,9 +703,9 @@ final class Hud {
         boolean locked = false;
         if (Buildings.ALL.has(f.type()) && !f.type().equals("bld.ascender")) {
             BuildingDef d = Buildings.ALL.get(f.type());
-            // A newcomer walking past is not told what all they cannot have.
+            // A newcomer walking past is not told what all they cannot have, and nobody shops in the siege.
             locked = guide != null && BuildingScreen.refusal(d, run.profile()) != null;
-            if (locked && looked < LOOKING) {
+            if (locked && (looked < LOOKING || run.phase() == RunPhase.SURGE || run.phase() == RunPhase.SIEGE)) {
                 return line;
             }
             says = locked ? "Look at the " + d.name() : Goals.prompt(d, run.profile());
