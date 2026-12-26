@@ -11,6 +11,7 @@ Unit tests say whether rules hold. This says whether the game is any good: play 
 | How does a prepared situation look? | `scripts/capture.sh --scenario NAME --screenshot FILE` |
 | What happens when I do this? Is it clear, fair, fun? | `scripts/play.py step` |
 | Do real keys, mouse, window and graphics card work? Is it fast? | `scripts/play.py live` |
+| How does it sound together? | `RunTape` in the client tests: records a run of the bot as WAV, mixed like the game, and lists which sounds take the most room |
 | Is it repeatable? Did my change alter an old session? | `scripts/play.py replay` |
 | Is the harness itself in order? | `scripts/play.py selftest` |
 
@@ -43,6 +44,12 @@ frames a second it must stay below 16.7. On 4 shared cores at low priority it re
 the same load, and repeat with `LODE_LIMIT=` on an idle machine before drawing conclusions. There is no sound.
 
 Files are in `captures/play/NAME`: `shots/`, `orders.jsonl` (what replay repeats), `game.log`, `desktop.log`.
+
+### Lessons from the bench
+
+- Judge on worlds that were not used for tuning. Seeds 31 to 34 gave 4 of 4 while fresh ones gave 2 of 6.
+- Look at the end of failed runs (sixth argument of `MinerBench`) before changing numbers. The wall in tier 2 was acid that
+  could not drain from the bedrock of the base, not the enemies.
 
 ## The improvement loop
 

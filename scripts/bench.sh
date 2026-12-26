@@ -7,7 +7,13 @@ limit=(taskset -c "${LODE_CORES:-0-3}" nice -n 19)
 "${limit[@]}" ./gradlew -q --max-workers=2 :core:testClasses </dev/null
 first=$1 seeds=$2
 shift 2
-cp=core/build/classes/java/main:core/build/resources/main:core/build/classes/java/test
+# A copy, so that the code can be changed and built while the bot plays.
+copy=$(mktemp -d)
+trap 'rm -rf "$copy"' EXIT
+cp -r core/build/classes/java/main "$copy/classes"
+cp -r core/build/classes/java/test "$copy/test"
+if [ -d core/build/resources/main ]; then cp -r core/build/resources/main "$copy/resources"; fi
+cp=$copy/classes:$copy/resources:$copy/test
 for job in "$@"; do
     read -r contract tier aid <<<"$job"
     for ((s = first; s < first + seeds; s++)); do
