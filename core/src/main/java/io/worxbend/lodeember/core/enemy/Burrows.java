@@ -85,6 +85,26 @@ final class Burrows {
         return null;
     }
 
+    /** A place on the ground so many px away, seen or not, that the player could walk to; draws from the stream of the caller. */
+    Spot within(EnemyDef def, Rng draw, int min, int max, int tries) {
+        Nav.Field open = swarm.nav.field(Nav.Mode.OPEN);
+        Body p = ctx.player().body();
+        for (int i = 0; i < tries; i++) {
+            int dx = draw.between(-max, max);
+            int dy = draw.between(-VIEW_Y, VIEW_Y);
+            int n = open.at(p.centerX() + dx, p.centerY() + dy);
+            if (dx * dx + dy * dy < min * min || dx * dx + dy * dy > max * max || !open.reaches(n)
+                    || !swarm.nav.opening(open, n, point)) {
+                continue;
+            }
+            Spot spot = settle(def, Nav.Mode.WALK, (int) point[0], (int) point[1], true);
+            if (spot != null) {
+                return spot;
+            }
+        }
+        return null;
+    }
+
     /** Fits the body in at a point, on the floor below unless it flies or climbs. */
     private Spot settle(EnemyDef def, Nav.Mode mode, int x, int y, boolean emerges) {
         int left = x - def.w() / 2;

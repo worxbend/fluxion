@@ -127,6 +127,25 @@ public final class Swarm implements Enemies {
         return e;
     }
 
+    /** For free and in sight if there is room: out of the ground so many px from the player. False if there is none. */
+    boolean emerge(String type, Rng draw, int min, int max) {
+        Burrows.Spot spot = living.size() >= LIMIT ? null : burrows.within(EnemyTypes.ALL.get(type), draw, min, max, 60);
+        Enemy e = spot == null ? null : enemy(spawn(type, spot.x(), spot.footY()));
+        if (e != null) {
+            e.emerge();
+        }
+        return e != null;
+    }
+
+    /** What its members keep to themselves, for the hash of the run. */
+    int hiddenState() {
+        int h = 1;
+        for (Enemy e : living) {
+            h = h * 31 + e.hiddenState();
+        }
+        return h;
+    }
+
     /** True if {@link #arrive} would find a place for this type now. */
     boolean room(String type) {
         return burrows.room(EnemyTypes.ALL.get(type), modeOf(type));
@@ -313,6 +332,7 @@ public final class Swarm implements Enemies {
             case "enm.rimeback" -> new Rimeback(this, id, def, health, power);
             case "enm.magmaw" -> new Magmaw(this, id, def, health, power);
             case "enm.lodeback" -> new Lodeback(this, id, def, health, power, tier);
+            case "enm.glutton" -> new Glutton(this, id, def, health, power, tier);
             default -> throw new IllegalStateException("No behaviour for " + type);
         };
         add(e, x, footY);

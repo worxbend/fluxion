@@ -478,4 +478,30 @@ class SwarmDirectorTest {
             assertEquals(List.of(3), packs, "one pack, and nothing for a while");
         }
     }
+
+    @Test
+    void a_glutton_comes_twice_in_calm_moments_and_near_enough_to_see() {
+        for (boolean first : new boolean[] {false, true}) {
+            try (Cave c = first ? new Cave(RunSpec.first(1), Mat.STONE, List.of()) : new Cave()) {
+                c.run.player().teleport(520, Cave.FLOOR);
+                c.director.mode(Director.Mode.CYCLE);
+                List<Float> came = new ArrayList<>();
+                for (int i = 0; i < (first ? 2.2f : 9.6f) * 60 * 60; i++) {
+                    c.director.tick();
+                    for (var v : c.swarm.living()) {
+                        if (v.type().equals("enm.glutton")) {
+                            came.add(c.director.minute());
+                            assertTrue(c.director.beat() != Beat.SURGE);
+                            float d = Math.abs(v.body().centerX() - 520);
+                            assertTrue(d >= 140 && d <= 235, "at " + d);
+                        }
+                    }
+                    clear(c);
+                }
+                assertEquals(first ? 1 : 2, came.size(), came.toString());
+                assertTrue(came.get(0) >= (first ? 1 : 1.5f) && came.get(0) <= (first ? 1.5f : 3.5f) + 0.5f, came.toString());
+                assertTrue(first || came.get(1) >= 7 && came.get(1) <= 9.5f, came.toString());
+            }
+        }
+    }
 }

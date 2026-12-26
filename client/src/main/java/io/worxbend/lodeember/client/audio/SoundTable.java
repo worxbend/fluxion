@@ -258,6 +258,18 @@ final class SoundTable {
         once("card_pick_rare", REST, 1, 0.42, s -> anvil(s).add(bell(s, 69, 0.8), 0.7, 0.05).add(bell(s, 76, 0.8), 0.7, 0.1));
         once("card_pick_epic", REST, 1, 0.45, s -> anvil(s).add(bell(s, 62, 1), 0.7, 0.05).add(bell(s, 69, 1), 0.7, 0.1)
                 .add(bell(s, 74, 1), 0.7, 0.15).add(bell(s, 86, 1.2), 0.5, 0.2).reverb(0.3, 0.6));
+        // Two soft crunches of a mouth full of ore.
+        once("glutton_chew", REST, 3, 0.35, s -> chip(s).speed(0.62 * s.rng.range(0.92f, 1.08f)).low(1500)
+                .add(s.noise(0.09, hit(0.004, 0.06)).band(700, 2), 0.7, 0.02).add(chip(s).speed(0.55).low(1200), 0.7, 0.2));
+        // A squeal, and then its hoard falls out.
+        once("glutton_die", FIGHT, 1, 0.5, s -> {
+            Tape t = s.osc(SAW, 0.32, sweep(520, 1150, 0.12), hit(0.01, 0.28)).filter(Pass.BAND, sweep(900, 1900, 0.2), 1.5).add(squelch(s), 0.8, 0.1);
+            int[] coins = {93, 88, 95, 90, 86, 93, 83, 88};
+            for (int i = 0; i < coins.length; i++) {
+                t.add(bell(s, coins[i], 0.16), 0.4, 0.26 + i * 0.065);
+            }
+            return t;
+        });
         once("ui_move", REST, 1, 0.12, s -> s.osc(TRIANGLE, 0.03, 520, hit(0.001, 0.02)));
         once("ui_ok", REST, 1, 0.22, s -> s.osc(TRIANGLE, 0.05, 520, hit(0.001, 0.04))
                 .add(s.osc(TRIANGLE, 0.09, 780, hit(0.001, 0.07)), 1, 0.05));

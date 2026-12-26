@@ -59,6 +59,13 @@ public final class SwarmDirector implements Director {
     private static final int TRIES = 4;
     private static final String FILLER = "enm.skitterling";
     private static final String ELITE = "enm.lodeback";
+    private static final String PRIZE = "enm.glutton";
+    /** Minutes between which a glutton comes: the first, the first of the first expedition, and the second. */
+    private static final float[][] PRIZE_MINUTES = {{1.5f, 3.5f}, {1, 1.5f}, {7, 9}};
+    private static final int PRIZE_MIN = 150;
+    private static final int PRIZE_MAX = 230;
+    /** Tries, one a second, to find it a place in reach before any place will do. */
+    private static final int PRIZE_TRIES = 8;
 
     /** So many of one kind; the small ones come as one pack, the others one by one. */
     private record Part(String type, int count) {}
@@ -121,6 +128,11 @@ public final class SwarmDirector implements Director {
     private float mercy;
     private float mercyWait;
     private int elites;
+    private final Rng prizes;
+    /** Minutes at which gluttons come, how many have been, and tries for the next one. */
+    private final float[] prizeAt;
+    private int prizesSent;
+    private int prizeTries;
     /** Points turned into enemies so far, for tests. */
     private int spent;
 
@@ -128,6 +140,10 @@ public final class SwarmDirector implements Director {
         this.ctx = ctx;
         rng = ctx.rng("director");
         waves = ctx.rng("waves");
+        prizes = ctx.rng("glutton");
+        float[] early = PRIZE_MINUTES[ctx.spec().firstRun() ? 1 : 0];
+        float[] late = PRIZE_MINUTES[2];
+        prizeAt = new float[] {prizes.range(early[0], early[1]), prizes.range(late[0], late[1])};
         opening = ctx.spec().firstRun();
         quiet = opening ? FIRST_QUIET : QUIET;
         ctx.events().on(GameEvent.Exploded.class, e -> {
@@ -162,6 +178,7 @@ public final class SwarmDirector implements Director {
         if (rest == 0) {
             spend(swarm);
             elite(swarm);
+            prize(swarm);
         }
     }
 
@@ -420,6 +437,19 @@ public final class SwarmDirector implements Director {
         }
     }
 
+    /** A glutton, for free, while things are calm. */
+    private void prize(Swarm swarm) {
+        Body p = ctx.player().body();
+        if (prizesSent == prizeAt.length || minute() < prizeAt[prizesSent] || ctx.tick() % 60 != 0 || mode != Mode.CYCLE
+                || beat() == Beat.SURGE || swarm.closed(p.centerX(), p.footY()) || ctx.player().dead()) {
+            return;
+        }
+        if (swarm.emerge(PRIZE, prizes, PRIZE_MIN, PRIZE_MAX) || ++prizeTries > PRIZE_TRIES && swarm.arrive(PRIZE, 0) != null) {
+            prizesSent++;
+            prizeTries = 0;
+        }
+    }
+
     // ---- what others may know
 
     @Override
@@ -447,7 +477,8 @@ public final class SwarmDirector implements Director {
         h = h * 31 + (wish == null ? 0 : wish.id().hashCode());
         h = h * 31 + (line == null ? 0 : line.hashCode() + Float.floatToIntBits(lineWait));
         h = h * 31 + (theme == null ? 0 : theme.notice().hashCode());
-        for (int n : new int[] {pack, part, misses, elites, spent, giant ? 1 : 0, opening ? 1 : 0}) {
+        for (int n : new int[] {pack, part, misses, elites, spent, giant ? 1 : 0, opening ? 1 : 0, prizesSent, prizeTries,
+                ((Swarm) ctx.swarm()).hiddenState()}) {
             h = h * 31 + n;
         }
         for (float f : new float[] {seconds, cycle, purse, borrowed, owed, saving, rest, wait, mercy, mercyWait}) {

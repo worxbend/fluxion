@@ -13,7 +13,7 @@ final class SpriteTables {
 
     /** Drawn facing left; everything else faces right. */
     static final Set<String> FACING_LEFT = Set.of("enm.skitterling", "enm.cindertick", "enm.borer", "enm.spitter",
-            "enm.rimeback", "enm.magmaw", "enm.lodeback");
+            "enm.rimeback", "enm.magmaw", "enm.lodeback", "enm.glutton");
 
     static {
         GRIDS.put("prospector", """
@@ -206,6 +206,21 @@ final class SpriteTables {
             ....hhhhh...hhh....hhh..hhhh..
             ....hhhhh...hhh....hhh..hhhh..
             ...nhnhnh..nhnhn..nhnhnnhnhn..
+            """);
+        GRIDS.put("enm.glutton", """
+            .......bbbbbb.....
+            .....bbBbbbBbbb...
+            ....bbbbbKbbbbbb..
+            ...bbBbbbKbbbBbbb.
+            ..bbbbbbbKbbbbbbb.
+            .nnbbbbbbKbbbbbbbb
+            nGGnbEEEEEEEEEbbbb
+            nGGnEYYYYYYYYYEbbb
+            nnnnEYFWFYFWFYEbbb
+            KnKnEYYFYYYFYYEbb.
+            .nn.lEEEEEEEEEll..
+            ..ll..ll...ll..ll.
+            ..ll..ll...ll..ll.
             """);
         GRIDS.put("item.lantern", """
             ..ss..

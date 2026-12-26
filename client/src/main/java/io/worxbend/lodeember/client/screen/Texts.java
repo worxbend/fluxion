@@ -24,6 +24,7 @@ final class Texts {
             Map.entry("msg.wave_cinderticks", "Cinderticks. Keep your distance"),
             Map.entry("msg.wave_rimebacks", "Rimebacks. Fire strips their armour"),
             Map.entry("msg.wave_magmaws", "Magmaws. Water stops them"),
+            Map.entry("msg.joy.glutton", "A glutton! Its belly is full of ore"),
             Map.entry("msg.siege_left", "They come from the left"),
             Map.entry("msg.siege_right", "They come from the right"),
             Map.entry("msg.siege_heavy", "Something heavy is coming"),

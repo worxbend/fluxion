@@ -109,6 +109,15 @@ final class EnemyScenarios {
             run.swarm().spawn("enm.lodeback", LEFT + 250, FLOOR);
         }).withScript((t, run) -> t < 900 ? stand(t, run) : shootNearest(t, run)));
 
+        all.add(stage("glutton", "A glutton chews, notices the player, runs, pants and digs itself in", 1, Mat.STONE, List.of(), w -> {
+            hollow(w, LEFT, FLOOR - 120, 560, 120);
+            fill(w, LEFT + 300, FLOOR - 12, 40, 12, Mat.STONE);
+        }, run -> {
+            run.player().teleport(LEFT + 60, FLOOR);
+            run.swarm().spawn("enm.glutton", LEFT + 190, FLOOR);
+            run.swarm().spawn("enm.skitterling", LEFT + 240, FLOOR);
+        }).withScript((t, run) -> t < 420 ? stand(t, run) : shootNearest(t, run)));
+
         Place arena = new Place(Place.Type.BOSS_ARENA, "msn.queen", 4, 520, 620, 380, 200);
         RunSpec queen = new RunSpec(1, "msn.queen", 4, "res.heartstone", 1, 1, false);
         all.add(stage("boss", "The Mother Furnace wakes as the player steps into her arena", 4, Mat.BASALT, List.of(arena),

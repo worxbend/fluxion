@@ -32,6 +32,7 @@ final class SpriteBook {
         rimeback();
         magmaw();
         lodeback();
+        glutton();
         tools();
         BossArt.addTo(this);
         MachineArt.addTo(this);
@@ -259,6 +260,20 @@ final class SpriteBook {
         grids(id, "walk", 10, true, walk);
         grids(id, "eat", 8, true, g.nod(9, 2), g.nod(9, 1), g.nod(9, 2).swap("Vh"));
         grids(id, "charge", 5, true, charge);
+    }
+
+    private void glutton() {
+        String id = "enm.glutton";
+        Grid g = grid(id);
+        Grid[] run = new Grid[4];
+        for (int f = 0; f < 4; f++) {
+            run[f] = g.stride(11, f, 2, 3, 6, 7, 11, 12, 15, 16);
+        }
+        grids(id, "", 60, true, g);
+        grids(id, "run", 4, true, run);
+        // Its belly swells and shines with every breath.
+        grids(id, "pant", 9, true, g, g.swap("YF", "FW"));
+        grids(id, "chew", 9, true, g, g.nod(4, 1));
     }
 
     private void tools() {
