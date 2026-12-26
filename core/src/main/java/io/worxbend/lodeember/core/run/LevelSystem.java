@@ -27,8 +27,11 @@ final class LevelSystem {
         rng = run.rng("cards");
     }
 
+    /** A level also patches the player up a little, so that fighting on is worth it. */
+    private static final int HEAL = 15;
+
     static int glimmerFor(int level) {
-        return 14 + 8 * (level - 1);
+        return 14 + 5 * (level - 1);
     }
 
     void gain(int units) {
@@ -37,6 +40,7 @@ final class LevelSystem {
             glimmer -= glimmerFor(level);
             level++;
             choices++;
+            run.player().heal(HEAL);
             run.events().emit(new GameEvent.LevelUp(level));
             run.events().cue("sfx.level_up", run.player().body().centerX(), run.player().body().centerY());
         }

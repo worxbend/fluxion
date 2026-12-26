@@ -9,7 +9,15 @@ import java.util.TreeMap;
 
 /** Plays contracts with {@link Miner} and prints how it went. Arguments: contract, tier, first seed, seeds, health per second given. */
 final class MinerBench {
-    record Result(RunPhase end, float minutes, Map<String, Float> marks, float hurt, int kills, int level, String where) {}
+    record Result(RunPhase end, float minutes, Map<String, Float> marks, float hurt, int kills, int level, Feel feel, String where) {}
+
+    /** What the time before the siege is like: kills, enemies in view on average, share of time with any, longest calm in seconds. */
+    record Feel(int kills, float inView, float busy, int calm) {
+        @Override
+        public String toString() {
+            return "before siege: kills %d, in view %.1f, busy %.0f%%, longest calm %d s".formatted(kills, inView, busy * 100, calm);
+        }
+    }
 
     private MinerBench() {}
 
@@ -19,8 +27,8 @@ final class MinerBench {
         for (long seed = first; seed < first + Integer.parseInt(args[3]); seed++) {
             long start = System.nanoTime();
             Result r = play(args[0], tier, null, seed, Float.parseFloat(args[4]), args.length > 5);
-            System.out.printf("%s T%d seed %d: %s after %.1f min, hurt %.0f, kills %d, level %d, %s %s (%.0f s)%n", args[0], tier, seed, r.end,
-                    r.minutes, r.hurt, r.kills, r.level, r.marks, r.where, (System.nanoTime() - start) / 1e9);
+            System.out.printf("%s T%d seed %d: %s after %.1f min, hurt %.0f, kills %d, level %d, %s, %s %s (%.0f s)%n", args[0], tier, seed, r.end,
+                    r.minutes, r.hurt, r.kills, r.level, r.feel, r.marks, r.where, (System.nanoTime() - start) / 1e9);
         }
     }
 
@@ -31,10 +39,25 @@ final class MinerBench {
             Map<String, Float> marks = new TreeMap<>();
             Map<String, Float> hurt = new HashMap<>();
             int t = 0;
+            int out = 0;
+            int seen = 0;
+            int busy = 0;
+            int calm = 0;
+            int longest = 0;
+            int before = 0;
             for (; t < 60 * 60 * 30 && !run.phase().ended(); t++) {
                 run.tick(miner.input(t, run));
                 run.player().heal(aid / 60);
                 float minute = t / 3600f;
+                if (run.phase() == RunPhase.OBJECTIVE || run.phase() == RunPhase.SURGE) {
+                    int near = inView(run);
+                    out++;
+                    seen += near;
+                    busy += near > 0 ? 1 : 0;
+                    calm = near > 0 ? 0 : calm + 1;
+                    longest = Math.max(longest, calm);
+                    before = run.summary().kills();
+                }
                 run.drain(e -> {
                     if (e instanceof GameEvent.PhaseChanged p) {
                         marks.put(p.to().name(), minute);
@@ -57,8 +80,20 @@ final class MinerBench {
             var b = run.player().body();
             float sum = hurt.values().stream().reduce(0f, Float::sum);
             return new Result(run.phase(), t / 3600f, marks, sum, run.summary().kills(), run.level(),
+                    new Feel(before, seen / (float) Math.max(1, out), busy / (float) Math.max(1, out), longest / 60),
                     "at %.0f,%.0f by %s".formatted(b.centerX(), b.footY(), new TreeMap<>(hurt)));
         }
+    }
+
+    private static int inView(Expedition run) {
+        var b = run.player().body();
+        int n = 0;
+        for (var e : run.enemies()) {
+            if (Math.abs(e.body().centerX() - b.centerX()) < 240 && Math.abs(e.body().centerY() - b.centerY()) < 135) {
+                n++;
+            }
+        }
+        return n;
     }
 
     private static String boss(Expedition run) {

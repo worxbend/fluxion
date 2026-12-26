@@ -45,7 +45,7 @@ class SwarmDirectorTest {
 
     @Test
     void the_budget_follows_the_table() {
-        float[][] table = {{0, 20}, {3, 41}, {6, 62}, {9, 83}, {12, 104}, {15, 125}, {18, 190}};
+        float[][] table = {{0, 30}, {3, 54}, {6, 78}, {9, 102}, {12, 126}, {15, 150}, {18, 228}};
         for (float[] row : table) {
             assertEquals(row[1], SwarmDirector.budget(row[0]), 0.5f, "minute " + row[0]);
         }
@@ -68,16 +68,16 @@ class SwarmDirectorTest {
             assertEquals(List.of(Beat.LULL, Beat.BUILD, Beat.SURGE, Beat.LULL, Beat.BUILD, Beat.SURGE, Beat.LULL).subList(0, 6),
                     beats.subList(0, 6));
             assertEquals(2, whole, 0.01f);
-            assertEquals(0.25f, earned[Beat.LULL.ordinal()] / 2, 0.01f);
+            assertEquals(0.30f, earned[Beat.LULL.ordinal()] / 2, 0.01f);
             assertEquals(0.30f, earned[Beat.BUILD.ordinal()] / 2, 0.01f);
-            assertEquals(0.45f, earned[Beat.SURGE.ordinal()] / 2, 0.01f);
+            assertEquals(0.40f, earned[Beat.SURGE.ordinal()] / 2, 0.01f);
         }
     }
 
     @Test
-    void nothing_comes_in_the_first_45_seconds() {
+    void nothing_comes_in_the_first_20_seconds() {
         try (Cave c = cycling()) {
-            pass(c, 44);
+            pass(c, 19);
             assertEquals(0, c.director.spent());
             pass(c, 30);
             assertTrue(c.director.spent() > 0);
@@ -87,7 +87,7 @@ class SwarmDirectorTest {
     @Test
     void what_it_spends_is_what_it_earns() {
         try (Cave c = cycling()) {
-            pass(c, 44);
+            pass(c, 19);
             float earned = 0;
             for (int i = 0; i < 240 * 60; i++) {
                 c.director.tick();
@@ -184,12 +184,12 @@ class SwarmDirectorTest {
     @Test
     void modes_change_the_flow() {
         try (Cave c = cycling()) {
-            float build = 20 * 1.5f * 0.30f / 30;
+            float build = 30 * 1.5f * 0.30f / 30;
             c.director.mode(Director.Mode.FLIGHT);
             assertEquals(build * 1.3f, c.director.rate(), 0.01f);
             assertEquals(Beat.BUILD, c.director.beat());
             c.director.mode(Director.Mode.SURGE);
-            assertEquals(20 * 1.5f * 0.45f / 25, c.director.rate(), 0.01f);
+            assertEquals(30 * 1.5f * 0.40f / 25, c.director.rate(), 0.01f);
             assertEquals(Beat.SURGE, c.director.beat());
             c.director.mode(Director.Mode.SIEGE);
             assertTrue(c.director.rate() * 75 >= 100);

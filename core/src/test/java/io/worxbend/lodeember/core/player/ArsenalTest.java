@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.worxbend.lodeember.core.api.Director;
 import io.worxbend.lodeember.core.api.Damage;
 import io.worxbend.lodeember.core.api.EnemyView;
 import io.worxbend.lodeember.core.api.PlayerInput;
@@ -273,6 +274,7 @@ class ArsenalTest {
     void combustorAndColdSnapRollOnHits() {
         int[] seen = new int[3];
         try (Stage s = with("wpn.rivet_gun").rank("up.combustor").rank("up.cold_snap")) {
+            s.ctx.director().mode(Director.Mode.OFF);
             s.aim(0, -100).hold(FIRE);
             int last = 24;
             for (int i = 0; i < 3000; i++) {

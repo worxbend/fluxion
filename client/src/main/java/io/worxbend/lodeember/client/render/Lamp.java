@@ -10,7 +10,7 @@ final class Lamp {
     static final int ANGLES = 768;
     static final int STEPS = 100;
     /** Nothing beyond this is lit. */
-    static final float REACH = 150;
+    static final float REACH = 200;
     private static final float STEP = REACH / STEPS;
     /** Share of the light that survives one step through rock. */
     private static final float ROCK = 0.90f;
@@ -63,10 +63,10 @@ final class Lamp {
         double angle = Math.atan2(dy, dx);
         double off = Math.abs(Math.IEEEremainder(angle - aim, 2 * Math.PI));
         float cone = 1 - ease(0.30f, 0.62f, (float) off);
-        float light = 0.80f * (float) Math.exp(-d / 78) + cone * 0.95f * (float) Math.exp(-d / 190);
+        float light = 0.80f * (float) Math.exp(-d / 100) + cone * 0.95f * (float) Math.exp(-d / 240);
         int a = Math.floorMod((int) Math.round(angle / (2 * Math.PI) * ANGLES), ANGLES);
         int s = Math.min(STEPS - 1, (int) (d / STEP));
-        return light * (through[s * ANGLES + a] & 255) / 255f * (1 - ease(110, REACH, d));
+        return light * (through[s * ANGLES + a] & 255) / 255f * (1 - ease(130, REACH, d));
     }
 
     private static float ease(float from, float to, float v) {

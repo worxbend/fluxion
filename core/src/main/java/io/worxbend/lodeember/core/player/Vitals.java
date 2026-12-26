@@ -24,6 +24,8 @@ final class Vitals {
     static final float CAVE_IN = 20;
     static final int CELLS_PER_BARRIER = 200;
     static final int MAX_BARRIER = 25;
+    /** Burning on after leaving the flames hurts a player less than it hurts an enemy. */
+    private static final float AFTERBURN = 0.6f;
     private static final float AIR_REFILL = 1.5f;
     private static final float EMBER_HEART_FLOOR = 15;
     private static final float REVIVE_HEALTH = 0.4f;
@@ -92,7 +94,7 @@ final class Vitals {
             wear(effects.contactDamage() * (hot ? fireTaken : 1), Damage.Kind.FIRE);
         }
         wear(effects.acidDamage(), Damage.Kind.ACID);
-        float burn = effects.burnDamage() * fireTaken;
+        float burn = effects.burnDamage() * AFTERBURN * fireTaken;
         if (ctx.stats().rank("up.ember_heart") > 0) {
             burn = Math.min(burn, barrier + Math.max(0, health - EMBER_HEART_FLOOR));
         }

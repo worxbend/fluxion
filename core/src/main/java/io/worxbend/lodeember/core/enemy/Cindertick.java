@@ -8,7 +8,7 @@ import io.worxbend.lodeember.core.phys.Blast;
 /** A running bomb. Water makes it a dud. */
 final class Cindertick extends Walker {
     private static final int RADIUS = 14;
-    private static final int FLAMES = 60;
+    private static final int FLAMES = 30;
     private static final float FUSE = 0.5f;
     private static final float TRIGGER = 9;
 

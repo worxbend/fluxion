@@ -59,7 +59,7 @@ Feel rules: input acts on the next tick; loose powder up to 6 px deep is walked 
 | Hurt invulnerability | 0.6 s against hits; damage from materials ignores it |
 | Air | 8 s with the head cell in liquid, powder, smoke or methane, then 8 damage/s; refills in 1.5 s |
 | Pickup radius | 28 for nuggets and glimmer |
-| Headlamp | radius 96 full light, fades out by 150; explored cells stay dimly visible |
+| Headlamp | radius 130 full light, fades out by 200; explored cells stay dimly visible |
 | Bag | 100 units (all resources weigh 1, except Em 2 and Hs 0) |
 | Healing | base (section 9), glow-cap plants (+12 each, 14 placed per biome), upgrades |
 
@@ -67,7 +67,7 @@ Feel rules: input acts on the next tick; loose powder up to 6 px deep is walked 
 
 | Id | Cause | Effect | Ends |
 |---|---|---|---|
-| `fx.burning` | fire, lava, ember | 6 damage/s, ignites flammable cells touched | 3 s, or at once in water |
+| `fx.burning` | fire, lava, ember | 6 damage/s, ignites flammable cells touched | 3 s, or at once in water; the player takes 60% of it |
 | `fx.oiled` | touching oil | burning lasts and hurts x2 | 8 s, or water |
 | `fx.wet` | water | fire immunity for 1 s; arc damage taken and dealt x1.5 | 5 s |
 | `fx.chilled` | cryo, rimeglass burst, cold water in T3 | speed -35%, fuel regen -50% | 3 s, or near fire |
@@ -214,7 +214,7 @@ The board at the Hearth shows 3 contracts, rerolled after every expedition. High
 | Boilers: coal each / water cells each / hold time | 8 / 200 / 30 s | 12 / 300 / 35 s | 12 / 300 / 40 s | 14 / 350 / 45 s |
 | Reward | 40 Fe, 20 Co | 40 Fe, 25 Au, 15 Bs | 50 Fe, 30 Au, 25 Rg | 60 Fe, 30 Au, 25 Em |
 
-- **Haul.** The quota is more than a bag holds, so it takes a trip home or two (measured: the first quotas of 45 to 90 units were met within a minute). On reaching the quota, that amount is sealed into a mission crate in the bag: weightless, cannot be spent, lost only by death. Anything already banked counts, and is not taken from the bank.
+- **Haul.** The quota is more than a bag holds, so it takes a trip home or two (measured: the first quotas of 45 to 90 units were met within a minute). On reaching the quota, that amount is sealed into a mission crate in the bag: weightless, cannot be spent, lost only by death. Boarding the Ascender puts it in the bank: the guild pays for the work and lets you keep the ore. Anything already banked counts, and is not taken from the bank.
 - **Crucible.** A 48 x 36 vessel with an open top, placed in the lower half of the biome in a hall at least 160 wide, with 2 gold veins within 300 px. It keeps gold molten within 40 px. A loaner siphon is issued if the player has none. Carried solid gold may be thrown in at 8 cells per unit (half value), so it is always finishable.
 - **Boilers.** Three sites, 350 to 900 px apart, each with a water pocket of at least 900 cells within 120 px. Water may be siphoned or simply dug a channel for: any water reaching the tank counts. A loaner siphon is issued as in The Pour. Coal may be replaced by twice as much of any other ore. If the water is lost, the boiler condenses 10 cells/s while the player is within 60 px. During the hold the director runs a surge (section 10) and the player must stay within 100 px; leaving pauses progress, never resets it. The boiler has 300 health and loses the melee damage of every enemy that touches it; at 0 it stalls and needs 3 s of drill contact to repair.
 - **Queen.** See section 8.2. Drops 1 Hs and 40 Em.
@@ -244,7 +244,7 @@ Final health = base x (1 + 0.05 x threat minute) x tier factor (1 / 1.25 / 1.5 /
 |---|---|---|---|
 | `enm.skitterling` | runs on walls and ceilings, hops the last 24 px | chews soft cells (E 1.5 or less) at 40 E/s when no path exists | choke tunnels, fire, water |
 | `enm.borer` | travels through rock to the player, telegraphs 0.7 s with shaking cells, lunges | digs a 10 px tunnel, leaves gravel; its tunnels become swarm routes. Cannot pass built metal, quartz or obsidian | stand on quartz or platforms; bait it through a vein you want exposed |
-| `enm.cindertick` | sprints, 0.5 s flash, bursts into 60 fire cells; also bursts when killed | lights coal, oil, gas and moss; sets off blastspar | shoot it near its friends; water makes it a dud |
+| `enm.cindertick` | sprints, 0.5 s flash, bursts into 30 fire cells; also bursts when killed | lights coal, oil, gas and moss; sets off blastspar | shoot it near its friends; water makes it a dud |
 | `enm.gasbag` | drifts to a point 50 px above the player, leaks 20 methane cells/s | turns any room into a bomb; when lit, explodes: 35 damage, radius 24 | drill a chimney; ignite it early |
 | `enm.spitter` | keeps 90 to 160 px away, lobs a blob every 2.2 s | each blob is 30 acid cells that eat floors, bridges and structures (15 damage/s) | break line of sight; quartz cover; freeze it |
 | `enm.rimeback` | front armour takes 30% damage, slams at 20 px | freezes water within 16 px and walks over lakes; heat removes its armour for 6 s | fire; attack from behind; drop the ceiling on it |
@@ -304,8 +304,8 @@ Hearth also needs total Seals earned: **level 2: 2, level 3: 6, level 4: 12, lev
 
 The threat clock starts when the player first leaves the safe zone and runs until the end, paused only by menus.
 
-- **Budget** per minute m (from 0): `20 + 7 x m` points up to minute 15, then x1.15 compounding per further minute. Multiplied by the Hazard factor.
-- **Cycle of 90 s**: Lull 35 s (25% of the budget), Build 30 s (30%), **Surge** 25 s (45%, with a horn, screen-edge pulse and drums). The first 45 s of a run are free of spawns.
+- **Budget** per minute m (from 0): `30 + 8 x m` points up to minute 15, then x1.15 compounding per further minute. Multiplied by the Hazard factor.
+- **Cycle of 90 s**: Lull 35 s (30% of the budget), Build 30 s (30%), **Surge** 25 s (40%, with a horn, screen-edge pulse and drums). The first 20 s of a run are free of spawns. (Measured with the first values, 20 + 7 x m and 45 s: a first contract had 16 to 38 kills before the siege and nobody in view more than half of the time.)
 - **Spawn mix** by the player's current biome, as weights:
 
 | Tier | skitterling | borer | cindertick | gasbag | spitter | rimeback | magmaw |
@@ -319,13 +319,13 @@ The threat clock starts when the player first leaves the safe zone and runs unti
 - Borers from minute 2, gasbags and spitters from minute 3, rimebacks and magmaws from minute 5 (their weight goes to skitterlings before that).
 - A `enm.lodeback` arrives outside the budget at minutes 4, 8 and 12, and guards each shrine.
 - **Placement**: 40 to 120 px outside the view, in open cells connected to the player, or as a burrow emergence if none exist. Never within 140 px of the player.
-- **Limits**: 60 living enemies; unspent budget carries over, at most 40 points.
+- **Limits**: 60 living enemies; unspent budget carries over, at most 50 points.
 - **Mercy**: below 25% health, spawning is halved for 10 s, at most once every 90 s. Not during the siege.
 - **Noise**: explosions of radius 18 or more, and gate cranking, move 8 points from the next Lull to now.
 
 | Minute | 0 | 3 | 6 | 9 | 12 | 15 | 18 |
 |---|---|---|---|---|---|---|---|
-| Points per minute | 20 | 41 | 62 | 83 | 104 | 125 | 190 |
+| Points per minute | 30 | 54 | 78 | 102 | 126 | 150 | 228 |
 | Intended feeling | explore | alert | busy | pressed | hunted | leave now | losing |
 
 ## 11. Weapons
@@ -382,7 +382,7 @@ Paid from the bag. They persist until the expedition ends. A bore rig drops what
 
 ## 13. In-run level-ups
 
-Glimmer needed for level n to n+1: `14 + 8 x (n - 1)`. Kills give their cost; every 4 units mined give 1. A 15 minute run gives about 15 level-ups.
+Glimmer needed for level n to n+1: `14 + 5 x (n - 1)`. A level also heals 15. Kills give their cost; every 4 units mined give 1. A 15 minute run gives about 15 level-ups.
 
 The game pauses and offers 3 different upgrades. Rarity weights: common 60, rare 30, epic 10. Cards marked with an item appear only if that item is owned and equipped. Picks last until the expedition ends. If fewer than 3 are left, the gap is filled with `up.field_ration`.
 

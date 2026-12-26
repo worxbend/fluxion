@@ -95,6 +95,7 @@ final class Rich {
     static void tag(Canvas c, int code, float x, float y, int width, int rgb) {
         Glyph mouse = mouse(code);
         if (mouse != null) {
+            c.fill(x - 1, y - 1, 10, 10, Palette.INK[0], 0.85f);
             c.glyph(mouse, x, y);
         } else {
             c.text(PixelFont.fit(Bindings.name(code), width), x, y, rgb);

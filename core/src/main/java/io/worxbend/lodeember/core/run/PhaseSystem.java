@@ -114,6 +114,7 @@ final class PhaseSystem {
         if (phase == RunPhase.SURGE) {
             besiege(CHARGE);
         } else if (phase == RunPhase.SIEGE && charge == 0) {
+            bringCrate();
             run.base().deposit();
             reward = ContractTypes.reward(run.spec());
             seals = ContractTypes.seals(run.spec());
@@ -144,12 +145,16 @@ final class PhaseSystem {
             return;
         }
         if (run.atBase() && !run.player().dead()) {
-            if (crateUnits > 0) {
-                run.bank().bringHome(Map.of(crateOre, crateUnits));
-            }
+            bringCrate();
             run.base().deposit();
         }
         end(RunPhase.ABANDONED);
+    }
+
+    private void bringCrate() {
+        if (crateUnits > 0) {
+            run.bank().bringHome(Map.of(crateOre, crateUnits));
+        }
     }
 
     private void end(RunPhase how) {

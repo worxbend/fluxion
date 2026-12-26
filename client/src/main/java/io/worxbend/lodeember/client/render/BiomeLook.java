@@ -12,11 +12,11 @@ import io.worxbend.lodeember.core.gen.Biomes;
  */
 record BiomeLook(int mistTop, int mistBottom, int deep, float red, float green, float blue, int wall) {
     private static final BiomeLook[] BY_TIER = {
-        new BiomeLook(0x4a6156, 0x18252a, 0x0c0a10, 0.42f, 0.38f, 0.48f, Mat.LOAM),
-        new BiomeLook(0x4a6156, 0x18252a, 0x0c0a10, 0.33f, 0.31f, 0.35f, Mat.LOAM),
-        new BiomeLook(0x5a4426, 0x1c1512, 0x0e0a0c, 0.36f, 0.30f, 0.26f, Mat.SANDSTONE),
-        new BiomeLook(0x3c6e8c, 0x152844, 0x080c1a, 0.27f, 0.34f, 0.47f, Mat.STONE),
-        new BiomeLook(0x6a2020, 0x2a0e18, 0x120810, 0.38f, 0.25f, 0.25f, Mat.BASALT),
+        new BiomeLook(0x4a6156, 0x18252a, 0x0c0a10, 0.72f, 0.67f, 0.78f, Mat.LOAM),
+        new BiomeLook(0x4a6156, 0x18252a, 0x0c0a10, 0.84f, 0.79f, 0.88f, Mat.LOAM),
+        new BiomeLook(0x5a4426, 0x1c1512, 0x0e0a0c, 0.70f, 0.60f, 0.53f, Mat.SANDSTONE),
+        new BiomeLook(0x3c6e8c, 0x152844, 0x080c1a, 0.54f, 0.65f, 0.84f, Mat.STONE),
+        new BiomeLook(0x6a2020, 0x2a0e18, 0x120810, 0.94f, 0.70f, 0.70f, Mat.BASALT),
     };
     /** Depth over which daylight fades below the ground, px. */
     private static final int DUSK = 110;

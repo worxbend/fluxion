@@ -111,7 +111,7 @@ class PaintingTest {
             BiomeLook.ambient(384, y + 1, b);
             for (int k = 0; k < 3; k++) {
                 assertEquals(a[k], b[k], 0.01f, "at " + y);
-                assertTrue(a[k] > 0.1f && a[k] < 0.6f);
+                assertTrue(a[k] > 0.35f && a[k] < 1, "rock stays readable at " + y);
             }
         }
     }
