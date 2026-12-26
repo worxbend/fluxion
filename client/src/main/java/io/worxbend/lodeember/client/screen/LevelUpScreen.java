@@ -21,6 +21,14 @@ import java.util.List;
 final class LevelUpScreen extends UiScreen {
     /** Input is ignored this long, so that nobody picks a card while still shooting. */
     static final int DEAF = 15;
+    /** Ticks from one card to the next, for one to arrive, and px it comes from below. */
+    private static final int NEXT_CARD = 5;
+    private static final int ARRIVE = 8;
+    private static final int RISE = 14;
+    /** Ticks a light takes around the frame of a rare card. */
+    private static final int ROUND = 36;
+    /** Half tones of the cards as they arrive. */
+    private static final int[] NOTES = {0, 3, 7, 10, 12};
     /** The key after those of the three cards. */
     private static final int SKIP_KEY = Keys.NUM_4;
 
@@ -28,6 +36,12 @@ final class LevelUpScreen extends UiScreen {
     private List<Card> shown = List.of();
     /** Top of the row of cards already taken. */
     private int ownedY;
+    /** Ticks since this hand was dealt. */
+    private int dealt;
+    /** Cards that have made their sound. */
+    private int told;
+    /** A new hand in place of another lies there at once. */
+    private boolean again;
 
     LevelUpScreen(Services services, PlayScreen play) {
         super(services);
@@ -72,8 +86,15 @@ final class LevelUpScreen extends UiScreen {
         for (int i = 0; i < shown.size(); i++) {
             int n = i;
             Card card = shown.get(i);
-            buttons.add("card." + i, x + i * (cardW + gap), y, cardW, cardH, () -> pick(n)).plain()
-                    .paint((c, bx, by, on) -> card(c, card, n + 1, bx, by, cardW, cardH, on));
+            buttons.add("card." + i, x + i * (cardW + gap), y, cardW, cardH, () -> pick(n)).plain().paint((c, bx, by, on) -> {
+                int since = dealt - arrival(n);
+                if (since > -ARRIVE) {
+                    float far = since >= 0 ? 0 : since / (float) ARRIVE;
+                    float down = Math.round(RISE * far * far);
+                    card(c, card, n + 1, bx, by + down, cardW, cardH, on);
+                    shine(c, Upgrades.ALL.get(card.upgradeId()).rarity(), since, bx, by + down, cardW, cardH);
+                }
+            });
         }
         int left = play.run().rerollsLeft();
         String again = "{REROLL} Reroll, " + left + " left";
@@ -93,12 +114,49 @@ final class LevelUpScreen extends UiScreen {
 
     @Override
     public void tick(InputState in) {
-        if (age < DEAF) {
+        dealt++;
+        arrive();
+        if (age < deaf()) {
             age++;
             in.spend();
             return;
         }
         super.tick(in);
+    }
+
+    private boolean still() {
+        return again || services.settings().reduceMotion;
+    }
+
+    /** The tick at which a card has reached its place. */
+    private int arrival(int card) {
+        return still() ? 0 : NEXT_CARD * card + ARRIVE;
+    }
+
+    /** Nobody is asked before the last card can be read. */
+    private int deaf() {
+        return Math.max(DEAF, arrival(play.run().offer().size() - 1) + 2);
+    }
+
+    /** Each card is heard as it comes, the better ones more. */
+    private void arrive() {
+        List<Card> hand = play.run().offer();
+        while (told < hand.size() && dealt >= arrival(told) - ARRIVE / 2) {
+            float pitch = (float) Math.pow(2, NOTES[Math.min(told, NOTES.length - 1)] / 12.0);
+            services.audio().play("sfx.card_hover", 1, 0, pitch);
+            switch (Upgrades.ALL.get(hand.get(told).upgradeId()).rarity()) {
+                case COMMON -> { }
+                case RARE -> services.audio().play("sfx.card_rare_show", 1, 0, 1);
+                case EPIC -> services.audio().play("sfx.card_epic_show", 1, 0, 1);
+            }
+            told++;
+        }
+    }
+
+    private void deal(boolean another) {
+        again = another;
+        dealt = 0;
+        told = 0;
     }
 
     @Override
@@ -129,13 +187,15 @@ final class LevelUpScreen extends UiScreen {
         } else {
             // Another level was waiting.
             age = 0;
+            deal(false);
             buttons.focus("card.1");
         }
     }
 
     private void reroll() {
         play.command(new Command.RerollCards());
-        age = DEAF - 6;
+        deal(true);
+        age = deaf() - 6;
         // Back to the cards: the button is spent, and the next key means one of them.
         buttons.focus("card.1");
     }
@@ -274,6 +334,52 @@ final class LevelUpScreen extends UiScreen {
             c.fill(x + 2, y + h - 3 - i, 4 - i, 1, rgb, 1);
             c.fill(x + w - 6 + i, y + h - 3 - i, 4 - i, 1, rgb, 1);
         }
+    }
+
+    /** A rare card has a light running round it once, an epic one embers rising from it. Still, both have a brighter frame. */
+    private void shine(Canvas c, UpgradeDef.Rarity rarity, int since, float x, float y, int w, int h) {
+        if (rarity == UpgradeDef.Rarity.COMMON || since < 0) {
+            return;
+        }
+        int rgb = rarity == UpgradeDef.Rarity.RARE ? Palette.RIME[5] : Palette.EMBER[6];
+        if (services.settings().reduceMotion || services.settings().reduceFlashes) {
+            c.frame(x, y, w, h, Palette.mix(color(rarity), rgb, 0.5f));
+            return;
+        }
+        if (rarity == UpgradeDef.Rarity.RARE) {
+            if (since < ROUND) {
+                float head = since * 2f * (w + h) / ROUND;
+                for (int i = 0; i < 40; i++) {
+                    float[] at = around(head - i, w, h);
+                    c.fill(x + Math.min(at[0], w - 2), y + Math.min(at[1], h - 2), 2, 2, rgb, 1 - i / 40f);
+                }
+            }
+            return;
+        }
+        for (int i = 0; i < 12; i++) {
+            int life = 50 + i * 7 % 23;
+            int t = since + i * 17;
+            int turn = t / life;
+            float up = t % life / (float) life;
+            float side = (i * 37 + turn * 53) % 100 / 100f;
+            // Along the two edges, where no text stands.
+            float px = side < 0.5f ? 1 + side * 5 : w - 2 - (side - 0.5f) * 5;
+            c.fill(x + px, y + h - 4 - up * (h - 8), 1, 1, Palette.EMBER[up < 0.4f ? 6 : up < 0.7f ? 5 : 4], 1 - up);
+        }
+    }
+
+    /** A point on the edge of a w x h box, clockwise from the top left corner. */
+    private static float[] around(float way, int w, int h) {
+        float at = Math.floorMod(Math.round(way), 2 * (w + h) - 4);
+        if (at < w) {
+            return new float[] {at, 0};
+        }
+        at -= w;
+        if (at < h - 1) {
+            return new float[] {w - 1, at + 1};
+        }
+        at -= h - 1;
+        return at < w - 1 ? new float[] {w - 2 - at, h - 1} : new float[] {0, h - 2 - (at - w + 1)};
     }
 
     private static void corner(Canvas c, float x, float y, int side, int rgb) {

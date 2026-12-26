@@ -80,6 +80,8 @@ public final class UiScenarios {
         SCREENS.put("ui-shop", "At the base with enough in the Vault for a purchase");
         SCREENS.put("ui-finds", "A mark set on the map and a cache that has been seen");
         SCREENS.put("ui-surge", "The HUD in the surge");
+        SCREENS.put("ui-chain", "Kills in a row with everything below them, and the bag being counted");
+        SCREENS.put("ui-payday", "Five kinds of ore on their way into the Vault");
         SCREENS.put("ui-siege", "The HUD in the siege, health low");
         SCREENS.put("ui-gate", "Feeding a gate");
         SCREENS.put("ui-map", "The map");
@@ -354,6 +356,23 @@ public final class UiScenarios {
                 events.add(new GameEvent.Notice("msg.cannot_pay"));
                 events.add(new GameEvent.Banked(42));
             }
+            case "ui-chain" -> {
+                s.with("chain", 23).with("chainLeft01", 0.6f).with("player", hero(real.player(), 0.72f, Status.BURNING | Status.WET));
+                s.with("focus", new Prop(1, "poi.cache", null, x + 90, y, 20, 14, "idle", 0, "Open the cache"));
+                events.add(new GameEvent.Cue("vfx.chain", x + 40, y - 6, 20));
+                events.add(new GameEvent.Cue("vfx.multi", x + 40, y - 6, 5));
+                events.add(new GameEvent.PickedUp("res.gold", 21, x, y));
+                events.add(new GameEvent.PickedUp("res.iron", 9, x, y));
+                events.add(new GameEvent.Banked(30));
+            }
+            case "ui-payday" -> {
+                List.of("res.iron", "res.gold", "res.coal", "res.blastspar", "res.rimeglass", "res.ember")
+                        .forEach(id -> events.add(new GameEvent.PickedUp(id, 7 + id.length() * 3, x, y)));
+                events.add(new GameEvent.Banked(170));
+                s.with("profile", veteran().withBank(Map.of("res.iron", 1212, "res.coal", 95, "res.gold", 161, "res.blastspar", 128, "res.rimeglass", 117, "res.ember", 40)));
+                s.with("props", real.props()).with("spec", board(seed).get(1));
+                real.player().teleport(arena.baseX(), arena.groundY());
+            }
             case "ui-hurt" -> {
                 s.with("markers", List.of(new Marker("objective", x + 900, y + 10)));
                 s.with("enemies", List.of(new Foe("enm.cindertick", "fuse", at(x + 250, y)), new Foe("enm.borer", "telegraph", at(x - 80, y - 210)),
@@ -409,8 +428,12 @@ public final class UiScenarios {
                 top = p -> new MapScreen(services, p, true);
             }
             case "ui-cache" -> top = p -> new CacheScreen(services, p, new Prop(1, "poi.cache", "res.iron", x + 10, y, 20, 14, "idle", 0, "Open"));
-            case "ui-levelup" -> s.with("offer", List.of(new Card("up.demolitionist", 1), new Card("up.blood_iron", 1), new Card("up.thick_hide", 2)))
+            case "ui-levelup" -> {
+                events.add(new GameEvent.LevelUp(7));
+                events.add(new GameEvent.PickedUp("res.iron", 18, x, y));
+                s.with("offer", List.of(new Card("up.demolitionist", 1), new Card("up.blood_iron", 1), new Card("up.thick_hide", 2)))
                     .with("stats", new Ranks(real.stats(), Map.of("up.hot_loads", 2, "up.conductor", 1, "up.thick_hide", 1, "up.quick_hands", 1)));
+            }
             case "ui-levelup-guns" -> s.with("offer", List.of(new Card("up.combustor", 1), new Card("up.quick_hands", 2), new Card("up.rock_shield", 1)))
                     .with("stats", new Ranks(real.stats(), Map.of("up.hot_loads", 2, "up.conductor", 1, "up.thick_hide", 1, "up.quick_hands", 1)));
             case "ui-levelup-overclocks" -> s.with("offer", List.of(new Card("up.oc_rivet", 1), new Card("up.oc_scatter", 1), new Card("up.combustor", 2)))

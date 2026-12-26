@@ -1,5 +1,6 @@
 package io.worxbend.lodeember.client.audio;
 
+import io.worxbend.lodeember.client.app.Rewards;
 import io.worxbend.lodeember.core.api.Damage;
 import io.worxbend.lodeember.core.api.DirectorView;
 import io.worxbend.lodeember.core.api.EnemyView;
@@ -39,11 +40,19 @@ public final class RunAudio {
     /** Pure tones: these keep their pitch. */
     private static final Set<String> TUNED = Set.of("sfx.pickup", "sfx.glimmer", "sfx.gate_power", "sfx.gate_dead", "sfx.gate_travel",
             "sfx.gate_arrive", "sfx.level_up", "sfx.upgrade", "sfx.bank_done", "sfx.bank_tick", "sfx.surge_horn", "sfx.wake",
-            "sfx.extracted", "sfx.recall_charge", "sfx.revive", "sfx.blastspar_fizz", "sfx.vein_found");
+            "sfx.extracted", "sfx.recall_charge", "sfx.revive", "sfx.blastspar_fizz", "sfx.vein_found",
+            "sfx.chain_tick", "sfx.chain_step", "sfx.vein_done", "sfx.haul_step");
     private static final Set<String> ARMORED = Set.of("enm.rimeback", "enm.lodeback", "boss.mother_furnace");
     /** Ticks without danger before the motif leaves. */
     private static final int QUIET_AFTER = 40 * 60;
     private static final int SETTLE = 150;
+    /** The chain is heard from this kill on, one note higher every {@link #CHAIN_NOTE} kills. */
+    private static final int CHAIN_FROM = 3;
+    private static final int CHAIN_NOTE = 3;
+    private static final int CHAIN_GAP = 4;
+    /** Notes a cleared vein can climb above the first one. */
+    private static final int VEIN_NOTES = 5;
+    private static final int BANK_EVERY = 4;
 
     private final AudioOut out;
     private final Captions captions = new Captions();
@@ -57,6 +66,11 @@ public final class RunAudio {
     private String drillLoop = "sfx.drill_bite_loop";
     private long lastPickup = -1000;
     private int combo;
+    private final Rewards.Haul haul = new Rewards.Haul();
+    private long lastChain = -1000;
+    /** Ticks a banking still counts, and how long it counts in all. */
+    private int bankLeft;
+    private int bankTicks;
     private long lastDanger = -QUIET_AFTER;
     private long lastHurt = -1;
     private boolean leaving;
@@ -89,7 +103,10 @@ public final class RunAudio {
             case GameEvent.Reaction r -> reaction(r, run);
             case GameEvent.Beam b -> beam(b);
             case GameEvent.EnemyHurt h -> at(armored(h.enemyId(), run) ? "sfx.hit_armor" : "sfx.hit_flesh", h.x(), h.y(), 0.8f, run);
-            case GameEvent.EnemyKilled k -> at(deathOf(k.type()), k.x(), k.y(), 1, run);
+            case GameEvent.EnemyKilled k -> {
+                at(deathOf(k.type()), k.x(), k.y(), 1, run);
+                chain(run.chain());
+            }
             case GameEvent.PlayerHurt h -> {
                 lastDanger = tick;
                 if (lastHurt == tick) {
@@ -101,10 +118,18 @@ public final class RunAudio {
                         Math.clamp(0.5f + h.amount() / 30, 0.5f, 1), 0, natural());
             }
             case GameEvent.PlayerDied _ -> out.play("sfx.death", 1, 0, 1);
-            case GameEvent.PickedUp p -> pickup(p.resourceId().equals("res.glimmer") ? "sfx.glimmer" : "sfx.pickup");
+            case GameEvent.PickedUp p -> {
+                boolean glimmer = p.resourceId().equals("res.glimmer");
+                pickup(glimmer ? "sfx.glimmer" : "sfx.pickup");
+                int step = glimmer ? 0 : haul.add(p.units());
+                if (step > 0) {
+                    out.play("sfx.haul_step", 1, 0, note(step - 1));
+                }
+            }
             case GameEvent.Banked b -> {
                 if (b.units() > 0) {
-                    out.play("sfx.bank_done", 1, 0, 1);
+                    bankTicks = Rewards.bankTicks(b.units());
+                    bankLeft = bankTicks;
                 }
             }
             case GameEvent.LevelUp _ -> out.play("sfx.level_up", 1, 0, 1);
@@ -124,6 +149,13 @@ public final class RunAudio {
 
     private void cue(GameEvent.Cue c, RunView run) {
         String id = c.id();
+        int strength = Math.round(c.strength());
+        switch (id) {
+            case "vfx.chain" -> out.play("sfx.chain_step", 1, 0, note(strength / 10));
+            case "vfx.multi" -> at("sfx.multi", c.x(), c.y(), Math.min(1, 0.5f + 0.07f * strength), run);
+            case "vfx.vein_done" -> out.play("sfx.vein_done", 1, 0, note(Math.min(VEIN_NOTES, strength - 1)));
+            default -> { }
+        }
         if (!id.startsWith("sfx.") || id.equals("sfx.card_pick")) {
             // The pick of a card is told by Acquired, which knows how rare it was.
             return;
@@ -166,7 +198,7 @@ public final class RunAudio {
             case Mat.QUARTZ, Mat.OBSIDIAN, Mat.GOLD, Mat.EMBER, Mat.BASALT -> "sfx.drill_hard_loop";
             default -> "sfx.drill_bite_loop";
         };
-        if (Resources.ofOre(d.mat()) != null && vary.chance(0.25f)) {
+        if (Resources.ofOre(d.mat()) != null && vary.chance(0.45f)) {
             at("sfx.ore_chip", d.x(), d.y(), 0.8f, run);
         }
     }
@@ -260,11 +292,38 @@ public final class RunAudio {
                 if (id.startsWith("msg.wave_")) {
                     // The rock stirs before the horn.
                     at("sfx.collapse", me.centerX(), me.footY() + 60, 0.6f, run);
-                } else if (!id.startsWith("msg.siege_") && !id.startsWith("msg.com.")) {
-                    // The siege has its horn and a commission its bells. All else says no.
+                } else if (!id.startsWith("msg.siege_") && !id.startsWith("msg.com.") && !id.startsWith("msg.joy.")) {
+                    // The siege has its horn, a commission its bells and good news its own cue. All else says no.
                     out.play("sfx.ui_deny", 1, 0, 1);
                 }
             }
+        }
+    }
+
+    private void chain(int kills) {
+        if (kills >= CHAIN_FROM && tick - lastChain >= CHAIN_GAP) {
+            lastChain = tick;
+            out.play("sfx.chain_tick", 1, 0, note((kills - CHAIN_FROM) / CHAIN_NOTE));
+        }
+    }
+
+    /** Pitch of the nth note of the scale; the last one if there are not so many. */
+    private static float note(int n) {
+        return (float) Math.pow(2, SCALE[Math.clamp(n, 0, SCALE.length - 1)] / 12.0);
+    }
+
+    /** One tick after the other while the loot is counted, then the chord. */
+    private void bank() {
+        if (bankLeft == 0) {
+            return;
+        }
+        int done = bankTicks - bankLeft;
+        if (done % BANK_EVERY == 0) {
+            out.play("sfx.bank_tick", 1, 0, note(done * SCALE.length / bankTicks));
+        }
+        bankLeft--;
+        if (bankLeft == 0) {
+            out.play("sfx.bank_done", 1, 0, 1);
         }
     }
 
@@ -274,7 +333,7 @@ public final class RunAudio {
         }
         combo = tick - lastPickup < COMBO_TICKS ? Math.min(combo + 1, SCALE.length - 1) : 0;
         lastPickup = tick;
-        out.play(id, 1, 0, (float) Math.pow(2, SCALE[combo] / 12.0));
+        out.play(id, 1, 0, note(combo));
     }
 
     static String surface(int mat) {
@@ -334,6 +393,8 @@ public final class RunAudio {
     public void tick(RunView run) {
         tick++;
         captions.tick();
+        haul.tick();
+        bank();
         if (leaving || arriving) {
             out.play(arriving ? "sfx.gate_arrive" : "sfx.gate_travel", 1, 0, 1);
             leaving = false;

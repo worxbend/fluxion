@@ -82,6 +82,8 @@ public final class Expedition implements Run, RunContext {
     private final LootSystem loot;
     private final LevelSystem levels;
     private final GateSystem gates;
+    private final KillChain chain;
+    private final VeinTally veins;
     private final Pois pois;
     private final Base base;
     private final MissionSystem mission;
@@ -123,6 +125,8 @@ public final class Expedition implements Run, RunContext {
         loot = new LootSystem(this);
         levels = new LevelSystem(this);
         gates = new GateSystem(this);
+        chain = new KillChain(this);
+        veins = new VeinTally(this);
         pois = new Pois(this);
         base = new Base(this);
         mission = new MissionSystem(this);
@@ -174,6 +178,8 @@ public final class Expedition implements Run, RunContext {
         base.tick();
         pois.tick();
         gates.tick();
+        chain.tick();
+        veins.tick();
         mission.tick();
         props.tick();
         commissions.tick();
@@ -287,6 +293,10 @@ public final class Expedition implements Run, RunContext {
         return mission;
     }
 
+    VeinTally veins() {
+        return veins;
+    }
+
     Contract contract() {
         return mission.contract();
     }
@@ -333,6 +343,7 @@ public final class Expedition implements Run, RunContext {
 
     private long hiddenState() {
         long h = loot.hiddenState();
+        h = Rng.mix(h * 31 + chain.hiddenState()) * 31 + veins.hiddenState();
         for (int part : new int[] {levels.offer().hashCode(), levels.rerollsLeft(), levels.hiddenState(), gates.hiddenState(), pois.hiddenState(),
                 contract().hiddenState(), phases.hiddenState(), director.hiddenState(), mission.done(), profile().hashCode()}) {
             h = Rng.mix(h * 31 + part);
@@ -579,6 +590,16 @@ public final class Expedition implements Run, RunContext {
     @Override
     public int rerollsLeft() {
         return levels.rerollsLeft();
+    }
+
+    @Override
+    public int chain() {
+        return chain.count();
+    }
+
+    @Override
+    public float chainLeft01() {
+        return chain.left01();
     }
 
     @Override

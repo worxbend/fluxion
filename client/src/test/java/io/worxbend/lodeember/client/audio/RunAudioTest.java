@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.worxbend.lodeember.core.api.DirectorView;
 import io.worxbend.lodeember.core.api.GameEvent;
+import io.worxbend.lodeember.core.api.PlayerInput;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.run.Expedition;
 import io.worxbend.lodeember.core.scenario.Scenario;
@@ -140,6 +141,52 @@ class RunAudioTest {
             assertTrue(jet);
             assertTrue(ear.heard("sfx.jump"));
             assertEquals("mus.base", ear.track);
+        }
+    }
+
+    @Test
+    void aChainClimbsAndIsNeverHurried() {
+        try (Expedition run = arena()) {
+            run.tick(PlayerInput.NONE);
+            for (int i = 0; i < 12; i++) {
+                GameEvent.EnemyKilled k = new GameEvent.EnemyKilled("enm.skitterling", 0, 100, 100);
+                run.events().emit(k);
+                audio.event(k, run);
+                audio.tick(run);
+                audio.tick(run);
+            }
+            List<Played> ticks = ear.once.stream().filter(p -> p.id().equals("sfx.chain_tick")).toList();
+            assertEquals(5, ticks.size(), "from the third on, every four ticks");
+            assertTrue(ticks.getLast().pitch() > ticks.getFirst().pitch());
+            audio.event(new GameEvent.Cue("vfx.chain", 100, 100, 10), run);
+            audio.event(new GameEvent.Cue("vfx.multi", run.player().body().centerX(), 100, 5), run);
+            audio.event(new GameEvent.Cue("vfx.vein_done", 100, 100, 3), run);
+            assertTrue(ear.heard("sfx.chain_step") && ear.heard("sfx.multi") && ear.heard("sfx.vein_done"));
+        }
+    }
+
+    @Test
+    void bankingCountsUpAndEndsWithAChord() {
+        try (Expedition run = arena()) {
+            audio.event(new GameEvent.Banked(40), run);
+            for (int i = 0; i < 100; i++) {
+                audio.tick(run);
+            }
+            List<Played> ticks = ear.once.stream().filter(p -> p.id().equals("sfx.bank_tick")).toList();
+            assertEquals(11, ticks.size());
+            assertTrue(ticks.getLast().pitch() > ticks.getFirst().pitch());
+            assertEquals("sfx.bank_done", ear.once.getLast().id());
+            assertEquals(1, ear.once.stream().filter(p -> p.id().equals("sfx.bank_done")).count());
+        }
+    }
+
+    @Test
+    void goodNewsMakesNoSoundOfItsOwn() {
+        try (Expedition run = arena()) {
+            audio.event(new GameEvent.Notice("msg.joy.test"), run);
+            assertTrue(ear.once.isEmpty());
+            audio.event(new GameEvent.Notice("msg.not_ready"), run);
+            assertTrue(ear.heard("sfx.ui_deny"));
         }
     }
 

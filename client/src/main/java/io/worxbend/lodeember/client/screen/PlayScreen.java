@@ -28,6 +28,12 @@ public final class PlayScreen implements Screen {
     private static final int PRESSES = PlayerInput.JUMP | PlayerInput.FIRE | PlayerInput.UTILITY | PlayerInput.INTERACT | PlayerInput.RELOAD;
     /** Ticks between death and the summary. */
     private static final int LAST_LOOK = 70;
+    /** The same after a contract that was fulfilled, and from when on any key ends it. */
+    private static final int WIN_LOOK = 100;
+    private static final int WIN_SKIP = 15;
+    /** Ticks a new level or an opened chest is seen before the cards cover it, and the same with less motion. */
+    private static final int BEFORE_CARDS = 14;
+    private static final int BEFORE_CARDS_STILL = 4;
 
     private final Services services;
     private final Run run;
@@ -44,6 +50,7 @@ public final class PlayScreen implements Screen {
     private int kept;
     private final Pace pace = new Pace();
     private int sinceEnd;
+    private int beforeCards;
 
     /** @param script plays instead of the person at the keyboard; may be null */
     public PlayScreen(Services services, Run run, Scenario.Script script) {
@@ -64,14 +71,25 @@ public final class PlayScreen implements Screen {
             run.command(new Command.Pause(false));
         }
         if (run.phase().ended()) {
-            end();
+            end(in);
             return;
         }
         if (!run.offer().isEmpty()) {
             build.off();
+            // The run waits by itself while there are cards. Nothing here ticks it or gives it a command.
+            if (beforeCards < (services.settings().reduceMotion ? BEFORE_CARDS_STILL : BEFORE_CARDS)) {
+                beforeCards++;
+                watch();
+                audio.tick(run);
+                return;
+            }
+            beforeCards = 0;
+            // What was pressed before the cards came must not go off after them, a satchel least of all.
+            kept = 0;
             services.screens().push(new LevelUpScreen(services, this));
             return;
         }
+        beforeCards = 0;
         if (lostFocus) {
             lostFocus = false;
             open(new PauseScreen(services, this));
@@ -247,8 +265,10 @@ public final class PlayScreen implements Screen {
         services.screens().report(e);
     }
 
-    private void end() {
-        if (run.phase() == RunPhase.FAILED && sinceEnd++ < LAST_LOOK) {
+    private void end(InputState in) {
+        boolean won = run.phase() == RunPhase.EXTRACTED;
+        boolean skipped = won && sinceEnd >= WIN_SKIP && in.fresh() != 0;
+        if (!skipped && sinceEnd++ < (won ? WIN_LOOK : run.phase() == RunPhase.FAILED ? LAST_LOOK : 0)) {
             watch();
             return;
         }
@@ -294,6 +314,9 @@ public final class PlayScreen implements Screen {
             hud.draw(c);
         } else if (run.phase() == RunPhase.FAILED) {
             c.dim(Palette.INK[0], Math.min(0.8f, sinceEnd / (float) LAST_LOOK));
+        } else if (run.phase() == RunPhase.EXTRACTED && services.screens().top() == this) {
+            // Above the tower, which stands in the middle now.
+            c.labelCentered("Contract fulfilled", c.w() / 2f, c.w() < 400 ? 6 : 14, Palette.EMBER[5], 2);
         }
     }
 

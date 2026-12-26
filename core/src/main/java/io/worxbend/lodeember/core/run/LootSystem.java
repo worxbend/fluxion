@@ -105,6 +105,7 @@ final class LootSystem implements Loot, BagView {
 
     @Override
     public void mined(Yield yield, Method method, float x, float y) {
+        run.veins().mined(yield, x, y);
         float bonus = run.stats().get(Stat.ORE_YIELD);
         for (int m = 0; m < yield.cells.length; m++) {
             int cells = yield.cells[m];
@@ -184,8 +185,8 @@ final class LootSystem implements Loot, BagView {
             float y = run.player().body().centerY();
             count(Method.MELTED, fits, x, y);
             // The yield bonus comes on top of what was asked for, so the caller's books still balance.
-            put(resourceId, collect(resourceId, Math.round(UNIT * fits * (run.stats().get(Stat.ORE_YIELD) - 1))));
-            run.events().emit(new GameEvent.PickedUp(resourceId, fits, x, y));
+            int more = put(resourceId, collect(resourceId, Math.round(UNIT * fits * (run.stats().get(Stat.ORE_YIELD) - 1))));
+            run.events().emit(new GameEvent.PickedUp(resourceId, fits + more, x, y));
         }
         return fits;
     }
