@@ -82,7 +82,7 @@ final class Guide {
                 () -> home() && run.phase() == RunPhase.SURGE || run.phase() == RunPhase.SIEGE, () -> null);
         after("Start the Ascender", "{INTERACT} at the tall machine on the right. It needs time to charge",
                 () -> run.phase() == RunPhase.SIEGE, () -> prop("prop.ascender"));
-        after("Hold the base", "They come in three waves. Stay between the walls until the Ascender is ready",
+        after("Hold the base", "They come in three waves. Stay at the base until the Ascender is ready",
                 () -> run.phase() == RunPhase.SIEGE && run.siegeLeft() == 0, () -> null);
         after("Board it", "{INTERACT} at the Ascender. Everything in your bag comes along", () -> run.phase().ended(),
                 () -> prop("prop.ascender"));

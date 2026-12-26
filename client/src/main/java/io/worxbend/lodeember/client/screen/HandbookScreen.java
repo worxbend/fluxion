@@ -44,7 +44,9 @@ final class HandbookScreen extends UiScreen {
                 new Entry(Glyph.SEAL, "Get out", "Start the Ascender at the base, hold out while it charges, then board it. Only that pays the "
                         + "reward and the Seals that raise your Hearth."),
                 new Entry(Glyph.CLOCK, "One more vein?", "Later contracts have a side job: a little of another ore for three quarters more pay. "
-                        + "Nobody makes you stay for it."))),
+                        + "Nobody makes you stay for it."),
+                new Entry(Glyph.CACHE, "Caches and shrines", "A cache gives one of three things: ore, an upgrade or a rest. Opening it is loud. "
+                        + "A shrine gives a good upgrade, once its guardian is dead or far away."))),
         SURVIVE("Staying alive", List.of(
                 new Entry(Glyph.HEART, "Catch your breath", "Four seconds without a scratch, and health comes back up to one half. Break away before "
                         + "you are nearly dead."),
@@ -70,7 +72,11 @@ final class HandbookScreen extends UiScreen {
                 new Entry(Glyph.TARGET, "msn.crucible", "The Pour", "Fill the crucible with molten gold: melt a vein, take it up with the siphon, pour it in, for "
                         + "up to half more pay. Solid gold can be thrown in too, but fills half as much and adds nothing."),
                 new Entry(Glyph.TARGET, "msn.queen", "Quench the Mother", "The last one, at the bottom. Water cracks her armour for some seconds: shoot then."),
-                new Entry(Glyph.SEAL, "Seals and tiers", "Contracts pay Seals. Seals raise the Hearth, and the Hearth opens deeper contracts, which pay more."))),
+                new Entry(Glyph.SEAL, "Seals and tiers", "Contracts pay Seals. Seals raise the Hearth, and the Hearth opens deeper contracts, which pay more."),
+                new Entry(Glyph.BURNING, "Conditions", "Some contracts have one: more gas, more water, richer veins, a broken network. The card says what "
+                        + "changes, and the pay follows."),
+                new Entry(Glyph.CHECK, "Commissions", "The guild has three wishes at a time, on a tab of the contract board. Each pays once. The pause "
+                        + "menu shows how far you are."))),
         TOOLS("Tools and building", List.of(
                 new Entry(Glyph.CLOCK, "tool.drill", "Drill", "{DRILL}. Needs no fuel. Harder rock takes longer; the Workshop makes it stronger."),
                 new Entry(Glyph.CLOCK, "tool.satchel", "Satchel Charge", "{UTILITY} throws a charge that sticks, once more sets it off. Get behind rock first."),

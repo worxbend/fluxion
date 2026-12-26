@@ -36,7 +36,12 @@ final class PlayScenarios {
 
     /** @param resource the ore of a haul, or null for the first the tier offers */
     static Scenario contract(String name, String contract, int tier, String resource) {
-        RunSpec spec = switch (contract) {
+        return contract(name, contract, tier, resource, null);
+    }
+
+    /** @param condition see {@link io.worxbend.lodeember.core.meta.Conditions}, or null */
+    static Scenario contract(String name, String contract, int tier, String resource, String condition) {
+        RunSpec plain = switch (contract) {
             case "msn.first" -> RunSpec.first(1);
             case "msn.crucible" -> new RunSpec(1, contract, tier, "res.gold", ContractTypes.crucibleCells(tier), 1, false);
             case "msn.boilers" -> new RunSpec(1, contract, tier, "res.coal", 3, 1, false);
@@ -47,6 +52,7 @@ final class PlayScenarios {
                 yield new RunSpec(1, contract, tier, q.resourceId(), q.units(), 1, false);
             }
         };
+        RunSpec spec = condition == null ? plain : plain.withCondition(condition);
         return Scenario.named(name, "Plays " + ContractTypes.ALL.get(spec.contractId()).name() + ", tier " + tier + ", from start to end")
                 .withSpec(spec).withProfile(profile(tier)).withSetup(Miner::pickCards).withScript(new Miner());
     }

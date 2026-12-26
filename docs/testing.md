@@ -7,7 +7,7 @@ Unit tests say whether rules hold. This says whether the game is any good: play 
 | Question | Tool |
 |---|---|
 | Does a rule hold? | JUnit, `scripts/check.sh` |
-| Is it too hard, too empty, too short? | `scripts/bench.sh 31 4 "msn.haul 1 0"`: the bot plays whole contracts without a window and reports deaths, damage by cause, kills by kind, enemies in view and the longest calm. Compare the same seeds before and after |
+| Is it too hard, too empty, too short? | `scripts/bench.sh 31 4 "msn.haul 1 0"`: the bot plays whole contracts without a window and reports deaths, damage by cause, kills by kind, enemies in view and the longest calm. Compare the same seeds before and after. A condition may follow: `"msn.haul 1 0 cond.hunted"` |
 | How does a prepared situation look? | `scripts/capture.sh --scenario NAME --screenshot FILE` |
 | What happens when I do this? Is it clear, fair, fun? | `scripts/play.py step` |
 | Do real keys, mouse, window and graphics card work? Is it fast? | `scripts/play.py live` |

@@ -410,7 +410,7 @@ final class BuildingScreen extends UiScreen {
         }
         c.text(PixelFont.fit(def.about(), W - 20), left + 10, top + 28, Palette.BONE[3]);
         if (def.id().equals("bld.hearth")) {
-            c.textRight(profile().seals() + " Seals", left + W - 10, top + height - 16, Palette.BRASS[4]);
+            c.textRight((profile().seals() == 1 ? "1 Seal" : profile().seals() + " Seals"), left + W - 10, top + height - 16, Palette.BRASS[4]);
         }
         // With large text there is room for one of the two: the details name what the Vault has of each price.
         boolean wide = left > 200;

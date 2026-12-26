@@ -44,7 +44,7 @@ final class ContractCard implements Disposable {
     static String objective(RunSpec spec) {
         return switch (spec.contractId()) {
             case "msn.haul" -> "Bring together " + spec.target() + " " + name(spec.resourceId());
-            case "msn.crucible" -> "Pour " + spec.target() + " cells of molten gold into the crucible";
+            case "msn.crucible" -> "Fill the crucible with " + spec.target() + " cells of gold. Molten pays up to half more";
             case "msn.boilers" -> "Restart " + spec.target() + " boilers with coal and water";
             default -> ContractTypes.ALL.get(spec.contractId()).about();
         };
@@ -187,7 +187,7 @@ final class ContractCard implements Disposable {
         }
         float foot = bottom - 25;
         c.fill(left, foot, inner, 1, Palette.BONE[2], 1);
-        pay(c, ContractTypes.reward(spec), "", left, foot + 4, 1);
+        pay(c, ContractTypes.reward(spec), "", left, foot + 4, 3);
         c.text("T" + spec.tier() + " " + work(spec), left, foot + 15, FAINT);
         seals(c, left + inner, foot + 15);
     }

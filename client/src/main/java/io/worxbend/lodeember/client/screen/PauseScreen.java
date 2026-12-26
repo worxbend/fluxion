@@ -5,7 +5,9 @@ import io.worxbend.lodeember.client.gfx.Canvas;
 import io.worxbend.lodeember.client.gfx.Palette;
 import io.worxbend.lodeember.client.gfx.PixelFont;
 import io.worxbend.lodeember.core.api.Command;
+import io.worxbend.lodeember.core.api.CommissionView;
 import io.worxbend.lodeember.core.api.Run;
+import io.worxbend.lodeember.core.meta.Commissions;
 import io.worxbend.lodeember.core.meta.Resources;
 import io.worxbend.lodeember.core.meta.UpgradeDef;
 import io.worxbend.lodeember.core.meta.Upgrades;
@@ -81,7 +83,26 @@ public final class PauseScreen extends UiScreen {
         int columns = owned.size() > 9 || c.h() < 220 && owned.size() > 5 ? 2 : 1;
         int rows = (owned.size() + columns - 1) / columns;
         int h = Math.max(1, rows) * 20 + 26;
-        int top = Math.max(10, (c.h() - h) / 2);
+        // What the guild would like stands below the upgrades, if there is room.
+        List<CommissionView> jobs = run.commissions();
+        List<List<String>> tasks = jobs.stream().map(j -> PixelFont.wrap(Commissions.ALL.get(j.id()).about(), w - 46)).toList();
+        int tall = tasks.stream().mapToInt(t -> t.size() * 10 + 2).sum() + 10;
+        int below = jobs.isEmpty() || h + tall + 24 > c.h() ? 0 : tall + 4;
+        int top = Math.max(10, (c.h() - h - below) / 2);
+        if (below > 0) {
+            c.panel(left, top + h + 4, w, tall);
+            int y = top + h + 10;
+            for (int i = 0; i < jobs.size(); i++) {
+                CommissionView j = jobs.get(i);
+                int rgb = j.finished() ? Palette.FUNGUS[4] : Palette.BONE[4];
+                c.textRight(j.finished() ? "Done" : j.target() > 1 ? j.done() + "/" + j.target() : "", left + w - 8, y, rgb);
+                for (String line : tasks.get(i)) {
+                    c.text(line, left + 8, y, rgb);
+                    y += 10;
+                }
+                y += 2;
+            }
+        }
         c.panel(left, top, w, h);
         c.text("Level " + run.level(), left + 8, top + 8, Palette.BRASS[4]);
         c.textRight("Seed " + run.spec().seed(), left + w - 8, top + 8, Palette.BONE[3]);

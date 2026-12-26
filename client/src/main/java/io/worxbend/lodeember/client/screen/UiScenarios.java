@@ -12,6 +12,7 @@ import io.worxbend.lodeember.core.api.Channel;
 import io.worxbend.lodeember.core.api.Cost;
 import io.worxbend.lodeember.core.api.Damage;
 import io.worxbend.lodeember.core.api.DirectorView;
+import io.worxbend.lodeember.core.api.CommissionView;
 import io.worxbend.lodeember.core.api.EnemyView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.GateView;
@@ -415,7 +416,11 @@ public final class UiScenarios {
             case "ui-levelup-overclocks" -> s.with("offer", List.of(new Card("up.oc_rivet", 1), new Card("up.oc_scatter", 1), new Card("up.combustor", 2)))
                     .with("stats", new Ranks(real.stats(), Map.of("up.oc_mortar", 1, "up.oc_flamer", 1, "up.oc_cryo", 1, "up.oc_arc", 1, "up.oc_rivet", 1,
                             "up.combustor", 1)));
-            case "ui-pause" -> top = p -> new PauseScreen(services, p);
+            case "ui-pause" -> {
+                s.with("commissions", List.of(new CommissionView("com.caches", "A nose for chests", 1, 3, false),
+                        new CommissionView("com.shrine", "Old faith", 1, 1, true), new CommissionView("com.unhurt", "Steady hands", 0, 1, false)));
+                top = p -> new PauseScreen(services, p);
+            }
             case "ui-leave" -> {
                 s.with("crate", Map.of("res.iron", 60));
                 top = p -> new ConfirmScreen(services, "Leave now?", PauseScreen.loss(p.run()), "Leave", () -> { });

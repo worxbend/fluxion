@@ -26,15 +26,21 @@ final class MinerBench {
         long first = Long.parseLong(args[2]);
         for (long seed = first; seed < first + Integer.parseInt(args[3]); seed++) {
             long start = System.nanoTime();
-            Result r = play(args[0], tier, null, seed, Float.parseFloat(args[4]), args.length > 5);
-            System.out.printf("%s T%d seed %d: %s after %.1f min, hurt %.0f, kills %d, level %d, %s, killed %s, %s %s (%.0f s)%n", args[0], tier, seed, r.end,
+            // "cond.broken_gates" as the sixth argument sets a condition; any further word makes the run talk.
+            String condition = args.length > 5 && args[5].startsWith("cond.") ? args[5] : null;
+            Result r = play(args[0], tier, condition, seed, Float.parseFloat(args[4]), args.length > (condition == null ? 5 : 6));
+            System.out.printf("%s T%d seed %d: %s after %.1f min, hurt %.0f, kills %d, level %d, %s, killed %s, %s %s (%.0f s)%n", condition == null ? args[0] : args[0] + "+" + condition.substring(5),
+                    tier, seed, r.end,
                     r.minutes, r.hurt, r.kills, r.level, r.feel, r.killed, r.marks, r.where, (System.nanoTime() - start) / 1e9);
         }
     }
 
-    /** @param aid health given back per second, 0 for an honest run */
-    static Result play(String contract, int tier, String resource, long seed, float aid, boolean talk) {
-        try (Expedition run = PlayScenarios.contract("bench", contract, tier, resource).start(seed)) {
+    /**
+     * @param condition of the contract, or null
+     * @param aid health given back per second, 0 for an honest run
+     */
+    static Result play(String contract, int tier, String condition, long seed, float aid, boolean talk) {
+        try (Expedition run = PlayScenarios.contract("bench", contract, tier, null, condition).start(seed)) {
             Miner miner = new Miner();
             Map<String, Float> marks = new TreeMap<>();
             Map<String, Float> hurt = new HashMap<>();
