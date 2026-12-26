@@ -59,6 +59,12 @@ Files are in `captures/play/NAME`: `shots/`, `orders.jsonl` (what replay repeats
   haul 2 (2); tier 4 haul 1 (1), queen 0 (0). In all 27 of 40 against 26.
 - Every condition, seeds 101 to 103, tier 2 haul (gassy: tier 1; broken network: tiers 2 and 3): 21 of 21. This shows that
   none locks a run, not that they are balanced.
+- After chains, cleared veins, tasks, feats, changed layers, overtime and the Glutton, seeds 121 to 124, no aid: every
+  contract of tiers 1 to 3 won 4 of 4 except haul 3 (3 of 4), tier 4 haul 4, queen 2. That is 27 of 28 below tier 4, so
+  health and damage of tiers 2 to 4 went up (`Swarm.TIER_HEALTH`, `TIER_DAMAGE`). Afterwards on fresh seeds 131 to 134:
+  tier 2 boilers 2, crucible 3, haul 4; tier 3 boilers 2, haul 3; tier 4 haul 4. The queen was not run again.
+- A bot run that never ends is usually the bot out of the besieged base, where the charge stands still, or a hand of
+  cards nobody takes. `Miner.pickCards` hears every hand; use it for every new scripted run.
 - Reference before that, December 2026, seeds 81 to 84 (not used for tuning), no aid, wins of 4: first contract 4; tier 1 boilers 3,
   haul 2; tier 2 boilers 4, crucible 4, haul 3; tier 3 boilers 3, haul 2; tier 4 haul 1, queen 0. The bot hardly dodges,
   wades through fire and stands inside the queen, so tier 4 needs a judgement by a person. Four worlds are few: a

@@ -452,6 +452,8 @@ No information is carried by colour alone. Even with flash reduction off, no ful
 | `sfx.drill_idle_loop` / `sfx.drill_bite_loop` | O(saw 92) LP(900) with 23 Hz tremolo / same + N BP(by rock: loam 500, stone 1500, ice 2600, quartz 2900; the last two quieter; 3), drive 2 |
 | `sfx.ore_chip`* (`pick_stone`) | N BP(2600,4) e(.001,.05) x.9 + O(sine 1870) e(.001,.05) x.25 + O(tri 240>110/.05) e(.001,.08) x.7 |
 | `sfx.cache_open` | O(saw 90>160/.25) LP(500>1100) + clank @.24 + bells D5, A5 @.32, .4, rev(.25) |
+| `sfx.glutton_chew` / `sfx.glutton_die` | the Glutton at its meal, and its belly bursting; see `SoundTable` |
+| `sfx.bell_toll` / `sfx.shift_done` | the bell that starts an overtime shift, and its end; see `SoundTable` |
 | `sfx.commission` | bells A4, D5, A5 @0, .1, .2 + clank @.34, rev(.3) |
 | `sfx.pickup`* | O(tri A5) e(.002,.2) + O(tri E6) @.055; combo raises along D dorian, up to 8 steps |
 | `sfx.glimmer` | O(sine 1760>2100/.05) e(.001,.06), quiet; same rising scale |

@@ -466,7 +466,11 @@ public final class RunAudio {
         }
         String wish;
         int layers;
-        if (run.phase() == RunPhase.SIEGE) {
+        if (run.phase() == RunPhase.SIEGE && run.siegeLeft() == 0) {
+            // The charge is up and nobody new comes: a breath before the bell or the way home.
+            wish = "mus.base";
+            layers = 1;
+        } else if (run.phase() == RunPhase.SIEGE) {
             wish = "mus.siege";
             layers = 3;
         } else if (boss) {

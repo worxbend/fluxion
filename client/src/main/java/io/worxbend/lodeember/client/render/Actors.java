@@ -183,6 +183,8 @@ final class Actors {
                     out.add(x, y, fuse ? 34 : 20, Palette.EMBER[4], fuse && bright ? 0.7f : 0.3f, fuse ? 0.8f : 0.45f);
                 }
             }
+            // What it has eaten shows through its belly.
+            case "enm.glutton" -> out.add(x, y, 22, Palette.BRASS[5], 0.3f, 0.6f);
             case "enm.magmaw" -> {
                 if (e.variant() == 0) {
                     out.add(x, y, 28, Palette.EMBER[4], 0.35f, 0.7f);
