@@ -357,7 +357,8 @@ class BehaviourTest {
             assertEquals(java.util.Set.of("chew", "run", "pant"), seen);
             assertEquals(1, called[0]);
             assertEquals(0, c.swarm.living().size());
-            assertEquals(0, c.units(), "it owes nothing");
+            // Six seconds of chewing, then a unit every 1.5 s, and nothing else.
+            assertEquals(spilt(22), c.units(), 1, "what it lost on its way");
         }
     }
 
@@ -423,5 +424,24 @@ class BehaviourTest {
         org.junit.jupiter.api.Assertions.assertArrayEquals(new int[] {9, 30, 0}, robbed(1, true, "res.iron"));
         org.junit.jupiter.api.Assertions.assertArrayEquals(new int[] {9, 30, 60}, robbed(2, true, "res.gold"));
         org.junit.jupiter.api.Assertions.assertArrayEquals(new int[] {12, 15, 0}, robbed(4, false, "res.ember"));
+    }
+
+    private static int spilt(float seconds) {
+        return Math.min(Glutton.hoard(1), (int) (seconds / Glutton.SPILL_EVERY));
+    }
+
+    @Test
+    void glutton_loses_ore_on_the_run_and_holds_that_much_less() {
+        try (Cave c = new Cave()) {
+            c.fill(740, Cave.FLOOR - 40, 240, 40, Mat.AIR);
+            Enemy e = c.spawn("enm.glutton", 480, Cave.FLOOR);
+            c.run.player().teleport(440, Cave.FLOOR);
+            c.ticks(4 * 60);
+            assertEquals("run", e.anim().equals("pant") ? "run" : e.anim());
+            assertEquals(2, lying(c, "res.iron"), "two in four seconds");
+            c.hit(e, 100_000, Damage.Kind.BULLET);
+            int shaken = Glutton.SHAKE_UNITS * (int) (e.maxHealth / Glutton.SHAKE_DAMAGE);
+            assertEquals(18, lying(c, "res.iron") - shaken, "the same in all");
+        }
     }
 }

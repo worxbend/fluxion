@@ -47,7 +47,7 @@ class MotherFurnaceTest {
             assertTrue(c.run.terrain().isFree(352, 440, 8, 100));
             MotherFurnace m = wake(c);
             assertNotNull(m);
-            assertEquals(6000, m.health);
+            assertEquals(4800, m.health);
             assertFalse(c.run.terrain().isFree(352, 440, 8, 100), "sealed");
             c.safeTicks(60);
             assertEquals(1, c.swarm.living().size());
@@ -100,11 +100,11 @@ class MotherFurnaceTest {
         try (Cave c = cave()) {
             MotherFurnace m = wake(c);
             int venting = 0;
-            for (int i = 0; i < 32 * 60; i++) {
+            for (int i = 0; i < 31 * 60; i++) {
                 c.safeTicks(1);
                 venting += m.variant() == 2 ? 1 : 0;
             }
-            assertEquals(300, venting, 15);
+            assertEquals(420, venting, 15);
         }
     }
 

@@ -1,6 +1,7 @@
 package io.worxbend.lodeember.core.enemy;
 
 import io.worxbend.lodeember.core.api.Director;
+import io.worxbend.lodeember.core.api.EnemyView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.RunContext;
 import io.worxbend.lodeember.core.meta.Conditions;
@@ -46,14 +47,19 @@ public final class SwarmDirector implements Director {
     private static final int[] HEAVY_SHARE = {0, 65, 45, 45, 45};
     private static final float GENTLE = 0.6f;
     private static final float[] HAZARD = {1, 1, 1.25f, 1.5f};
+    /** Share of the points while the player fights the queen: that fight is about her. */
+    private static final float QUEEN_SHARE = 0.5f;
+    private static final float QUEEN_NEAR = 400;
+    private static final int QUEEN_LOOK = 30;
     private static final float MERCY = 10;
     private static final float MERCY_EVERY = 90;
     private static final float[] ELITE_MINUTES = {4, 8, 12};
     private static final float[] HUNTED_MINUTES = {1.5f, 3, 5, 7, 9};
     /** Seconds to save up for a whole pack before a smaller one has to do. */
     private static final float PATIENCE = 8;
-    /** Waves have a theme from this minute on, every second one, and say so this many seconds ahead. */
-    private static final float THEMES = 2;
+    /** Waves have a theme from this minute on and say so this many seconds ahead. In tier 1 only every second one has. */
+    private static final float THEMES = 1;
+    private static final float THEMES_FIRST_TIER = 2;
     private static final float NOTICE = 5;
     /** So long in a layer brings those who live there, whatever the minute; but nobody from the first layer before minute 1. */
     private static final float AT_HOME = 45;
@@ -63,7 +69,7 @@ public final class SwarmDirector implements Director {
     private static final String ELITE = "enm.lodeback";
     private static final String PRIZE = "enm.glutton";
     /** Minutes between which a glutton comes: the first, the first of the first expedition, and the second. */
-    private static final float[][] PRIZE_MINUTES = {{1.5f, 3.5f}, {1, 1.5f}, {7, 9}};
+    private static final float[][] PRIZE_MINUTES = {{1.5f, 3.5f}, {1, 1.5f}, {4, 5.5f}};
     private static final int PRIZE_MIN = 150;
     private static final int PRIZE_MAX = 230;
     /** Tries, one a second, to find it a place in reach before any place will do. */
@@ -131,6 +137,8 @@ public final class SwarmDirector implements Director {
     private float wait;
     private float mercy;
     private float mercyWait;
+    /** The player is in the arena of the living queen, or close to her. */
+    private boolean queen;
     private int elites;
     private final Rng prizes;
     /** Minutes at which gluttons come, how many have been, and tries for the next one. */
@@ -177,6 +185,9 @@ public final class SwarmDirector implements Director {
             return;
         }
         mercy();
+        if (ctx.tick() % QUEEN_LOOK == 0) {
+            queen = facesQueen(swarm);
+        }
         earn(swarm.takeRefund());
         rest = Math.max(0, rest - RunContext.DT);
         if (rest == 0) {
@@ -184,6 +195,16 @@ public final class SwarmDirector implements Director {
             elite(swarm);
             prize(swarm);
         }
+    }
+
+    private boolean facesQueen(Swarm swarm) {
+        Body p = ctx.player().body();
+        for (EnemyView e : swarm.living()) {
+            if (e instanceof MotherFurnace m && !m.dying()) {
+                return m.inArena(p) || m.distance(p.centerX(), p.centerY()) <= QUEEN_NEAR;
+            }
+        }
+        return false;
     }
 
     private void announce() {
@@ -226,10 +247,12 @@ public final class SwarmDirector implements Director {
             theme = null;
             wish = null;
         }
-        // The wave that this cycle ends in, by its number from the first after minute 2.
+        // The wave that this cycle ends in, counted from 0.
         boolean before = left <= NOTICE && left + RunContext.DT > NOTICE;
         int wave = (int) (cycle / CYCLE);
-        if (!before || ctx.spec().firstRun() || (wave * CYCLE + LULL + BUILD) / 60 < THEMES || wave % 2 == 0) {
+        boolean easy = ctx.spec().tier() == 1;
+        if (!before || ctx.spec().firstRun() || (wave * CYCLE + LULL + BUILD) / 60 < (easy ? THEMES_FIRST_TIER : THEMES)
+                || easy && wave % 2 == 0) {
             return;
         }
         // At home nothing would come of it.
@@ -271,7 +294,7 @@ public final class SwarmDirector implements Director {
             case FLIGHT -> perCycle * BUILD_SHARE / BUILD * FLIGHT_FACTOR;
             case SIEGE -> Math.max(SIEGE_FLOOR, perMinute() / 60 * SIEGE_FACTOR) * ACT[act] * (1 + OVERTIME * overtime);
             case SURGE -> perCycle * SURGE_SHARE / SURGE;
-            case CYCLE -> switch (beat()) {
+            case CYCLE -> (queen ? QUEEN_SHARE : 1) * switch (beat()) {
                 case LULL -> perCycle * LULL_SHARE / LULL;
                 case BUILD -> perCycle * BUILD_SHARE / BUILD;
                 default -> perCycle * SURGE_SHARE / SURGE;
@@ -481,7 +504,7 @@ public final class SwarmDirector implements Director {
         h = h * 31 + (wish == null ? 0 : wish.id().hashCode());
         h = h * 31 + (line == null ? 0 : line.hashCode() + Float.floatToIntBits(lineWait));
         h = h * 31 + (theme == null ? 0 : theme.notice().hashCode());
-        for (int n : new int[] {pack, part, misses, elites, spent, giant ? 1 : 0, opening ? 1 : 0, prizesSent, prizeTries,
+        for (int n : new int[] {pack, part, misses, elites, spent, giant ? 1 : 0, opening ? 1 : 0, queen ? 1 : 0, prizesSent, prizeTries,
                 ((Swarm) ctx.swarm()).hiddenState()}) {
             h = h * 31 + n;
         }

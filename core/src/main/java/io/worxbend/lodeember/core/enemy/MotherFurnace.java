@@ -31,8 +31,8 @@ final class MotherFurnace extends Enemy {
     private static final int QUENCH_CELLS = 200;
     /** Hits of the cryo lance, ten a second, that make three seconds. */
     private static final int COLD_HITS = 30;
-    private static final float VENT_EVERY = 25;
-    private static final float VENT = 5;
+    private static final float VENT_EVERY = 22;
+    private static final float VENT = 7;
     private static final float LOB_EVERY = 4;
     private static final float LOB_SPEED = 260;
     private static final float LOB_GRAVITY = 0.7f;
@@ -655,6 +655,10 @@ final class MotherFurnace extends Enemy {
             debris.spark(quenched > 0 ? 0x9fd6f4ff : 0xffa040ff, body.centerX() + swarm.rng.range(-24, 24), body.centerY(),
                     swarm.rng.range(-90, 90), swarm.rng.range(-140, 0), 26);
         }
+    }
+
+    boolean inArena(Body b) {
+        return Math.abs(b.centerX() - arena.x()) <= arena.w() / 2f && b.footY() <= arena.y() + 8 && b.footY() >= arena.y() - arena.h();
     }
 
     int phase() {
