@@ -3,7 +3,9 @@ package io.worxbend.lodeember.core.scenario;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.gen.Place;
+import io.worxbend.lodeember.core.gen.Variants.Variant;
 import io.worxbend.lodeember.core.util.Registry;
+import java.util.Locale;
 import java.util.function.Predicate;
 
 /** Views of the generated world. Owned by the world workstream. */
@@ -19,6 +21,12 @@ final class WorldScenarios {
             int t = tier;
             all.add(at("shrine" + tier, "At the shrine of layer " + tier, p -> p.type() == Place.Type.SHRINE && p.tier() == t, 0, 5));
         }
+        for (Variant v : Variant.values()) {
+            if (v != Variant.PLAIN) {
+                all.add(at("layer_" + v.name().toLowerCase(Locale.ROOT), "At the first gate of the " + v.title,
+                        gate("gate.t" + v.tier + "_a"), 0, 0).withSpec(changed(v)));
+            }
+        }
         all.add(at("ember_lake", "Between a closed lake and the ember below it",
                 p -> p.type() == Place.Type.WATER_POCKET && p.ref().equals("mat.water"), 0, 0));
         all.add(at("crucible_hall", "The hall of The Pour", p -> p.type() == Place.Type.CRUCIBLE, 60, 0)
@@ -27,6 +35,11 @@ final class WorldScenarios {
                 .withSpec(new RunSpec(1, "msn.boilers", 1, "res.coal", 3, 1, false)));
         all.add(at("arena", "Under the dome of the Mother Furnace", p -> p.type() == Place.Type.BOSS_ARENA, -50, 0)
                 .withSpec(new RunSpec(1, "msn.queen", 4, "res.heartstone", 1, 1, false)));
+    }
+
+    /** Scenarios start from seed 1, unless told otherwise: with that one it has to be changed. */
+    private static RunSpec changed(Variant v) {
+        return new RunSpec(1, "msn.haul", v.tier, v.tier < 3 ? "res.iron" : "res.gold", 60, 1, false);
     }
 
     private static Predicate<Place> gate(String id) {

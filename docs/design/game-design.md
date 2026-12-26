@@ -160,6 +160,17 @@ These also interlock across depths: T2 blastspar opens T3 quartz, T3 rimeglass a
 | T3 | 42% | chilling water, slick ice, icicles that fall when shot or shaken (15 damage), deep drops | iron 16 x 420, gold 14 x 300, blastspar 8 x 360, rimeglass 20 x 400 |
 | T4 | 36% | lava lakes and falls, ambient fire, ember veins that ignite the player on touch | iron 14 x 420, gold 14 x 300, ember 20 x 320 |
 
+**Changed layers.** A layer is not always its usual self. Drawn from the seed of the contract alone (`Variants.of`), so the contract card, the map and the loading world agree: the contract's own layer is changed with 70%, every other with 50%, and none on the first expedition. Depths, rooms, ore, gates and enemies stay the same.
+
+| Tier | Changed layer | Rock | Pools and the rest | Look |
+|---|---|---|---|---|
+| T1 | Dust Galleries | sandstone and stone, about 17% loose sand and gravel behind a 3 px crust, 40 px off the route and away from rooms; no roots | as usual | pale ochre |
+| T2 | Blackdamp Works | mostly stone | 11 oil and 11 gas pools (7 and 5), water in place of acid, up to 7 more coal veins | grey-green |
+| T3 | Drowned Halls | stone with more quartz, no ice, no falling icicles | 28 scattered waters (14) | deep teal |
+| T4 | Glass Deep | obsidian from noise 0.35 (0.52): nearly twice as much | 11 scattered lavas (22), 10 small waters | violet black |
+
+The first step into a changed layer says what it is.
+
 Generation guarantees (checked by tests over many seeds):
 
 - One open main route from the shaft mouth (x = 1290, 26 px wide, just outside the base) to the bottom of T4, at least 20 px wide, never blocked by liquid deeper than 60 px in T1 to T3. In T4 it may cross lava but always with a dry line reachable by a full jetpack tank.

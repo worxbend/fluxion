@@ -5,6 +5,7 @@ import io.worxbend.lodeember.core.cell.CellWorld;
 import io.worxbend.lodeember.core.cell.Kind;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.cell.Materials;
+import io.worxbend.lodeember.core.gen.Variants.Variant;
 import io.worxbend.lodeember.core.util.Rng;
 import java.util.List;
 
@@ -45,12 +46,19 @@ final class Pools {
         }
         scatter(1, 60, 9, new Rule(Mat.WATER, 260, 2600, 24, 3));
         scatter(1, 90, 9, new Rule(Mat.METHANE, 60, 420, 13, 3));
-        scatter(2, 50, 7, new Rule(Mat.OIL, 260, 2600, 28, 3));
+        boolean damp = Variants.of(plan.spec, 2) == Variant.BLACKDAMP;
+        scatter(2, 50, damp ? 11 : 7, new Rule(Mat.OIL, 260, 2600, 28, 3));
         scatter(2, 50, 4, new Rule(Mat.WATER, 260, 2600, 28, 3));
-        scatter(2, 70, 8, new Rule(Mat.ACID, 70, 520, 14, 3));
-        scatter(2, 60, 5, new Rule(Mat.METHANE, 120, 1500, 22, 4));
-        scatter(3, 90, 14, new Rule(Mat.WATER, 300, 6000, 44, 4));
-        scatter(4, 140, 22, new Rule(Mat.LAVA, 200, 6000, 40, 4));
+        scatter(2, 70, 8, new Rule(damp ? Mat.WATER : Mat.ACID, 70, 520, 14, 3));
+        scatter(2, damp ? 90 : 60, damp ? 11 : 5, new Rule(Mat.METHANE, 120, 1500, 22, 4));
+        boolean drowned = Variants.of(plan.spec, 3) == Variant.DROWNED;
+        scatter(3, drowned ? 180 : 90, drowned ? 28 : 14, new Rule(Mat.WATER, 300, 6000, 44, 4));
+        if (Variants.of(plan.spec, 4) == Variant.GLASS) {
+            scatter(4, 140, 11, new Rule(Mat.LAVA, 200, 6000, 40, 4));
+            scatter(4, 90, 10, new Rule(Mat.WATER, 160, 1400, 22, 4));
+        } else {
+            scatter(4, 140, 22, new Rule(Mat.LAVA, 200, 6000, 40, 4));
+        }
     }
 
     /** Tries {@code tries} random spots of a layer until {@code wanted} pools hold. */

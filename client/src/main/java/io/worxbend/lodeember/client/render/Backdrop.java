@@ -4,6 +4,8 @@ import io.worxbend.lodeember.client.gfx.Canvas;
 import io.worxbend.lodeember.client.gfx.Palette;
 import io.worxbend.lodeember.client.sprite.TileNoise;
 import io.worxbend.lodeember.core.gen.Biomes;
+import io.worxbend.lodeember.core.gen.Variants.Variant;
+import java.util.Arrays;
 import java.util.stream.IntStream;
 
 /**
@@ -17,6 +19,8 @@ final class Backdrop {
     private static final int SPAN = 512;
     private static final int RIDGE = 1024;
     private static final int TIERS = 5;
+    /** The usual looks, then one for each {@link Variant}. */
+    private static final int WALLS = TIERS + Variant.values().length - 1;
     private static final int MIST = 0;
     private static final int BEAM = 1;
     private static final int FAR = 2;
@@ -34,6 +38,8 @@ final class Backdrop {
     private static Backdrop baked;
 
     private final int[][] wall;
+    /** What is different about each layer of the present world, by tier. */
+    private final Variant[] variants = new Variant[TIERS];
     private final byte[][] far;
     private final byte[][] near;
     /** Noise that tears holes into the wall, about -1 to 1 times 100. */
@@ -93,10 +99,11 @@ final class Backdrop {
         pines = from.pines;
         crack = from.crack;
         peakX = from.peakX;
+        Arrays.fill(variants, Variant.PLAIN);
     }
 
     private Backdrop() {
-        wall = new int[TIERS][];
+        wall = new int[WALLS][];
         far = new byte[TIERS][];
         near = new byte[TIERS][];
         torn = new byte[SPAN * SPAN];
@@ -105,11 +112,16 @@ final class Backdrop {
         hills = new int[RIDGE];
         pines = new int[RIDGE];
         crack = new int[90];
-        IntStream.range(0, TIERS * 3 + 1).parallel().forEach(job -> {
+        IntStream.range(0, TIERS * 3 + WALLS - TIERS + 1).parallel().forEach(job -> {
             if (job == TIERS * 3) {
                 for (int i = 0; i < torn.length; i++) {
                     torn[i] = (byte) Math.round(N.centred(i % SPAN, i / SPAN, 17, 15, 71) * 200);
                 }
+                return;
+            }
+            if (job > TIERS * 3) {
+                int v = job - TIERS * 3;
+                wall[TIERS + v - 1] = bakeWall(BiomeLook.of(0, Variant.values()[v]));
                 return;
             }
             int t = job / 3;
@@ -267,6 +279,14 @@ final class Backdrop {
 
     // ---- drawing
 
+    void variants(Variant[] now) {
+        System.arraycopy(now, 0, variants, 0, TIERS);
+    }
+
+    private int[] wall(int t) {
+        return wall[variants[t] == Variant.PLAIN ? t : TIERS + variants[t].ordinal() - 1];
+    }
+
     /**
      * @param nightfall 0 to 3, how far the evening has come
      * @param ablaze the mountain crack burns with full light
@@ -289,7 +309,7 @@ final class Backdrop {
         float down = y / (float) Canvas.H * steps;
         for (int k = 0; k < 2; k++) {
             float at = ((int) down + k) / steps;
-            BiomeLook look = BiomeLook.of(tier);
+            BiomeLook look = BiomeLook.of(tier, variants[tier]);
             int mist = look.mist(at);
             rowColor[MIST << 1 | k] = Palette.rgba(mist, 150);
             rowColor[BEAM << 1 | k] = Palette.rgba(Palette.mix(mist, tier == 4 ? 0xc8603c : 0xa8c4cc, 0.16f * (1 - at)), 165);
@@ -398,13 +418,13 @@ final class Backdrop {
         // Two layers fray into each other instead of meeting at a line.
         int t = frays && tear > frayAbove ? wallTier + 1 : wallTier;
         float hole = (open - 0.58f) * 2.4f + tear / 100f * 0.75f;
-        return hole < 0.08f || shallow ? Palette.rgba(wall[t][wallRow | wx & 255], 0) : through(x, wx, t, hole);
+        return hole < 0.08f || shallow ? Palette.rgba(wall(t)[wallRow | wx & 255], 0) : through(x, wx, t, hole);
     }
 
     /** What shows through a hole in the wall, and the thin edge of the hole. */
     private int through(int x, int wx, int t, float hole) {
         if (hole < 0.14f) {
-            return Palette.rgba(Palette.mix(wall[t][wallRow | wx & 255], BiomeLook.of(t).mistTop(), 0.3f), 20);
+            return Palette.rgba(Palette.mix(wall(t)[wallRow | wx & 255], BiomeLook.of(t, variants[t]).mistTop(), 0.3f), 20);
         }
         int kind = near[t][(row + top / 2 & 511) << 9 | x + left / 2 & 511];
         if (kind == MIST) {

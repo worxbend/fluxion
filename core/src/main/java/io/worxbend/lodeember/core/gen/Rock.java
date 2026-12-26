@@ -3,20 +3,30 @@ package io.worxbend.lodeember.core.gen;
 import io.worxbend.lodeember.core.cell.Cell;
 import io.worxbend.lodeember.core.cell.CellWorld;
 import io.worxbend.lodeember.core.cell.Mat;
+import io.worxbend.lodeember.core.gen.Variants.Variant;
 import io.worxbend.lodeember.core.util.Rng;
 import java.util.stream.IntStream;
 
 /** Step 2: turns the large shapes into cells, each layer with its own rock and its own kind of edge. */
 final class Rock {
+    /** Above this the noise makes a loose pocket: 15 to 20% of the rock. */
+    private static final float DUST_POCKETS = 0.2f;
+
     private final Caves caves;
     private final Noise a;
     private final Noise b;
     private final Noise c;
     private final long seed;
+    private final Plan plan;
+    private final Variant[] variants = new Variant[5];
     private final float[] surface = new float[CellWorld.DEFAULT_W];
 
-    Rock(Caves caves, long seed) {
+    Rock(Caves caves, Plan plan, long seed) {
         this.caves = caves;
+        this.plan = plan;
+        for (int tier = 0; tier < variants.length; tier++) {
+            variants[tier] = Variants.of(plan.spec, tier);
+        }
         this.seed = seed;
         a = new Noise(Rng.mix(seed ^ 0x20C1));
         b = new Noise(Rng.mix(seed ^ 0x20C2));
@@ -92,6 +102,43 @@ final class Rock {
 
     /** The rock of a layer, {@code d} px behind a wall. */
     int host(int tier, int x, int y, float d) {
+        // The mountain and the ground below the base stay what they are.
+        return variants[tier] == Variant.PLAIN || y < 500 ? plain(tier, x, y, d) : switch (variants[tier]) {
+            case DUST -> dust(x, y, d);
+            // The same beds, but mostly of stone.
+            case BLACKDAMP -> {
+                float bed = y + 16 * b.at(x / 170f, y / 260f);
+                if (d > 5 && c.fractal(x / 75f, y / 27f, 2) > 0.34f) {
+                    yield Mat.SAND;
+                }
+                yield a.at(x / 420f, bed / 17f) > -0.08f ? Mat.STONE : Mat.SANDSTONE;
+            }
+            case DROWNED -> Math.abs(c.fractal(x / 75f, y / 58f, 2)) < 0.045f || a.fractal(x / 95f, y / 62f, 3) < -0.3f
+                    ? Mat.QUARTZ : Mat.STONE;
+            default -> Math.abs(c.fractal(x / 64f, y / 100f, 2)) < 0.14f * b.at(x / 100f, y / 80f) || a.at(x / 90f, y / 55f) > 0.35f
+                    ? Mat.OBSIDIAN : Mat.BASALT;
+        };
+    }
+
+    private int dust(int x, int y, float d) {
+        float loose = c.fractal(x / 58f, y / 34f, 2);
+        if (d > 5 && loose > DUST_POCKETS && !plan.onRoute(x, y, 40) && !nearRoom(x, y)) {
+            return b.at(x / 70f, y / 44f) > 0.2f ? Mat.GRAVEL : Mat.SAND;
+        }
+        return a.fractal(x / 95f, y / 16f, 2) > 0.2f ? Mat.STONE : Mat.SANDSTONE;
+    }
+
+    /** What stands on or under a floor that was built must not be loose. */
+    private boolean nearRoom(int x, int y) {
+        for (Room r : plan.rooms) {
+            if (r.contains(x, y, r.shell() + 8)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int plain(int tier, int x, int y, float d) {
         return switch (tier) {
             case 1 -> {
                 float deep = Math.clamp((y - 448) / 1150f, 0, 1);

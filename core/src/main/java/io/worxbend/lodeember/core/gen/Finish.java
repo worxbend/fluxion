@@ -15,24 +15,24 @@ final class Finish {
     private Finish() {}
 
     /** Loose rock behind a cave wall gets a solid crust. Runs before the dressing, whose loose heaps lie on floors. */
-    static void crust(CellWorld world) {
+    static void crust(CellWorld world, BiomeDef b) {
         int[] cells = world.cells;
-        BiomeDef b = Biomes.TAR_HOLLOWS;
         int s = world.stride;
         IntStream.range(b.y0() - 40, b.y1() + 40).parallel().forEach(y -> {
             int row = world.idx(0, y);
             for (int i = row + Plan.SIDE; i < row + world.w - Plan.SIDE; i++) {
-                if ((cells[i] & Cell.MAT_MASK) != Mat.SAND) {
+                int mat = cells[i] & Cell.MAT_MASK;
+                if (mat != Mat.SAND && mat != Mat.GRAVEL) {
                     continue;
                 }
-                // Reads only what is not sand, so rows may run in any order.
+                // Reads only what is not loose rock, so rows may run in any order.
                 boolean edge = false;
                 for (int k = 1; k <= 3 && !edge; k++) {
                     edge = loose(cells[i - k]) || loose(cells[i + k]) || loose(cells[i + k * s]) || loose(cells[i - k * s])
                             || k < 3 && (loose(cells[i + k * s - k]) || loose(cells[i + k * s + k]));
                 }
                 if (edge) {
-                    cells[i] = cells[i] & ~Cell.MAT_MASK | Mat.SANDSTONE;
+                    cells[i] = cells[i] & ~Cell.MAT_MASK | (mat == Mat.SAND ? Mat.SANDSTONE : Mat.STONE);
                 }
             }
         });
@@ -160,6 +160,11 @@ final class Finish {
                 }
                 for (int side : around) {
                     int other = cells[i + side] & Cell.MAT_MASK;
+                    if (mat == Mat.EMBER && other == Mat.WATER) {
+                        // The ember gives way: a hole in the pool would let the water fall.
+                        cells[i] = cells[i] & ~Cell.MAT_MASK | Builder.wall(Biomes.at(y).tier());
+                        break;
+                    }
                     if (reacts(mat, other)) {
                         cells[i + side] = cells[i + side] & ~Cell.MAT_MASK
                                 | (mat == Mat.ACID ? Mat.QUARTZ : Materials.KIND[other] == Kind.SOLID

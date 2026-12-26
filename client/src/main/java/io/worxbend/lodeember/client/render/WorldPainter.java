@@ -9,6 +9,7 @@ import io.worxbend.lodeember.core.cell.CellWorld;
 import io.worxbend.lodeember.core.cell.Kind;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.cell.Materials;
+import io.worxbend.lodeember.core.gen.Variants;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
@@ -95,6 +96,11 @@ final class WorldPainter {
 
     /** What a frame looks like besides the cells. {@code eyeX, eyeY} is where Prospector's Eye looks from; see {@code eye}. */
     record Scene(int left, int top, int groundY, long tick, int nightfall, boolean ablaze, boolean eye, float eyeX, float eyeY) {}
+
+    /** What is different about each layer, by tier from 0. Without it all look as usual. */
+    void variants(Variants.Variant[] variants) {
+        backdrop.variants(variants);
+    }
 
     void paint(CellWorld world, LightGrid grid, Scene s, Settings settings) {
         if (surface == null) {

@@ -26,4 +26,9 @@ public interface Layout {
     default boolean inBase(float x, float y) {
         return Math.abs(x - baseX()) <= 210 && y <= groundY() + 8;
     }
+
+    /** What is different about a layer, by tier. */
+    default Variants.Variant variant(int tier) {
+        return Variants.Variant.PLAIN;
+    }
 }

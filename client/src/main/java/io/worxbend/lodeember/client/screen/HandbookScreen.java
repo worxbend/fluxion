@@ -75,6 +75,8 @@ final class HandbookScreen extends UiScreen {
                 new Entry(Glyph.SEAL, "Seals and tiers", "Contracts pay Seals. Seals raise the Hearth, and the Hearth opens deeper contracts, which pay more."),
                 new Entry(Glyph.BURNING, "Conditions", "Some contracts have one: more gas, more water, richer veins, a broken network. The card says what "
                         + "changes, and the pay follows."),
+                new Entry(Glyph.VEIN, "Changed layers", "A layer is not always the same: Dust Galleries have a loose roof, Blackdamp Works more gas "
+                        + "and oil, Drowned Halls more water, Glass Deep slow rock and less lava. The card and the map say so."),
                 new Entry(Glyph.CHECK, "Commissions", "The guild has three wishes at a time, on a tab of the contract board. Each pays once. The pause "
                         + "menu shows how far you are."))),
         TOOLS("Tools and building", List.of(

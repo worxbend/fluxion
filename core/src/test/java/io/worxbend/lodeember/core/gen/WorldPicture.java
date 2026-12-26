@@ -66,7 +66,7 @@ final class WorldPicture {
         List<String> repairs = new ArrayList<>();
         LayeredWorldGen.Attempt attempt = new LayeredWorldGen.Attempt(spec, seed, repairs, _ -> {});
         System.out.println((System.nanoTime() - start) / 1_000_000 + " ms\nrepairs " + repairs + "\nproblems " + attempt.problems);
-        WorldGen.Result made = new WorldGen.Result(attempt.world, new LayeredWorldGen.Surface(attempt.places), null);
+        WorldGen.Result made = new WorldGen.Result(attempt.world, new LayeredWorldGen.Surface(spec, attempt.places), null);
         for (int t = 1; t <= 4; t++) {
             BiomeDef b = Biomes.BY_TIER.get(t);
             System.out.printf("layer %d: open %.3f, liquid %.3f, lakes %s%n", t, share(made.world(), b, Kind.EMPTY, Kind.GAS),

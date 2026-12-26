@@ -73,7 +73,8 @@ final class WorldChecks {
                 long veins = of(places, Place.Type.VEIN).stream().filter(p -> p.tier() == t && p.ref().equals(id)).count();
                 assertTrue(veins >= v.count(), id + " veins in layer " + tier + ": " + veins);
                 int cells = Inspector.count(w, v.mat(), tier);
-                assertTrue(cells > v.count() * v.cells() * more * 0.85f && cells < veins * v.cells() * more * 1.2f, id + " cells: " + cells);
+                // Eight veins of 72 to 128% each fall short of 85% about once in 200 worlds.
+                assertTrue(cells > v.count() * v.cells() * more * 0.8f && cells < veins * v.cells() * more * 1.2f, id + " cells: " + cells);
             }
         }
         for (Place p : places) {
@@ -142,7 +143,11 @@ final class WorldChecks {
         assertTrue(Inspector.count(w, Mat.LAVA, 4) > 8000, "lava in layer 4");
         assertTrue(Inspector.count(w, Mat.OIL, 2) > 1500, "oil in layer 2");
         assertTrue(Inspector.count(w, Mat.METHANE, 2) > 2000, "gas in layer 2");
-        assertTrue(Inspector.count(w, Mat.ACID, 2) > 100, "acid in layer 2");
+        if (Variants.of(spec, 2) == Variants.Variant.BLACKDAMP) {
+            assertEquals(0, Inspector.count(w, Mat.ACID, 2), "acid in the Blackdamp Works");
+        } else {
+            assertTrue(Inspector.count(w, Mat.ACID, 2) > 100, "acid in layer 2");
+        }
     }
 
     private static void openShare(CellWorld w) {
