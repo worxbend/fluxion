@@ -1,8 +1,10 @@
 package io.worxbend.lodeember.client.screen;
 
+import com.badlogic.gdx.Input.Keys;
 import io.worxbend.lodeember.client.app.Screen;
 import io.worxbend.lodeember.client.app.Services;
 import io.worxbend.lodeember.client.gfx.Canvas;
+import io.worxbend.lodeember.client.input.Action;
 import io.worxbend.lodeember.client.input.InputState;
 import io.worxbend.lodeember.core.api.BagView;
 import io.worxbend.lodeember.core.api.Card;
@@ -67,6 +69,7 @@ public final class UiScenarios {
         SCREENS.put("ui-video", "Settings, video");
         SCREENS.put("ui-sound", "Settings, sound");
         SCREENS.put("ui-controls", "Settings, controls");
+        SCREENS.put("ui-key-taken", "A key that has a job already");
         SCREENS.put("ui-access", "Settings, accessibility");
         SCREENS.put("ui-hud", "The HUD with everything lit");
         SCREENS.put("ui-hurt", "Hits from three sides and two attacks from outside the picture");
@@ -142,6 +145,11 @@ public final class UiScenarios {
             case "ui-video" -> over(services, new SettingsScreen(services, "VIDEO"));
             case "ui-sound" -> over(services, new SettingsScreen(services, "SOUND"));
             case "ui-controls" -> over(services, new SettingsScreen(services, "CONTROLS"));
+            case "ui-key-taken" -> new Opening(services, new TitleScreen(services), () -> {
+                services.bindings().set(Action.JUMP, 1, Keys.D);
+                services.screens().push(new SettingsScreen(services, "CONTROLS"));
+                services.screens().push(new KeyTakenScreen(services, Action.RELOAD, 0, Keys.D, Action.RIGHT));
+            });
             case "ui-access" -> over(services, new SettingsScreen(services, "ACCESS"));
             default -> play(name, services, seed);
         };

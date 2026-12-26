@@ -22,6 +22,16 @@ final class Buttons {
         void draw(Canvas c, float x, float y, boolean focused);
     }
 
+    /** Takes a click or drag inside a button. */
+    interface Pointer {
+        /**
+         * @param x from the left edge of the button; while dragging it may lie outside
+         * @param first true for the click, false while the button is still held
+         * @return on the click: false if there is nothing at this place, so that the button acts as usual
+         */
+        boolean at(float x, boolean first);
+    }
+
     static final class Button {
         final String id;
         final int x;
@@ -39,6 +49,8 @@ final class Buttons {
         int hold;
         /** Left and right on this button change a value instead of moving on. */
         IntConsumer adjust;
+        /** Where on the button the mouse is matters. */
+        Pointer pointer;
 
         private Button(String id, int x, int y, int w, int h, Runnable action) {
             this.id = id;
@@ -69,6 +81,11 @@ final class Buttons {
             return this;
         }
 
+        Button pointer(Pointer p) {
+            pointer = p;
+            return this;
+        }
+
         /** No focus frame: the painter shows the focus itself. */
         Button plain() {
             framed = false;
@@ -87,6 +104,8 @@ final class Buttons {
     private int held;
     private boolean acted;
     private boolean scrolling;
+    /** The button a drag began on, or null. */
+    private String dragged;
     private int viewX;
     private int viewY;
     private int viewW;
@@ -235,6 +254,9 @@ final class Buttons {
         if (hover != null && moved && !first) {
             focus = hover.id;
         }
+        if (drag(in)) {
+            return;
+        }
         Button now = find(focus);
         int side = (in.pressed(Action.MENU_RIGHT) ? 1 : 0) - (in.pressed(Action.MENU_LEFT) ? 1 : 0);
         int down = (in.pressed(Action.MENU_DOWN) ? 1 : 0) - (in.pressed(Action.MENU_UP) ? 1 : 0);
@@ -254,11 +276,25 @@ final class Buttons {
         act(in, hover);
     }
 
+    /** A drag goes on until the button is let go, wherever the mouse is. True while it does. */
+    private boolean drag(InputState in) {
+        Button b = dragged == null ? null : find(dragged);
+        if (b == null || b.pointer == null || !in.mouseHeld()) {
+            dragged = null;
+            return false;
+        }
+        focus = dragged;
+        b.pointer.at(in.mouseX() - b.x, false);
+        return true;
+    }
+
     private void act(InputState in, Button hover) {
         Button now = find(focus);
         boolean mouse = hover != null && hover == now;
         if (now.hold == 0) {
-            if (in.pressed(Action.CONFIRM) || mouse && in.clicked()) {
+            if (mouse && in.clicked() && now.enabled && now.pointer != null && now.pointer.at(in.mouseX() - now.x, true)) {
+                dragged = now.id;
+            } else if (in.pressed(Action.CONFIRM) || mouse && in.clicked()) {
                 fire(now);
             }
             return;

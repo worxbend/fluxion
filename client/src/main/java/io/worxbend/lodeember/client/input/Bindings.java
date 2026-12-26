@@ -89,6 +89,38 @@ public final class Bindings {
         return found;
     }
 
+    /** The other actions of the same kind that a code already triggers. */
+    public List<Action> others(Action action, int code) {
+        List<Action> found = new ArrayList<>();
+        for (Action other : Action.values()) {
+            if (other != action && other.menu == action.menu && Arrays.stream(codes.get(other)).anyMatch(c -> c == code)) {
+                found.add(other);
+            }
+        }
+        return found;
+    }
+
+    /** False if a swap would leave the other action without any key. */
+    public boolean canSwap(Action action, int slot, Action other) {
+        return slot < codes.get(action).length || codes.get(other).length > 1;
+    }
+
+    /** Takes a code away from another action, which gets what was in the place before, if anything. */
+    public void swap(Action action, int slot, int code, Action other) {
+        if (!canSwap(action, slot, other)) {
+            return;
+        }
+        int[] mine = codes.get(action);
+        int[] theirs = codes.get(other);
+        int at = theirs[0] == code ? 0 : 1;
+        if (slot < mine.length && mine[slot] != code) {
+            set(other, at, mine[slot]);
+        } else {
+            clear(other, at);
+        }
+        set(action, slot, code);
+    }
+
     private boolean shares(Action a, Action b) {
         for (int x : codes.get(a)) {
             for (int y : codes.get(b)) {

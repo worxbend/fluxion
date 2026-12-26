@@ -12,6 +12,7 @@ import io.worxbend.lodeember.client.input.InputState;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /** Four tabs of rows. Everything applies at once and is saved when the screen closes. */
@@ -30,6 +31,9 @@ final class SettingsScreen extends UiScreen {
     private static final String[] RETICLE_NAMES = {"Bone", "Ember", "Green", "Cyan", "Pink"};
     private static final String[] SIZES = {"Small", "Normal", "Large"};
     private static final int ROW = 14;
+    /** From the right edge of a row to where its value begins, and the length of a bar. */
+    private static final int VALUE = 110;
+    private static final int BAR = 70;
 
     private Tab tab;
     /** The binding that waits for a key, or null. */
@@ -100,10 +104,10 @@ final class SettingsScreen extends UiScreen {
 
     private void sound() {
         Settings s = services.settings();
-        percent("Everything", s.volume, 0, v -> s.volume = v);
-        percent("Effects", s.effectsVolume, 0, v -> s.effectsVolume = v);
-        percent("Music", s.musicVolume, 0, v -> s.musicVolume = v);
-        percent("Ambience", s.ambienceVolume, 0, v -> s.ambienceVolume = v);
+        volume("Everything", s.volume, v -> s.volume = v, () -> 1);
+        volume("Effects", s.effectsVolume, v -> s.effectsVolume = v, () -> 1);
+        volume("Music", s.musicVolume, v -> s.musicVolume = v, () -> s.musicVolume / Math.max(0.05f, s.effectsVolume));
+        volume("Ambience", s.ambienceVolume, v -> s.ambienceVolume = v, () -> s.ambienceVolume / Math.max(0.05f, s.effectsVolume));
         toggle("Same sound in both ears (mono)", s.mono, v -> s.mono = v);
         toggle("Captions for warning sounds", s.captions, v -> s.captions = v);
     }
@@ -132,7 +136,7 @@ final class SettingsScreen extends UiScreen {
     }
 
     private void toggle(String name, boolean on, Consumer<Boolean> set) {
-        row(name, () -> set.accept(!on), _ -> set.accept(!on), (c, x, y) -> {
+        row(name, () -> set.accept(!on), _ -> set.accept(!on), null, (c, x, y) -> {
             c.frame(x + 1, y + 2, 9, 9, Palette.BRASS[3]);
             if (on) {
                 c.fill(x + 3, y + 4, 5, 5, Palette.EMBER[5], 1);
@@ -142,21 +146,59 @@ final class SettingsScreen extends UiScreen {
     }
 
     private void choice(String name, String[] values, int at, Consumer<Integer> set) {
-        row(name, () -> set.accept((at + 1) % values.length), d -> set.accept(Math.floorMod(at + d, values.length)), (c, x, y) -> {
+        IntConsumer turn = d -> set.accept(Math.floorMod(at + d, values.length));
+        row(name, () -> turn.accept(1), turn, (x, first) -> {
+            // The arrow on the left goes back, everything else goes on.
+            if (!first || x < -4 || x >= 9) {
+                return false;
+            }
+            turn.accept(-1);
+            services.audio().ui("sfx.ui_move");
+            return true;
+        }, (c, x, y) -> {
             c.text("<", x, y + 3, Palette.BRASS[4]);
             c.text(values[at], x + 10, y + 3, Palette.BONE[5]);
             c.text(">", x + 14 + PixelFont.width(values[at]), y + 3, Palette.BRASS[4]);
         });
     }
 
-    /** Steps of a tenth between {@code least} and 1. */
+    /** A volume lets itself be heard. @param loud gain that makes an effect as loud as what the row is about */
+    private void volume(String name, float now, Consumer<Float> set, Supplier<Number> loud) {
+        percent(name, now, 0, v -> {
+            if (Math.abs(v - now) > 1e-4) {
+                set.accept(v);
+                services.audio().play("sfx.pickup", Math.min(1, loud.get().floatValue()), 0, 1);
+            }
+        });
+    }
+
     private void percent(String name, float now, float least, Consumer<Float> set) {
-        row(name, () -> set.accept(now >= 0.999f ? least : step(now, 1, least)), d -> set.accept(step(now, d, least)), (c, x, y) -> {
+        percent(name, now, least, 0.05f, set);
+    }
+
+    /** Keys go in steps of a tenth between {@code least} and 1, the mouse sets the value under it in steps of {@code fine}. */
+    private void percent(String name, float now, float least, float fine, Consumer<Float> set) {
+        row(name, () -> set.accept(now >= 0.999f ? least : step(now, 1, least)), d -> set.accept(step(now, d, least)), (x, first) -> {
+            if (first && (x < -4 || x > BAR + 6)) {
+                return false;
+            }
+            float v = onBar(x, least, fine);
+            if (Math.abs(v - now) > 1e-4) {
+                set.accept(v);
+            }
+            return true;
+        }, (c, x, y) -> {
             c.fill(x, y + 5, 70, 4, Palette.INK[2], 1);
             c.fill(x, y + 5, 70 * (now - least) / (1 - least), 4, Palette.EMBER[4], 1);
             c.fill(x + 69 * (now - least) / (1 - least), y + 3, 2, 8, Palette.BONE[5], 1);
             c.text(Math.round(now * 100) + "%", x + 77, y + 3, Palette.BONE[5]);
         });
+    }
+
+    /** The value at a place on a bar, in whole steps. */
+    static float onBar(float x, float least, float fine) {
+        float v = least + Math.clamp(x / BAR, 0, 1) * (1 - least);
+        return Math.clamp(Math.round(v / fine) * fine, least, 1);
     }
 
     static float step(float now, int by, float least) {
@@ -167,12 +209,14 @@ final class SettingsScreen extends UiScreen {
         void draw(Canvas c, float x, float y);
     }
 
-    private void row(String name, Runnable act, IntConsumer adjust, Value value) {
+    /** @param pointer gets x from where the value is drawn; may be null */
+    private void row(String name, Runnable act, IntConsumer adjust, Buttons.Pointer pointer, Value value) {
         int w = width - 20;
-        buttons.add(tab + "." + name, left + 8, next, w, ROW, act).adjust(adjust).paint((c, x, y, on) -> {
+        Buttons.Pointer inside = pointer == null ? null : (x, first) -> pointer.at(x - (w - VALUE), first);
+        buttons.add(tab + "." + name, left + 8, next, w, ROW, act).adjust(adjust).pointer(inside).paint((c, x, y, on) -> {
             c.fill(x, y, w, ROW, on ? Palette.INK[3] : Palette.INK[2], on ? 1 : 0.4f);
             c.text(name, x + 4, y + 3, on ? Palette.BONE[5] : Palette.BONE[4]);
-            value.draw(c, x + w - 110, y);
+            value.draw(c, x + w - VALUE, y);
         });
         next += ROW + 2;
     }
@@ -189,9 +233,12 @@ final class SettingsScreen extends UiScreen {
             List<Action> clash = bindings.conflicts(a);
             buttons.note(left + 8, y0, w, ROW, (c, x, y, _) -> {
                 c.fill(x, y, w, ROW, Palette.INK[2], 0.4f);
-                String text = clash.isEmpty() ? a.title : a.title + " = " + clash.stream().map(o -> o.title).collect(Collectors.joining(", "));
-                c.text(PixelFont.fit(text, w - 2 * cell - 14), x + 4, y + 3, clash.isEmpty() ? Palette.BONE[4] : Palette.FLESH[5]);
+                c.text(PixelFont.fit(a.title, w - 2 * cell - 14), x + 4, y + 3, clash.isEmpty() ? Palette.BONE[4] : Palette.FLESH[5]);
             });
+            if (!clash.isEmpty()) {
+                String same = "Same key as " + clash.stream().map(SettingsScreen::brief).collect(Collectors.joining(", "));
+                buttons.note(left + 8, y0 + ROW, w, 11, (c, x, y, _) -> c.text(PixelFont.fit(same, w - 14), x + 10, y + 1, Palette.FLESH[5]));
+            }
             for (int slot = 0; slot < 2; slot++) {
                 int s = slot;
                 int[] codes = bindings.codes(a);
@@ -207,7 +254,7 @@ final class SettingsScreen extends UiScreen {
                     }
                 });
             }
-            next += ROW + 2;
+            next += ROW + 2 + (clash.isEmpty() ? 0 : 11);
         }
         next += 4;
         buttons.add("reset", left + 8, next, w, ROW, bindings::reset).paint((c, x, y, on) -> {
@@ -215,6 +262,11 @@ final class SettingsScreen extends UiScreen {
             c.text("Back to the standard controls", x + 4, y + 3, on ? Palette.BONE[5] : Palette.BONE[4]);
         });
         next += ROW + 2;
+    }
+
+    /** "Jump" for "Jump, jetpack". */
+    private static String brief(Action a) {
+        return a.title.split(",")[0];
     }
 
     private void heading(String text) {
@@ -257,8 +309,16 @@ final class SettingsScreen extends UiScreen {
 
     private void bind(int code) {
         if (code != Keys.ESCAPE || asking == Action.PAUSE) {
-            services.bindings().set(asking, askingSlot, code);
-            services.audio().ui("sfx.ui_ok");
+            Action a = asking;
+            int slot = askingSlot;
+            List<Action> others = services.bindings().others(a, code);
+            if (others.isEmpty()) {
+                services.bindings().set(a, slot, code);
+                services.audio().ui("sfx.ui_ok");
+            } else {
+                services.audio().ui("sfx.ui_deny");
+                services.screens().push(new KeyTakenScreen(services, a, slot, code, others.getFirst()));
+            }
         } else {
             services.audio().ui("sfx.ui_back");
         }
