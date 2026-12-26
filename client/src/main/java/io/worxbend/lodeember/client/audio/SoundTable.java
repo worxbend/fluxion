@@ -234,6 +234,15 @@ final class SoundTable {
         once("bank_tick", REST, 1, 0.22, s -> bell(s, 81, 0.12));
         once("bank_done", REST, 1, 0.5, s -> bell(s, 74, 0.5).add(bell(s, 77, 0.5), 1, 0.06).add(bell(s, 81, 0.5), 1, 0.12)
                 .add(bell(s, 86, 0.8), 1, 0.18).reverb(0.25, 0.4));
+        // Kills in a row: soft, below every gun; the pitch counts.
+        once("chain_tick", REST, 1, 0.16, s -> s.osc(TRIANGLE, 0.06, 440, hit(0.001, 0.05)));
+        once("chain_step", REST, 1, 0.34, s -> bell(s, 69, 0.25).add(bell(s, 76, 0.4), 1, 0.06));
+        once("multi", FIGHT, 2, 0.55, s -> s.osc(SINE, 0.18, sweep(90, 45, 0.12), hit(0.001, 0.15)));
+        once("vein_done", URGENT, 1, 0.42, s -> bell(s, 74, 0.3).add(bell(s, 78, 0.3), 1, 0.09).add(bell(s, 81, 0.7), 1, 0.18).reverb(0.25, 0.6));
+        once("haul_step", REST, 1, 0.3, s -> bell(s, 81, 0.2).add(bell(s, 86, 0.3), 0.8, 0.04));
+        once("card_rare_show", REST, 1, 0.24, s -> bell(s, 76, 0.25).add(bell(s, 81, 0.4), 0.8, 0.05));
+        once("card_epic_show", REST, 1, 0.34, s -> bell(s, 62, 0.8).add(bell(s, 74, 0.5), 0.8, 0.05).add(bell(s, 81, 0.5), 0.8, 0.1)
+                .add(bell(s, 86, 0.9), 0.7, 0.15).reverb(0.3, 0.6));
         once("upgrade", URGENT, 1, 0.65, s -> anvil(s).add(s.noise(0.2, hit(0.002, 0.18)).low(600), 0.8)
                 .add(swellChord(s), 0.8, 0.15).reverb(0.4, 1));
         once("level_up", URGENT, 1, 0.55, s -> bell(s, 62, 0.6).add(bell(s, 69, 0.6), 1, 0.07).add(bell(s, 74, 0.7), 1, 0.14)

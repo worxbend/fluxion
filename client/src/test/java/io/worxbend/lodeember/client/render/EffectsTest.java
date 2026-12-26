@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.worxbend.lodeember.client.app.Settings;
 import io.worxbend.lodeember.core.api.Damage;
 import io.worxbend.lodeember.core.api.GameEvent;
+import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.run.Expedition;
 import io.worxbend.lodeember.core.scenario.Arena;
 import io.worxbend.lodeember.core.scenario.Scenario;
@@ -91,6 +92,70 @@ class EffectsTest {
         assertFalse(e.justStruck(7, 2));
     }
 
+    @Test
+    void aBlowHoldsTimeByItsSizeAndSaysNothingOnItsOwn() {
+        for (int[] c : new int[][] {{3, 2}, {5, 3}, {8, 4}, {40, 4}}) {
+            Effects e = effects();
+            e.event(new GameEvent.Cue("vfx.multi", 500, 300, c[0]));
+            assertEquals(c[1], held(e.impact, 30));
+            assertTrue(e.rings.getFirst().radius() <= 60);
+            assertTrue(e.numbers.isEmpty());
+        }
+    }
+
+    @Test
+    void whatWasAchievedIsSaidAndGoes() {
+        Effects e = effects();
+        e.event(new GameEvent.Cue("vfx.chain", 500, 300, 10));
+        e.event(new GameEvent.Cue("vfx.vein_done", 505, 300, 2));
+        e.event(new GameEvent.LevelUp(3));
+        assertEquals(List.of("x10", "Vein cleared", "Level 3"), e.numbers.stream().map(Effects.Number::text).toList());
+        assertTrue(Math.abs(e.numbers.get(0).y - e.numbers.get(1).y) >= 10, "one above the other");
+        for (int i = 0; i < 46; i++) {
+            e.tick(run, 272, 150);
+        }
+        assertTrue(e.numbers.isEmpty());
+    }
+
+    @Test
+    void aHaulIsOneNumberThatFollowsThePlayer() {
+        Effects e = effects();
+        for (int i = 0; i < 5; i++) {
+            e.event(new GameEvent.PickedUp("res.iron", 3, 900, 100));
+            for (int t = 0; t < 40; t++) {
+                e.tick(run, 272, 150);
+            }
+        }
+        assertEquals(List.of("+15"), e.numbers.stream().map(Effects.Number::text).toList());
+        assertEquals(run.player().body().centerX(), e.numbers.getFirst().x);
+        for (int t = 0; t < 30; t++) {
+            e.tick(run, 272, 150);
+        }
+        assertTrue(e.numbers.isEmpty());
+        e.event(new GameEvent.PickedUp("res.iron", 2, 900, 100));
+        assertEquals("+2", e.numbers.getFirst().text());
+    }
+
+    @Test
+    void lessMotionAndFewerFlashesTakeTheEdgeOff() {
+        settings.reduceMotion = true;
+        settings.shake = 0;
+        Effects e = effects();
+        e.event(new GameEvent.Cue("vfx.multi", 500, 300, 9));
+        assertEquals(0, held(e.impact, 30));
+        assertEquals(0, e.impact.offsetX());
+        float[] strength = new float[2];
+        for (int i = 0; i < 2; i++) {
+            settings.reduceFlashes = i == 1;
+            Effects f = effects();
+            f.event(new GameEvent.Cue("vfx.vein_done", 500, 300, 1));
+            Lights lights = new Lights();
+            f.lights(lights);
+            strength[i] = lights.all().getFirst().glow();
+        }
+        assertTrue(strength[1] < strength[0] * 0.5f);
+    }
+
     /** A swarm in one tick: everything stays within its limits. */
     @Test
     void aMassacreStaysBounded() {
@@ -140,6 +205,11 @@ class EffectsTest {
         for (int k = 0; k < 2; k++) {
             Effects e = effects();
             e.event(new GameEvent.Exploded(500, 300, 20));
+            e.event(new GameEvent.Cue("vfx.multi", 500, 300, 5));
+            e.event(new GameEvent.Cue("vfx.vein_done", 500, 300, 1));
+            e.event(new GameEvent.LevelUp(2));
+            e.event(new GameEvent.Banked(70));
+            e.event(new GameEvent.PhaseChanged(RunPhase.SIEGE, RunPhase.EXTRACTED));
             for (int i = 0; i < 20; i++) {
                 e.tick(run, 272, 150);
             }

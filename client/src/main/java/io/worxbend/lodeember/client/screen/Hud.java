@@ -104,6 +104,9 @@ final class Hud {
     private int taskAge;
     private int offerAge;
     private final Waypoint waypoint = new Waypoint();
+    private final Payday payday = new Payday();
+    /** The panel of the payday as last drawn, which arrows leave free, or null. */
+    private float[] paydayAt;
     private int fullAge = 1000;
     private String task = "";
     private float ghost = 1;
@@ -128,12 +131,17 @@ final class Hud {
         if (guide != null) {
             guide.event(event);
         }
+        payday.event(event);
         switch (event) {
             case GameEvent.Notice n -> notice(n.id());
             case GameEvent.LevelUp _ -> levelAge = 0;
             case GameEvent.EnemyHurt _ -> hitAge = 0;
             case GameEvent.PlayerHurt h -> dangers.hurt(h);
-            case GameEvent.Banked b -> say("+" + b.units() + " in the Vault", Palette.FUNGUS[4]);
+            case GameEvent.Banked b -> {
+                if (!payday.bank(b.units())) {
+                    say("+" + b.units() + " in the Vault", Palette.FUNGUS[4]);
+                }
+            }
             case GameEvent.GateFound _ -> say("Gate found", Palette.FUNGUS[4]);
             case GameEvent.GatePowered _ -> say("The gate has power", Palette.FUNGUS[4]);
             case GameEvent.PhaseChanged p -> phase(p.to());
@@ -177,6 +185,7 @@ final class Hud {
         tick++;
         hints.tick();
         dangers.tick();
+        payday.tick(run);
         if (guide != null && guide.tick()) {
             services.audio().ui("sfx.bank_tick");
         }
@@ -280,9 +289,54 @@ final class Hud {
             above = hint(c, above);
         }
         captions(c, Math.min(h - 42, compact ? above - 14 : h));
+        payday(c, tasks);
         Body b = run.player().body();
         dangers.draw(c, b, screenX(c, b.centerX()), screenY(c, b.centerY()), services.settings().reduceFlashes);
         reticle(c);
+    }
+
+    /** Above the bag and above any line of text that reaches so far; arrows over what can be bought now. */
+    private void payday(Canvas c, int roof) {
+        int x = c.w() - 5 - Payday.W;
+        paydayAt = null;
+        int bottom = c.h() - 23;
+        int high = payday.height(bottom - roof);
+        if (high > 0) {
+            List<float[]> lines = new ArrayList<>(texts);
+            if (promptAt != null) {
+                lines.add(promptAt);
+            }
+            for (int pass = 0; pass < lines.size(); pass++) {
+                for (float[] t : lines) {
+                    if (t[0] + t[2] > x && t[1] + t[3] > bottom - high && t[1] - t[3] < bottom + 1) {
+                        bottom = Math.round(t[1] - t[3]) - 3;
+                    }
+                }
+            }
+            high = payday.height(bottom - roof - 2);
+        }
+        if (high > 0) {
+            payday.draw(c, run, x, bottom - high, high);
+            paydayAt = box(x, bottom - high, Payday.W, high);
+        }
+        if (guiding() || build.on()) {
+            return;
+        }
+        BuildingDef told = offered();
+        for (Prop p : payday.shops()) {
+            // The one with the prompt says so itself, and the one of the hint line has its own mark.
+            if (told != null && p.type().equals(told.id()) || run.focus() != null && run.focus().type().equals(p.type())) {
+                continue;
+            }
+            float ax = Math.round(screenX(c, p.x())) - 3;
+            float ay = Math.round(screenY(c, p.y() - p.h())) - 14;
+            boolean covered = promptAt != null && Math.abs(promptAt[0] - ax - 3) < promptAt[2] + 5 && Math.abs(promptAt[1] - ay - 3) < promptAt[3] + 6;
+            if (!covered && inView(c, ax, ay)) {
+                ay += services.settings().reduceMotion ? 0 : Math.round(Math.sin(tick * 0.08) * 1.5);
+                c.glyph(Glyph.ARROW_DOWN, ax + 1, ay + 1, Palette.INK[0], 0.8f);
+                c.glyph(Glyph.ARROW_DOWN, ax, ay, Palette.BRASS[5], 1);
+            }
+        }
     }
 
     // Top left
@@ -313,6 +367,7 @@ final class Hud {
             c.label(Integer.toString((int) Math.ceil(p.barrier())), x + 10, 29, Palette.STEEL[5]);
         }
         int y = 42;
+        y += ChainMeter.draw(c, run, 5, y);
         if (p.air() < 1) {
             c.glyph(Glyph.AIR, 6, y);
             c.fill(16, y, 42, 6, Palette.INK[0], 1);
@@ -325,6 +380,9 @@ final class Hud {
         y = status(c, y, Status.CHILLED, Glyph.CHILLED, "Chilled");
         y = status(c, y, Status.CORRODED, Glyph.CORRODED, "Corroded");
         panels.add(box(0, 0, y > 42 ? 70 : 0, y));
+        if (paydayAt != null) {
+            panels.add(paydayAt);
+        }
     }
 
     /** Middle and half sizes of a rectangle. */
@@ -414,7 +472,7 @@ final class Hud {
     private int steps(Canvas c, int x, int y, int w) {
         Guide.Step step = guide.now();
         List<String> lines = Rich.wrap(services.bindings(), step.text(), w - 12);
-        if (c.w() < 400 && stepAge > FOLD) {
+        if (c.w() < 400 && (stepAge > FOLD || paydayAt != null)) {
             lines = List.of();
         }
         int tall = (lines.isEmpty() ? 16 : 20) + lines.size() * 12 + (step.share() == null ? 0 : 5);

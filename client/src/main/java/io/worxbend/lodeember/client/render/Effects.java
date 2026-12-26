@@ -1,5 +1,6 @@
 package io.worxbend.lodeember.client.render;
 
+import io.worxbend.lodeember.client.app.Rewards;
 import io.worxbend.lodeember.client.app.Settings;
 import io.worxbend.lodeember.client.gfx.Palette;
 import io.worxbend.lodeember.client.render.Particles.Kind;
@@ -19,27 +20,53 @@ import java.util.Map;
 
 /** Turns events into particles, flashes, numbers, shake and hit-stop, by the recipes of art-audio.md section 7. No GL. */
 final class Effects {
-    /** A number that rises over an enemy, or loot picked up. */
+    /** A number that rises over an enemy, loot picked up, or a word or two about something that was achieved. */
     static final class Number {
         final int enemyId;
         final String prefix;
         final int[] ramp;
+        /** Shown instead of the amount, or null. */
+        final String word;
+        final int life;
         float amount;
         float x;
         float y;
         int age;
 
         Number(int enemyId, String prefix, int[] ramp, float amount, float x, float y) {
+            this(enemyId, prefix, null, ramp, NUMBER_TICKS, amount, x, y);
+        }
+
+        private Number(int enemyId, String prefix, String word, int[] ramp, int life, float amount, float x, float y) {
             this.enemyId = enemyId;
             this.prefix = prefix;
+            this.word = word;
             this.ramp = ramp;
+            this.life = life;
             this.amount = amount;
             this.x = x;
             this.y = y;
         }
 
         String text() {
-            return prefix + Math.max(1, Math.round(amount));
+            return word != null ? word : prefix + Math.max(1, Math.round(amount));
+        }
+
+        /** Level of the ramp: the newest is the brightest, and a haul shines more the larger it is. */
+        int color() {
+            if (prefix.equals("+")) {
+                return amount >= 40 ? ramp.length - 1 : amount >= 15 ? ramp.length - 2 : ramp.length - 3;
+            }
+            return age < 3 ? ramp.length - 1 : ramp.length - 2;
+        }
+
+        /** px it has risen. A haul stays above the head. */
+        float rise() {
+            return prefix.equals("+") ? 0 : 10 * (1 - (float) Math.pow(1 - Math.min(1, age / (float) NUMBER_TICKS), 2));
+        }
+
+        boolean fading() {
+            return age > life - 6;
         }
     }
 
@@ -60,6 +87,15 @@ final class Effects {
     private static final int NUMBER_TICKS = 30;
     private static final int MERGE_TICKS = 6;
     private static final int MOST_NUMBERS = 40;
+    /** px of a haul and of a level above the head. */
+    private static final int HAUL_Y = 26;
+    private static final int LEVEL_Y = 40;
+    private static final int MOST_COINS = 90;
+    /** Ticks a coin flies from the bag to the Vault. */
+    private static final int COIN_FLIGHT = 27;
+    private static final int ORE_COINS = 4;
+    /** Ticks a contract that was fulfilled is celebrated. */
+    static final int WIN = 100;
 
     private static final Kind SPARK = new Kind(Palette.EMBER, 7, 3, 1, -6, 0.15f, 0.90f, true);
     private static final Kind CINDER = new Kind(Palette.EMBER, 5.4f, 2.6f, 0.9f, 1, 0.3f, 0.985f, true);
@@ -99,8 +135,15 @@ final class Effects {
     private final Settings settings;
     private final Rng rng = Rng.of(1, "render.effects");
     private final Kind[] chips = new Kind[Mat.MAX];
-    /** Loot still flying from the bag to the Vault. */
+    /** Coins still to fly from the bag to the Vault, the ticks they have for it, and when the last one lands. */
     private int streaming;
+    private int streamTicks;
+    private long bankedAt = -1;
+    private Number haul;
+    private final Rewards.Haul hauled = new Rewards.Haul();
+    /** Coins that sprang from ore in this tick. */
+    private int oreCoins;
+    private long wonAt = -WIN;
     private int glintIn = 60;
     private long now;
     private int puffs;
@@ -142,8 +185,13 @@ final class Effects {
             case GameEvent.PlayerHurt h -> playerHurt(h);
             case GameEvent.PlayerDied _ -> impact.shake(0.8f);
             case GameEvent.PickedUp p -> pickedUp(p);
-            case GameEvent.Banked b -> streaming = Math.min(60, streaming + b.units());
-            case GameEvent.LevelUp _ -> levelUp();
+            case GameEvent.Banked b -> {
+                streaming = Math.min(MOST_COINS, streaming + b.units());
+                int ticks = Rewards.bankTicks(b.units());
+                streamTicks = Math.max(1, ticks - COIN_FLIGHT);
+                bankedAt = now + Math.max(ticks, COIN_FLIGHT);
+            }
+            case GameEvent.LevelUp l -> levelUp(l.level());
             case GameEvent.Acquired a -> acquired(a.id());
             case GameEvent.GatePowered g -> gate(g.gateId(), true);
             case GameEvent.Teleported g -> gate(g.gateId(), false);
@@ -160,6 +208,8 @@ final class Effects {
             case GameEvent.PhaseChanged p -> {
                 if (p.to() == RunPhase.SURGE || p.to() == RunPhase.SIEGE) {
                     impact.shake(0.5f);
+                } else if (p.to() == RunPhase.EXTRACTED) {
+                    won();
                 }
             }
             case GameEvent.BeatChanged b -> {
@@ -213,10 +263,88 @@ final class Effects {
                 rings.add(new Ring(c.x(), c.y(), 24, Palette.ICE, now, 10));
             }
             case "vfx.frost" -> burst(FROST, c.x(), c.y(), 16, 80, 26);
+            case "vfx.chain" -> {
+                rings.add(new Ring(c.x(), c.y(), 22, Palette.BRASS, now, 12));
+                word("x" + Math.round(c.strength()), Palette.BRASS, 40, c.x(), c.y() - 14);
+            }
+            case "vfx.multi" -> multi(c);
+            case "vfx.vein_done" -> {
+                rings.add(new Ring(c.x(), c.y(), 26, Palette.BRASS, now, 10));
+                rings.add(new Ring(c.x(), c.y(), 44, Palette.BRASS, now, 18));
+                burst(COIN, c.x(), c.y(), 24, 120, 40);
+                flash(c.x(), c.y(), 80, Palette.BRASS, 0.5f, 24, true);
+                impact.shake(0.12f);
+                word("Vein cleared", Palette.BRASS, 45, c.x(), c.y() - 12);
+            }
             case "vfx.coin" -> burst(COIN, c.x(), c.y(), 8, 70, 30);
             case "vfx.gore" -> burst(GORE, c.x(), c.y(), 8, 80, 40);
             case "vfx.teal" -> burst(TEAL, c.x(), c.y(), 16, 50, 40);
             default -> { }
+        }
+    }
+
+    /** Several died at one blow: the picture catches its breath. */
+    private void multi(GameEvent.Cue c) {
+        int n = Math.round(c.strength());
+        impact.stop(n >= 8 ? 4 : n >= 5 ? 3 : 2);
+        impact.shake(Math.min(0.3f, 0.05f * n));
+        rings.add(new Ring(c.x(), c.y(), Math.min(60, 20 + 4 * n), Palette.EMBER, now, 12));
+    }
+
+    /** A word or two that rises, above any other that is already there. */
+    private void word(String text, int[] ramp, int life, float x, float y) {
+        float at = y;
+        for (int tries = 0; tries < 6; tries++) {
+            float free = at;
+            for (Number n : numbers) {
+                if ((n.word != null || n == haul) && Math.abs(n.x - x) < 60 && Math.abs(n.y - at) < 10) {
+                    free = Math.min(free, n.y - 10);
+                }
+            }
+            if (free == at) {
+                break;
+            }
+            at = free;
+        }
+        numbers.add(new Number(0, "", text, ramp, life, 0, x, at));
+    }
+
+    /** The Ascender leaves: one warm light, steam below it, embers from above. */
+    private void won() {
+        wonAt = now;
+        impact.shake(0.4f);
+        ascender(run, (x, y) -> {
+            rings.add(new Ring(x, y - 40, 90, Palette.BRASS, now, 24));
+            flash(x, y - 40, 260, Palette.EMBER, 0.8f, WIN, true);
+            burst(STEAM, x, y - 4, 60, 130, 70);
+        });
+    }
+
+    private interface Spot {
+        void at(float x, float y);
+    }
+
+    private static void ascender(RunView view, Spot then) {
+        if (view != null) {
+            view.props().stream().filter(p -> p.type().equals("bld.ascender")).findFirst().ifPresent(p -> then.at(p.x(), p.y()));
+        }
+    }
+
+    private void celebrate(RunView view, int left, int top) {
+        long since = now - wonAt;
+        if (since >= WIN) {
+            return;
+        }
+        for (int i = 0; i < (settings.reduceMotion ? 1 : 4); i++) {
+            particles.add(CINDER, left + rng.range(0, WorldPainter.W), top - 2 + rng.range(0, 20), rng.range(-12, 12), rng.range(50, 130), rng.between(90, 170));
+        }
+        if (since < WIN * 2 / 3) {
+            ascender(view, (x, y) -> {
+                for (int i = 0; i < 3; i++) {
+                    float side = rng.range(-1, 1);
+                    particles.add(STEAM, x + side * 24, y - 3, side * 90, rng.range(-40, -6), rng.between(30, 70));
+                }
+            });
         }
     }
 
@@ -271,7 +399,8 @@ final class Effects {
     }
 
     private void dug(GameEvent.Dug d) {
-        impact.rumble(0.08f);
+        boolean ore = WorldPainter.ore(d.mat());
+        impact.rumble(ore ? 0.12f : 0.08f);
         Kind k = d.mat() > 0 && d.mat() < Mat.MAX ? chips[d.mat()] : null;
         if (k == null) {
             return;
@@ -286,8 +415,9 @@ final class Effects {
         if (rng.below(20) < d.cells()) {
             particles.add(DUST, d.x() + rng.range(-6, 6), d.y() + rng.range(-6, 6), rng.range(-12, 12), rng.range(-14, 2), 26);
         }
-        if (WorldPainter.ore(d.mat())) {
-            particles.add(COIN, d.x(), d.y(), rng.range(-50, 50), rng.range(-90, -20), 18);
+        for (int i = 0; ore && oreCoins < ORE_COINS && i < 1 + d.cells() / 4; i++) {
+            oreCoins++;
+            particles.add(COIN, d.x(), d.y(), rng.range(-60, 60), rng.range(-100, -20), rng.between(16, 26));
         }
     }
 
@@ -424,24 +554,43 @@ final class Effects {
         if (p.resourceId().equals("res.glimmer")) {
             return;
         }
-        for (Number n : numbers) {
-            if (n.prefix.equals("+") && n.age < 20) {
-                n.amount += p.units();
-                n.age = Math.min(n.age, 8);
-                return;
-            }
+        int step = hauled.add(p.units());
+        if (haul == null || !numbers.contains(haul)) {
+            haul = new Number(0, "+", null, Palette.BRASS, Rewards.Haul.PAUSE, 0, p.x(), p.y() - 10);
+            numbers.add(haul);
+            follow();
         }
-        numbers.add(new Number(0, "+", Palette.BRASS, p.units(), p.x(), p.y() - 10));
+        haul.amount = hauled.units();
+        haul.age = 0;
+        if (step > 0 && run != null) {
+            rings.add(new Ring(run.player().body().centerX(), run.player().body().centerY(), 12 + 4 * step, Palette.BRASS, now, 12));
+        }
     }
 
-    private void levelUp() {
+    /** The haul goes where the player goes. */
+    private void follow() {
+        if (haul != null && run != null) {
+            haul.x = run.player().body().centerX();
+            haul.y = run.player().body().y - HAUL_Y;
+        }
+    }
+
+    private void levelUp(int level) {
         if (run != null) {
             float x = run.player().body().centerX();
             float y = run.player().body().centerY();
             rings.add(new Ring(x, y, 40, Palette.BRASS, now, 16));
             rings.add(new Ring(x, y, 28, Palette.EMBER, now, 12));
+            rings.add(new Ring(x, y, 90, Palette.BRASS, now, 22));
             burst(COIN, x, y, 40, 150, 40);
-            flash(x, y, 90, Palette.EMBER, 0.6f, 16, false);
+            for (int i = 0; i < 48; i++) {
+                double a = Math.PI / 4 * (i % 8) + 0.39;
+                float v = 60 + i * 5;
+                particles.add(CINDER, x, y, (float) Math.cos(a) * v, (float) Math.sin(a) * v, rng.between(16, 30));
+            }
+            flash(x, y, 90, Palette.EMBER, 0.6f, 16, true);
+            impact.shake(0.2f);
+            word("Level " + level, Palette.BRASS, 45, x, run.player().body().y - LEVEL_Y);
         }
     }
 
@@ -498,6 +647,8 @@ final class Effects {
         run = view;
         now++;
         puffs = 0;
+        oreCoins = 0;
+        hauled.tick();
         impact.calm();
         particles.tick(view.world());
         flashes.removeIf(f -> now - f.born >= f.life);
@@ -506,7 +657,8 @@ final class Effects {
         bolts.removeIf(b -> now - b.born >= b.life);
         muzzles.removeIf(m -> now - m.born >= 3);
         numbers.forEach(n -> n.age++);
-        numbers.removeIf(n -> n.age >= NUMBER_TICKS);
+        numbers.removeIf(n -> n.age >= n.life);
+        follow();
         if (now % 256 == 0) {
             struck.values().removeIf(t -> now - t > 60);
         }
@@ -515,6 +667,7 @@ final class Effects {
         glint(view);
         smoke(view);
         weather(view, left, top);
+        celebrate(view, left, top);
         lavaSurface(view, left, top);
     }
 
@@ -540,19 +693,24 @@ final class Effects {
     }
 
     private void bank(RunView view) {
+        if (now == bankedAt) {
+            view.props().stream().filter(p -> p.type().equals("bld.vault")).findFirst()
+                    .ifPresent(p -> rings.add(new Ring(p.x(), p.y() - 14, 34, Palette.BRASS, now, 16)));
+        }
         if (streaming == 0) {
             return;
         }
-        if (now % 2 == 0) {
-            streaming--;
-            for (Prop p : view.props()) {
-                if (p.type().equals("bld.vault")) {
+        int coins = Math.ceilDiv(streaming, Math.max(1, streamTicks--));
+        streaming -= coins;
+        for (Prop p : view.props()) {
+            if (p.type().equals("bld.vault")) {
+                for (int i = 0; i < coins; i++) {
                     float x = view.player().body().centerX();
                     float y = view.player().body().centerY();
                     float time = 0.45f;
                     float vx = (p.x() - x) / time;
                     float vy = (p.y() - 14 - y) / time - 0.5f * COIN.fall() * Particles.GRAVITY * time;
-                    particles.add(COIN, x, y, vx * 1.25f, vy * 1.2f, 27);
+                    particles.add(COIN, x, y, vx * 1.25f * rng.range(0.94f, 1.06f), vy * 1.2f * rng.range(0.96f, 1.04f), COIN_FLIGHT);
                 }
             }
         }

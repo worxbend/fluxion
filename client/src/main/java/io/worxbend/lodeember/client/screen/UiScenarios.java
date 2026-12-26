@@ -80,6 +80,8 @@ public final class UiScenarios {
         SCREENS.put("ui-shop", "At the base with enough in the Vault for a purchase");
         SCREENS.put("ui-finds", "A mark set on the map and a cache that has been seen");
         SCREENS.put("ui-surge", "The HUD in the surge");
+        SCREENS.put("ui-chain", "Kills in a row with everything below them, and the bag being counted");
+        SCREENS.put("ui-payday", "Five kinds of ore on their way into the Vault");
         SCREENS.put("ui-siege", "The HUD in the siege, health low");
         SCREENS.put("ui-gate", "Feeding a gate");
         SCREENS.put("ui-map", "The map");
@@ -353,6 +355,23 @@ public final class UiScenarios {
                 s.with("markers", List.of(new Marker("objective", x + 900, y + 300), new Marker("vein", x - 70, y)));
                 events.add(new GameEvent.Notice("msg.cannot_pay"));
                 events.add(new GameEvent.Banked(42));
+            }
+            case "ui-chain" -> {
+                s.with("chain", 23).with("chainLeft01", 0.6f).with("player", hero(real.player(), 0.72f, Status.BURNING | Status.WET));
+                s.with("focus", new Prop(1, "poi.cache", null, x + 90, y, 20, 14, "idle", 0, "Open the cache"));
+                events.add(new GameEvent.Cue("vfx.chain", x + 40, y - 6, 20));
+                events.add(new GameEvent.Cue("vfx.multi", x + 40, y - 6, 5));
+                events.add(new GameEvent.PickedUp("res.gold", 21, x, y));
+                events.add(new GameEvent.PickedUp("res.iron", 9, x, y));
+                events.add(new GameEvent.Banked(30));
+            }
+            case "ui-payday" -> {
+                List.of("res.iron", "res.gold", "res.coal", "res.blastspar", "res.rimeglass", "res.ember")
+                        .forEach(id -> events.add(new GameEvent.PickedUp(id, 7 + id.length() * 3, x, y)));
+                events.add(new GameEvent.Banked(170));
+                s.with("profile", veteran().withBank(Map.of("res.iron", 1212, "res.coal", 95, "res.gold", 161, "res.blastspar", 128, "res.rimeglass", 117, "res.ember", 40)));
+                s.with("props", real.props()).with("spec", board(seed).get(1));
+                real.player().teleport(arena.baseX(), arena.groundY());
             }
             case "ui-hurt" -> {
                 s.with("markers", List.of(new Marker("objective", x + 900, y + 10)));
