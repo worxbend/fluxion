@@ -6,6 +6,7 @@ import io.worxbend.lodeember.client.gfx.Glyph;
 import io.worxbend.lodeember.client.gfx.Palette;
 import io.worxbend.lodeember.client.gfx.PixelFont;
 import io.worxbend.lodeember.core.api.RunSpec;
+import io.worxbend.lodeember.core.meta.Commissions;
 import io.worxbend.lodeember.core.meta.ContractBoard;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.meta.ResourceDef;
@@ -24,6 +25,8 @@ public final class ContractsScreen extends UiScreen {
     private int hazard = 1;
     /** Tier asked for on the last card, 0 for whatever the board likes. */
     private int tier;
+    /** The commissions lie on top of the contracts. */
+    private boolean guild;
 
     public ContractsScreen(Services services, Profile profile) {
         this(services, profile, wanted -> ContractBoard.offers(profile, wanted));
@@ -51,6 +54,11 @@ public final class ContractsScreen extends UiScreen {
     @Override
     void layout(int w, int h) {
         boolean compact = w < 400;
+        if (guild) {
+            String back = "Back to the contracts";
+            buttons.text("contracts", back, compact ? 12 : 21, h - (compact ? 13 : 20), this::tab);
+            return;
+        }
         int cardW = compact ? (w - 24) / 3 : 146;
         int cardH = compact ? 90 : 184;
         int gap = compact ? 5 : 9;
@@ -72,9 +80,22 @@ public final class ContractsScreen extends UiScreen {
             buttons.text("hazard", "Hazard  < " + hazard + " >", compact ? left : left + 130, compact ? row + 13 : row, () -> hazard(1))
                     .adjust(this::hazard);
         }
+        String jobs = "Commissions " + Commissions.finished(profile) + " of " + Commissions.ALL.all().size();
+        buttons.text("guild", jobs, compact ? 118 : left, compact ? row + 13 : row + 14, this::tab);
         String go = "Start the expedition";
         buttons.primary("start", go, w - left - PixelFont.width(go), row, this::start);
         buttons.text("back", "Back", w - left - PixelFont.width("Back"), row + (compact ? 13 : 15), this::back);
+    }
+
+    /** Opens with the commissions on top, for scenarios. */
+    ContractsScreen onGuild() {
+        tab();
+        return this;
+    }
+
+    private void tab() {
+        guild = !guild;
+        buttons.focus(guild ? "contracts" : "guild");
     }
 
     private void pick(int n) {
@@ -100,6 +121,10 @@ public final class ContractsScreen extends UiScreen {
 
     @Override
     void back() {
+        if (guild) {
+            tab();
+            return;
+        }
         services.audio().ui("sfx.ui_back");
         services.screens().show(new TitleScreen(services));
     }
@@ -122,22 +147,59 @@ public final class ContractsScreen extends UiScreen {
     void paint(Canvas c) {
         boolean compact = c.w() < 400;
         int edge = compact ? 12 : 21;
-        c.text("Contracts", edge, compact ? 6 : 8, Palette.EMBER[5], 2);
+        c.text(guild ? "Commissions" : "Contracts", edge, compact ? 6 : 8, Palette.EMBER[5], 2);
         String seals = "Seals " + profile.seals();
         c.textRight(seals, c.w() - edge, compact ? 5 : 8, Palette.BRASS[4]);
         vault(c, c.w() - edge, compact ? 16 : 20);
         String seed = "Seed " + cards.get(chosen).spec.seed();
-        float room = c.w() - 2 * edge - PixelFont.width("Contracts") * 2 - PixelFont.width(seals) - 20;
+        float room = c.w() - 2 * edge - PixelFont.width("Commissions") * 2 - PixelFont.width(seals) - 20;
         if (PixelFont.width(seed) <= room) {
             c.textRight(seed, c.w() - edge - PixelFont.width(seals) - 10, compact ? 5 : 8, Palette.BONE[3]);
+        }
+        if (guild) {
+            guild(c, edge, compact);
+            return;
         }
         if (compact) {
             c.textCentered(PixelFont.fit(ContractCard.about(cards.get(chosen).spec), c.w() - 16), c.w() / 2f, 123, Palette.BONE[4], 1);
         }
         String goal = NextGoal.text(profile);
         if (goal != null) {
-            c.text(PixelFont.fit(goal, c.w() - 2 * edge - 40), edge, c.h() - (compact ? 13 : 20), Palette.BRASS[4]);
+            c.text(PixelFont.fit(goal, c.w() - 2 * edge - 40), edge, c.h() - (compact ? 13 : 13), Palette.BRASS[4]);
         }
+    }
+
+    /** What the guild would like now, and what comes of doing it often. */
+    private void guild(Canvas c, int edge, boolean compact) {
+        int w = c.w() - 2 * edge;
+        int h = compact ? 31 : 40;
+        int y = compact ? 28 : 38;
+        String pay = "Each pays ";
+        for (Commissions.Commission m : Commissions.active(profile)) {
+            c.fill(edge + 2, y + 2, w, h, Palette.INK[0], 0.6f);
+            c.fill(edge, y, w, h, Palette.BONE[4], 1);
+            c.frame(edge, y, w, h, Palette.BONE[2]);
+            c.fill(edge + 5, y + (compact ? 5 : 9), 9, 9, Palette.BONE[1], 1);
+            c.glyph(Glyph.TARGET, edge + 6, y + (compact ? 6 : 10));
+            c.text(m.name(), edge + 20, y + (compact ? 6 : 10), Palette.INK[1]);
+            if (m.id().equals("com.conditions")) {
+                c.textRight(Commissions.conditions(profile) + " of " + m.target(), edge + w - 6, y + (compact ? 6 : 10), Palette.EMBER[1]);
+            }
+            c.text(PixelFont.fit(m.about(), w - 26), edge + 20, y + (compact ? 18 : 23), Palette.LEATHER[3]);
+            y += h + (compact ? 4 : 8);
+        }
+        int done = Commissions.finished(profile);
+        if (done == Commissions.ALL.all().size()) {
+            c.text("The guild has nothing left to ask", edge, y + 4, Palette.BONE[4]);
+        } else {
+            c.text(pay, edge, y + 2, Palette.BONE[4]);
+            Rich.cost(c, Commissions.pay(profile), Commissions.pay(profile).units(), edge + PixelFont.width(pay), y + 2);
+        }
+        int left = Commissions.REROLL_AFTER - done;
+        int more = Commissions.CARD_AFTER - done;
+        c.text(done + " done. " + (left > 0 ? left + " more: one reroll more in every expedition" : more > 0
+                ? more + " more: a free card at the start of every expedition" : "A reroll more and a free card, every time"), edge, y + 14,
+                Palette.BRASS[4]);
     }
 
     /** What the Vault holds, ending at {@code right}. */

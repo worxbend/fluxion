@@ -8,6 +8,9 @@ import io.worxbend.lodeember.client.gfx.PixelFont;
 import io.worxbend.lodeember.core.api.Unlock;
 import io.worxbend.lodeember.core.meta.BuildingDef;
 import io.worxbend.lodeember.core.meta.Buildings;
+import io.worxbend.lodeember.core.meta.Commissions;
+import io.worxbend.lodeember.core.meta.ContractDef;
+import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.meta.Resources;
 import io.worxbend.lodeember.core.player.Tools;
@@ -46,6 +49,16 @@ final class RecordsScreen extends UiScreen {
         }
         y += 4;
         buttons.add("gear", left + 8, y, column, 22, () -> { }).paint((c, x, by, on) -> gear(c, x, by, column, on));
+        y += 28;
+        for (Commissions.Commission m : Commissions.ALL.all()) {
+            buttons.add(m.id(), left + 8, y, column, row - 2, () -> { }).paint((c, x, by, on) -> commission(c, m, x, by, column, on));
+            y += row;
+        }
+        y += 6;
+        for (ContractDef d : ContractTypes.ALL.all()) {
+            buttons.add(d.id(), left + 8, y, column, row - 2, () -> { }).paint((c, x, by, on) -> best(c, d, x, by, column, on));
+            y += row;
+        }
         buttons.still();
         buttons.text("back", "Back", left + 11, h - 22, this::back);
     }
@@ -62,6 +75,44 @@ final class RecordsScreen extends UiScreen {
             c.text("Fully upgraded", row > 22 ? x + 22 : x + 140, row > 22 ? y + 19 : y + 6, Palette.BRASS[4]);
         } else {
             Rich.cost(c, d.cost(level + 1), profile.bank(), row > 22 ? x + 22 : x + 140, row > 22 ? y + 19 : y + 6);
+        }
+    }
+
+    private void commission(Canvas c, Commissions.Commission m, float x, float y, int w, boolean on) {
+        c.fill(x, y, w, row - 2, on ? Palette.INK[3] : Palette.INK[2], on ? 1 : 0.4f);
+        boolean done = Commissions.finished(profile, m);
+        c.fill(x + 5, y + 5, 10, 10, Palette.INK[0], 1);
+        if (done) {
+            c.glyph(Glyph.CHECK, x + 7, y + 7);
+        }
+        c.text(m.name(), x + 22, y + 6, done ? Palette.FUNGUS[5] : Palette.BONE[5]);
+        boolean two = row > 22;
+        c.text(PixelFont.fit(m.about(), w - (two ? 26 : 120)), x + (two ? 22 : 118), y + (two ? 18 : 6), Palette.BONE[3]);
+    }
+
+    /** The best time at each tier, whatever the Hazard. */
+    private void best(Canvas c, ContractDef d, float x, float y, int w, boolean on) {
+        c.fill(x, y, w, row - 2, on ? Palette.INK[3] : Palette.INK[2], on ? 1 : 0.4f);
+        c.image(services.sprites().icon(d.id()), x + 2, y + 2);
+        c.text(d.name(), x + 22, y + 6, Palette.BONE[5]);
+        boolean two = row > 22;
+        float at = x + (two ? 22 : 118);
+        float line = y + (two ? 18 : 6);
+        boolean any = false;
+        for (int tier = d.minTier(); tier <= d.maxTier(); tier++) {
+            int least = Integer.MAX_VALUE;
+            for (int hazard = 1; hazard <= 3; hazard++) {
+                least = Math.min(least, profile.records().getOrDefault(Commissions.best(d.id(), tier, hazard), Integer.MAX_VALUE));
+            }
+            if (least < Integer.MAX_VALUE) {
+                String text = "T" + tier + " " + Texts.clock(least);
+                c.text(text, at, line, Palette.BRASS[4]);
+                at += PixelFont.width(text) + 12;
+                any = true;
+            }
+        }
+        if (!any) {
+            c.text("Not completed yet", at, line, Palette.BONE[3]);
         }
     }
 
@@ -115,7 +166,7 @@ final class RecordsScreen extends UiScreen {
         if (banked.isEmpty()) {
             c.text("The Vault is empty", x, 32, Palette.BONE[3]);
         }
-        c.textRight("Upgrades are bought at the base, during an expedition", left + width - 2, c.h() - 22, Palette.BONE[3]);
+        c.textRight("Upgrades are bought at the base", left + width - 2, c.h() - 22, Palette.BONE[3]);
     }
 
     @Override

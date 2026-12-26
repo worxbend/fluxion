@@ -87,6 +87,11 @@ public interface RunView {
     /** Seconds left on the Ascender during the siege, else 0. */
     float siegeLeft();
 
+    /** What the guild would like besides the contract; at most three. */
+    default List<CommissionView> commissions() {
+        return List.of();
+    }
+
     RunSummary summary();
 
     /** Hash of everything that decides the future of the run. */

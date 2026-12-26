@@ -531,3 +531,27 @@ One line at a time, bottom centre, never pausing. Each is shown until done, then
 ## 18. First-build cut line
 
 If time runs short, drop in this order; nothing else depends on these: `poi.shrine`, Hazard levels 2 and 3, `str.relay_gate`, `wpn.arc_coil` chaining through iron veins, `enm.rimeback` lake freezing, `msn.crucible`. Never drop: the ore reactions of section 4, gates, the tide, the siege, or any soft-lock rule.
+
+## 19. Guild commissions
+
+Small goals besides the contracts, each done once (`Commissions`). Three are active: the first three unfinished ones of this order that the Hearth allows. Those active when an expedition starts are the ones it counts for. `CommissionTracker` judges them from events and state; it changes nothing in the run but the profile.
+
+| Id | Name | Goal, within one expedition | From Hearth |
+|---|---|---|---|
+| `com.home` | Heavy load | 250 units brought home | 1 |
+| `com.side_job` | The extra mile | a contract completed with its side job | 1 |
+| `com.caches` | A nose for chests | 3 caches opened | 1 |
+| `com.shrine` | Old faith | a shrine used | 1 |
+| `com.unhurt` | Steady hands | a contract completed without ever being below 25% health | 1 |
+| `com.melt_gold` | Clean pour | 40 units of gold molten, whoever collects it | 2 |
+| `com.blast` | One good bang | 8 kills with one explosion | 1 |
+| `com.fire` | Slow roast | 40 enemies killed while they burn | 1 |
+| `com.quick` | Six minutes | a contract completed in less than 6 minutes | 1 |
+| `com.on_foot` | On foot | a contract of tier 2 or more without a gate or the recall | 2 |
+| `com.conditions` | All weathers | contracts under 3 different conditions, over any number of expeditions | 1 |
+| `com.quench` | Three cold baths | the Mother Furnace quenched 3 times in one fight | 4 |
+
+- Each pays 60 Fe and 30 Co into the Vault the moment it is done, from Hearth 3 also 30 Au. No Seals.
+- **4 done**: one more reroll in every expedition. **8 done**: a free card when leaving the base, every time.
+- The profile keeps them in `records`, together with the conditions won under (`won.*`) and the best time in seconds of every contract, tier and Hazard (`best.*`). The first expedition has no best time, because its quota is smaller. A save without records loads with none; the version stays 1.
+- Shown on the contract board (a tab with the three active ones), in "Upgrades and records" (all of them, and best times), as a notice with `sfx.commission`, and on the summary.

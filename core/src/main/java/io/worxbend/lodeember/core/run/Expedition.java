@@ -4,6 +4,7 @@ import io.worxbend.lodeember.core.api.BagView;
 import io.worxbend.lodeember.core.api.Card;
 import io.worxbend.lodeember.core.api.Channel;
 import io.worxbend.lodeember.core.api.Command;
+import io.worxbend.lodeember.core.api.CommissionView;
 import io.worxbend.lodeember.core.api.Director;
 import io.worxbend.lodeember.core.api.Enemies;
 import io.worxbend.lodeember.core.api.EnemyView;
@@ -82,6 +83,7 @@ public final class Expedition implements Run, RunContext {
     private final Base base;
     private final MissionSystem mission;
     private final PhaseSystem phases;
+    private final CommissionTracker commissions;
     private final PropSystem props;
     private final Player player;
     private final Enemies swarm;
@@ -115,6 +117,7 @@ public final class Expedition implements Run, RunContext {
         base = new Base(this);
         mission = new MissionSystem(this);
         phases = new PhaseSystem(this);
+        commissions = new CommissionTracker(this);
         props = new PropSystem(this);
         player = new Prospector(this);
         swarm = new Swarm(this);
@@ -160,6 +163,7 @@ public final class Expedition implements Run, RunContext {
         gates.tick();
         mission.tick();
         props.tick();
+        commissions.tick();
         phases.tick();
         reportFailedSave();
         tick++;
@@ -234,6 +238,15 @@ public final class Expedition implements Run, RunContext {
         return base;
     }
 
+    CommissionTracker commissionTracker() {
+        return commissions;
+    }
+
+    @Override
+    public List<CommissionView> commissions() {
+        return commissions.all();
+    }
+
     Pois pois() {
         return pois;
     }
@@ -305,6 +318,7 @@ public final class Expedition implements Run, RunContext {
             h = Rng.mix(h * 31 + part);
         }
         h = Rng.mix(h * 31 + projectiles.hiddenState());
+        h = Rng.mix(h * 31 + commissions.hiddenState());
         return h;
     }
 

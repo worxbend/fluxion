@@ -2,6 +2,7 @@ package io.worxbend.lodeember.client.screen;
 
 import io.worxbend.lodeember.core.api.Bonus;
 import io.worxbend.lodeember.core.api.Stat;
+import io.worxbend.lodeember.core.meta.Commissions;
 import java.util.Locale;
 import java.util.Map;
 
@@ -33,6 +34,10 @@ final class Texts {
 
     /** Unknown ids are shown as they are, so that a mismatch is seen. */
     static String message(String id) {
+        String commission = id.substring(id.indexOf('.') + 1);
+        if (Commissions.ALL.has(commission)) {
+            return "Commission done: " + Commissions.ALL.get(commission).name();
+        }
         return MESSAGES.getOrDefault(id, id);
     }
 

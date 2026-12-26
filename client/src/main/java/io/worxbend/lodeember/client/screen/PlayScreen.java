@@ -237,7 +237,10 @@ public final class PlayScreen implements Screen {
 
     void event(GameEvent e) {
         renderer.event(e);
-        audio.event(e, run);
+        // A commission done has a sound of its own; other notices are refusals.
+        if (!(e instanceof GameEvent.Notice n && n.id().startsWith("msg.com."))) {
+            audio.event(e, run);
+        }
         hud.event(e);
         services.screens().report(e);
     }

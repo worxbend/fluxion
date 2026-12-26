@@ -52,6 +52,7 @@ final class ProfileCodec {
         data.put("hazardUnlocked", p.hazardUnlocked());
         data.put("hintsDone", p.hintsDone());
         data.put("nextSeed", p.nextSeed());
+        data.put("records", p.records());
         String body = Json.write(data);
         return "{\"format\":\"" + FORMAT + "\",\"version\":" + VERSION + ",\"crc32\":\"" + crc(body) + "\",\"data\":" + body + "}\n";
     }
@@ -82,7 +83,9 @@ final class ProfileCodec {
             return new Profile(counts(data, "bank"), counts(data, "buildings"), ids(data, "unlocked"),
                     texts(data, "loadout"), (int) number(data, "seals"), (int) number(data, "runs"),
                     (int) number(data, "extractions"), (int) number(data, "hazardUnlocked"), ids(data, "hintsDone"),
-                    number(data, "nextSeed"));
+                    number(data, "nextSeed"),
+                    // Not in saves of the first releases.
+                    data.containsKey("records") ? counts(data, "records") : Map.of());
         } catch (Json.BadJson e) {
             throw new Damaged(e.getMessage());
         }

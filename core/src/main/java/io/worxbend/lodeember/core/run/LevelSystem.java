@@ -3,6 +3,7 @@ package io.worxbend.lodeember.core.run;
 import io.worxbend.lodeember.core.api.Card;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.Stat;
+import io.worxbend.lodeember.core.meta.Commissions;
 import io.worxbend.lodeember.core.meta.UpgradeDef;
 import io.worxbend.lodeember.core.meta.Upgrades;
 import io.worxbend.lodeember.core.util.Rng;
@@ -24,12 +25,15 @@ final class LevelSystem {
     private int glimmer;
     /** Choices earned and not made yet, the open one first: the least rarity each deals. */
     private final Deque<UpgradeDef.Rarity> choices = new ArrayDeque<>();
+    /** One reroll more for those the guild knows well. */
+    private final int thanks;
     private int rerollsUsed;
     private List<Card> offer = List.of();
 
     LevelSystem(Expedition run) {
         this.run = run;
         rng = run.rng("cards");
+        thanks = Commissions.finished(run.profile()) >= Commissions.REROLL_AFTER ? 1 : 0;
     }
 
     /** A level also patches the player up a little, so that fighting on is worth it. */
@@ -171,7 +175,7 @@ final class LevelSystem {
     }
 
     int rerollsLeft() {
-        return Math.max(0, Math.round(run.stats().get(Stat.REROLLS)) - rerollsUsed);
+        return Math.max(0, Math.round(run.stats().get(Stat.REROLLS)) + thanks - rerollsUsed);
     }
 
     boolean choosing() {

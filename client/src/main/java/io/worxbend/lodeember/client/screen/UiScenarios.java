@@ -78,6 +78,7 @@ public final class UiScenarios {
         SCREENS.put("ui-levelup-overclocks", "Cards that change a weapon");
         SCREENS.put("ui-contracts-last", "The board with the queen on it");
         SCREENS.put("ui-cache", "Three things in an old cache");
+        SCREENS.put("ui-commissions", "What the guild would like");
         SCREENS.put("ui-pause", "The pause menu");
         SCREENS.put("ui-leave", "What leaving costs");
         SCREENS.put("ui-briefing", "The board at the base");
@@ -122,7 +123,7 @@ public final class UiScenarios {
                     Map.of("res.iron", 41, "res.gold", 17, "res.blastspar", 9, "res.coal", 3), veteran().bank(), 60 * 731));
             case "ui-extracted" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.EXTRACTED, board(seed).get(2),
                     new RunSummary(Map.of("DRILLED", 181, "MELTED", 66, "BLASTED", 48, "RIG", 40, "SHOT", 6), 23, 341, 412,
-                            ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343));
+                            ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343, List.of("A nose for chests", "Steady hands", "The extra mile")));
             case "ui-ending" -> new EndingScreen(services, 60 * 1711);
             case "ui-first" -> new FirstStartScreen(services);
             case "ui-loading" -> new LoadingScreen(services, board(seed).getFirst(), veteran(), (_, progress) -> {
@@ -137,6 +138,7 @@ public final class UiScenarios {
                     + " could not be made. Nothing of yours is lost.", new IllegalStateException("no route from biome.rootloam to biome.tar_hollows"),
                     () -> { });
             case "ui-records" -> over(services, new RecordsScreen(services, veteran()));
+            case "ui-commissions" -> new ContractsScreen(services, veteran(), _ -> board(seed)).onGuild();
             case "ui-handbook" -> over(services, new HandbookScreen(services, true));
             case "ui-handbook-ores" -> over(services, new HandbookScreen(services, true, HandbookScreen.Page.ORES));
             case "ui-first-shift" -> new LoadingScreen(services, RunSpec.first(seed), Profile.fresh(seed), (_, progress) -> {
@@ -182,7 +184,9 @@ public final class UiScenarios {
         return new Profile(Map.of("res.iron", 212, "res.coal", 95, "res.gold", 61, "res.blastspar", 28, "res.rimeglass", 17),
                 Map.of("bld.hearth", 3, "bld.vault", 2, "bld.forge", 3, "bld.workshop", 2, "bld.drafting", 2, "bld.gatehouse", 5),
                 Set.of("wpn.scattergun", "wpn.mortar", "tool.satchel"),
-                Map.of("slot.0", "wpn.rivet_gun", "slot.1", "wpn.scattergun", "slot.2", "tool.satchel"), 7, 12, 8, 2, Set.of(), 5);
+                Map.of("slot.0", "wpn.rivet_gun", "slot.1", "wpn.scattergun", "slot.2", "tool.satchel"), 7, 12, 8, 2, Set.of(), 5,
+                Map.of("com.home", 1, "com.side_job", 1, "com.caches", 1, "com.blast", 1, "best.msn.haul.1.1", 342, "best.msn.haul.2.2", 401,
+                        "best.msn.boilers.2.1", 611, "won.cond.gassy", 1));
     }
 
     private static List<RunSpec> board(long seed) {

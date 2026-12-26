@@ -6,6 +6,7 @@ import io.worxbend.lodeember.client.gfx.Glyph;
 import io.worxbend.lodeember.client.gfx.Palette;
 import io.worxbend.lodeember.client.gfx.PixelFont;
 import io.worxbend.lodeember.client.input.InputState;
+import io.worxbend.lodeember.core.api.CommissionView;
 import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunSpec;
@@ -30,11 +31,18 @@ public final class SummaryScreen extends UiScreen {
      * All the screen needs, copied so that the run can go.
      *
      * @param lost what was in the bag of a failed run
+     * @param goals commissions of the guild done in this run, a line each
      */
-    record Outcome(RunPhase end, RunSpec spec, RunSummary summary, Map<String, Integer> lost, Map<String, Integer> vault, long ticks) {
+    record Outcome(RunPhase end, RunSpec spec, RunSummary summary, Map<String, Integer> lost, Map<String, Integer> vault, long ticks,
+            List<String> goals) {
+        Outcome(RunPhase end, RunSpec spec, RunSummary summary, Map<String, Integer> lost, Map<String, Integer> vault, long ticks) {
+            this(end, spec, summary, lost, vault, ticks, List.of());
+        }
+
         static Outcome of(Run run) {
             Map<String, Integer> bag = run.phase() == RunPhase.EXTRACTED ? Map.of() : Map.copyOf(run.bag().contents());
-            return new Outcome(run.phase(), run.spec(), run.summary(), bag, Map.copyOf(run.profile().bank()), run.tick());
+            return new Outcome(run.phase(), run.spec(), run.summary(), bag, Map.copyOf(run.profile().bank()), run.tick(),
+                    run.commissions().stream().filter(CommissionView::finished).map(CommissionView::name).toList());
         }
 
         /** Shown once the last thing in the mountain is dead on its hardest day. */
@@ -167,7 +175,8 @@ public final class SummaryScreen extends UiScreen {
         } else if (!out.lost().isEmpty()) {
             row = list(c, "Lost with the bag", out.lost(), right, row, x + w - 8, Palette.FLESH[3]) + 5;
         }
-        list(c, out.end() == RunPhase.EXTRACTED ? "In the Vault" : "Safe in the Vault", out.vault(), right, row, x + w - 8, Palette.INK[1]);
+        row = list(c, out.end() == RunPhase.EXTRACTED ? "In the Vault" : "Safe in the Vault", out.vault(), right, row, x + w - 8, Palette.INK[1]);
+        goals(c, right, row + (compact ? 0 : 5), compact ? 1 : 3);
         c.text("Seed " + out.spec().seed(), x + 8, y + h - 13, Palette.LEATHER[3]);
         String advice = advice(out.end(), out.spec(), out.summary().banked(), out.vault(), out.lost().values().stream().mapToInt(i -> i).sum());
         if (advice != null && counted()) {
@@ -179,6 +188,14 @@ public final class SummaryScreen extends UiScreen {
             }
         }
         stamps(c, right, y + h - (compact ? 28 : 34));
+    }
+
+    /** Commissions done, with what they paid. */
+    private void goals(Canvas c, int x, int y, int most) {
+        for (int i = 0; i < Math.min(most, out.goals().size()); i++) {
+            c.glyph(Glyph.CHECK, x, y + i * 11);
+            c.text("Commission: " + out.goals().get(i), x + 11, y + i * 11, Palette.FUNGUS[2]);
+        }
     }
 
     /** One thing to do differently, or to do next. Null for those who know. */

@@ -107,6 +107,7 @@ final class Pois {
             }
             default -> run.loot().drop(p.resourceId, p.units, x, y);
         }
+        run.commissionTracker().cache();
         run.director().noise(Caches.NOISE);
         run.events().cue("sfx.cache_open", x, y);
     }
@@ -132,6 +133,7 @@ final class Pois {
         }
         p.spent = true;
         run.events().cue("sfx.level_up", p.place.x(), p.place.y());
+        run.commissionTracker().shrine();
         run.levels().freeChoice(UpgradeDef.Rarity.RARE);
     }
 
