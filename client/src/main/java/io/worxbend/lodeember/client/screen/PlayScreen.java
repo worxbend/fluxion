@@ -90,6 +90,7 @@ public final class PlayScreen implements Screen {
             services.screens().push(new LevelUpScreen(services, this));
             return;
         }
+        beforeCards = 0;
         if (lostFocus) {
             lostFocus = false;
             open(new PauseScreen(services, this));
