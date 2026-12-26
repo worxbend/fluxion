@@ -30,6 +30,8 @@ public final class SwarmDirector implements Director {
     private static final float MERCY = 10;
     private static final float MERCY_EVERY = 90;
     private static final float[] ELITE_MINUTES = {4, 8, 12};
+    /** Seconds to save up for a whole pack before a smaller one has to do. */
+    private static final float PATIENCE = 8;
     private static final String FILLER = "enm.skitterling";
     private static final String ELITE = "enm.lodeback";
 
@@ -44,6 +46,9 @@ public final class SwarmDirector implements Director {
     private float borrowed;
     private float owed;
     private EnemyDef wish;
+    /** How many of the wish come together, and how long the purse has been too small for them. */
+    private int pack;
+    private float saving;
     private float wait;
     private float mercy;
     private float mercyWait;
@@ -173,12 +178,14 @@ public final class SwarmDirector implements Director {
             return;
         }
         if (wish == null) {
-            wish = pick();
+            wish(pick());
         }
-        // The small ones come in packs, bigger when it is meant to feel like a wave.
-        int pack = !wish.id().equals(FILLER) ? 1 : beat() == Beat.SURGE ? rng.between(3, 6) : rng.between(1, 3);
         if (purse < wish.cost() * pack) {
-            return;
+            saving += RunContext.DT;
+            if (saving < PATIENCE || purse < wish.cost()) {
+                return;
+            }
+            pack = (int) (purse / wish.cost());
         }
         Enemy first = swarm.arrive(wish.id(), wish.cost());
         if (first == null) {
@@ -201,6 +208,13 @@ public final class SwarmDirector implements Director {
         }
         wish = null;
         wait = beat() == Beat.SURGE ? 0.25f : 0.6f;
+    }
+
+    /** The small ones come in packs, bigger when it is meant to feel like a wave. */
+    private void wish(EnemyDef def) {
+        wish = def;
+        pack = !def.id().equals(FILLER) ? 1 : beat() == Beat.SURGE ? rng.between(3, 6) : rng.between(1, 3);
+        saving = 0;
     }
 
     private void pay(EnemyDef def) {

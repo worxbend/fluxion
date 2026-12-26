@@ -99,6 +99,48 @@ class SwarmDirectorTest {
         }
     }
 
+    /** Whatever comes in one tick is one pack. */
+    @Test
+    void packs_have_every_size_meant_for_them() {
+        try (Cave c = cycling()) {
+            int[] calm = new int[9];
+            int[] wave = new int[9];
+            float earned = 0;
+            for (int i = 0; i < 12 * 60 * 60; i++) {
+                c.director.tick();
+                int n = (int) c.swarm.living().stream().filter(v -> v.type().equals("enm.skitterling")).count();
+                if (n > 0) {
+                    (c.director.beat() == Beat.SURGE ? wave : calm)[n]++;
+                }
+                clear(c);
+                earned += c.director.minute() * 60 > SwarmDirector.QUIET ? c.director.rate() * RunContext.DT : 0;
+            }
+            assertTrue(calm[1] > 5 && calm[2] > 5 && calm[3] > 5, java.util.Arrays.toString(calm));
+            assertTrue(wave[3] > 5 && wave[4] > 5 && wave[5] > 5 && wave[6] > 5, java.util.Arrays.toString(wave));
+            assertEquals(0, calm[7] + wave[7] + wave[8]);
+            assertEquals(earned, c.director.spent(), earned * 0.05f, "the points stay the same");
+        }
+    }
+
+    @Test
+    void a_poor_purse_settles_for_a_smaller_pack() {
+        try (Cave c = new Cave(RunSpec.first(1), Mat.STONE, List.of())) {
+            c.fill(740, 440, 240, 100, Mat.AIR);
+            c.run.player().teleport(520, Cave.FLOOR);
+            c.director.mode(Director.Mode.CYCLE);
+            float calm = 0;
+            float longest = 0;
+            for (int i = 0; i < 120 * 60; i++) {
+                int before = c.director.spent();
+                c.director.tick();
+                clear(c);
+                calm = c.director.spent() > before || c.director.minute() * 60 < 25 ? 0 : calm + RunContext.DT;
+                longest = Math.max(longest, calm);
+            }
+            assertTrue(longest < 13, "nothing for " + longest + " s");
+        }
+    }
+
     @Test
     void it_grows_harder_and_brings_everyone_in_turn() {
         try (Cave c = cycling()) {
