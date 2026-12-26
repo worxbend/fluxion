@@ -26,6 +26,8 @@ final class BoilersContract implements Contract {
     private static final int INTAKE = 6;
     private static final float HEALTH = 300;
     private static final int STAY = 100;
+    /** px from which a boiler shows its numbers to those who have not fed one. */
+    private static final int KNOWN = 200;
     private static final int CONDENSE_REACH = 60;
     /** Cells per second it wins from the air: always a little, so that puddles out of reach never block the contract. */
     private static final float CONDENSE = 4;
@@ -320,6 +322,10 @@ final class BoilersContract implements Contract {
             return b.stalled() ? "Boiler stalled: drill it back to life"
                     : distance(b) > STAY ? "Stay near the boiler"
                     : "Defend the boiler, " + (int) Math.ceil(needs.holdSeconds() - b.held) + " s";
+        }
+        if (distance(b) > KNOWN && boilers.stream().noneMatch(o -> o.coal > 0 || o.done)) {
+            // Numbers mean nothing to somebody who has not seen a boiler yet.
+            return "Find the boilers: " + done() + " of " + COUNT;
         }
         return filled(b) ? "Light the boiler"
                 : "Coal " + Math.min(needs.coal(), (int) b.coal) + "/" + needs.coal() + ", water " + b.water + "/" + needs.waterCells();

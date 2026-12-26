@@ -9,6 +9,8 @@ import io.worxbend.lodeember.core.api.Damage;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.GateView;
 import io.worxbend.lodeember.core.api.PlayerInput;
+import io.worxbend.lodeember.core.api.RunSpec;
+import io.worxbend.lodeember.core.scenario.Scenarios;
 import org.junit.jupiter.api.Test;
 
 /** Finding, powering and using gates, and the recall. The yard has one gate, in its gallery. */
@@ -19,7 +21,11 @@ class GateTest {
 
     /** At the foot of the shaft, 150 px from the gate. */
     private static Expedition yard() {
-        Expedition run = RunRules.scenario("nuggets");
+        return yard(false);
+    }
+
+    private static Expedition yard(boolean first) {
+        Expedition run = Scenarios.all().get("nuggets").withSpec(new RunSpec(1, "msn.haul", 1, "res.iron", 120, 1, first)).start(1);
         run.player().teleport(run.layout().shaftX(), 680);
         return run;
     }
@@ -60,6 +66,73 @@ class GateTest {
             run.command(new Command.Teleport(g.id()));
             RunRules.idle(run, 100);
             assertFalse(run.atBase());
+        }
+    }
+
+    @Test
+    void theGuildPaysForTheFirstGateOfAFirstExpedition() {
+        try (Expedition run = yard(true)) {
+            GateView g = gate(run, "gate.t1_a");
+            run.player().teleport(g.x(), g.y());
+            RunRules.idle(run, 1);
+            run.loot().take("res.iron", run.bag().count("res.iron"));
+            assertTrue(run.gateGift());
+            run.command(new Command.FuelGate(g.id(), "res.iron"));
+            RunRules.idle(run, 1);
+            assertTrue(gate(run, g.id()).powered(), "with an empty bag too");
+            assertFalse(run.gateGift());
+        }
+        try (Expedition run = yard(true)) {
+            GateView g = gate(run, "gate.t1_a");
+            run.player().teleport(g.x(), g.y());
+            RunRules.idle(run, 120);
+            int more = 50 - run.bag().count("res.iron");
+            run.loot().stow("res.iron", more);
+            RunRules.idle(run, 1);
+            int had = run.bag().count("res.iron");
+            int quota = run.mission().done();
+            assertTrue(had >= 50 && quota >= 50, had + " and " + quota);
+            run.command(new Command.FuelGate(g.id(), "res.iron"));
+            RunRules.idle(run, 1);
+            assertTrue(gate(run, g.id()).powered());
+            assertEquals(had, run.bag().count("res.iron"));
+            assertEquals(quota, run.mission().done());
+            // Dark again, it stands for a second gate.
+            ((GateSystem) run.gateNetwork()).powerDown();
+            run.command(new Command.FuelGate(g.id(), "res.iron"));
+            RunRules.idle(run, 1);
+            assertTrue(gate(run, g.id()).powered());
+            assertEquals(had - 20, run.bag().count("res.iron"));
+            assertEquals(quota - 20, run.mission().done());
+        }
+    }
+
+    @Test
+    void crankingTheFirstGateUsesUpTheGift() {
+        try (Expedition run = yard(true)) {
+            GateView g = gate(run, "gate.t1_a");
+            run.player().teleport(g.x(), g.y());
+            RunRules.idle(run, 21 * 60);
+            assertTrue(gate(run, g.id()).powered());
+            assertFalse(run.gateGift());
+        }
+    }
+
+    @Test
+    void anOrdinaryExpeditionPaysForItsFirstGate() {
+        try (Expedition run = yard()) {
+            GateView g = gate(run, "gate.t1_a");
+            run.player().teleport(g.x(), g.y());
+            RunRules.idle(run, 120);
+            run.loot().stow("res.iron", 30);
+            int had = run.bag().count("res.iron");
+            assertFalse(run.gateGift());
+            long before = run.hash();
+            run.command(new Command.FuelGate(g.id(), "res.iron"));
+            RunRules.idle(run, 1);
+            assertTrue(gate(run, g.id()).powered());
+            assertTrue(run.bag().count("res.iron") < had, "paid");
+            assertTrue(before != run.hash());
         }
     }
 

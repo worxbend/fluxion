@@ -40,6 +40,11 @@ public interface RunView {
 
     List<GateView> gates();
 
+    /** Is the next gate free, as the first of a first expedition is? Any {@link Command.FuelGate} wakes it then. */
+    default boolean gateGift() {
+        return false;
+    }
+
     List<Prop> props();
 
     /** The prop E acts on right now, or null. The client opens a panel for {@code bld.*} and the map for a gate. */
@@ -76,6 +81,11 @@ public interface RunView {
 
     /** Cards to choose from; empty when no choice is open. */
     List<Card> offer();
+
+    /** Did the open hand come without a level, for example from a chest? */
+    default boolean offerFree() {
+        return false;
+    }
 
     int rerollsLeft();
 

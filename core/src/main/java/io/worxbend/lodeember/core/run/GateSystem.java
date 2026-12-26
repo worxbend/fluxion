@@ -63,6 +63,8 @@ final class GateSystem implements Gates {
 
     private final Expedition run;
     private final boolean broken;
+    /** The guild pays for the first gate of a first expedition; false once any but the base gate had power. */
+    private boolean gift;
     private final List<Gate> gates = new ArrayList<>();
     private boolean hurt;
     private Gate goal;
@@ -76,6 +78,7 @@ final class GateSystem implements Gates {
     GateSystem(Expedition run) {
         this.run = run;
         broken = Conditions.is(run.spec(), Conditions.BROKEN_GATES);
+        gift = run.spec().firstRun();
         Gate base = new Gate(BASE, run.layout().baseX() + Base.GATE, run.layout().groundY());
         base.found = true;
         base.powered = true;
@@ -167,6 +170,7 @@ final class GateSystem implements Gates {
         g.progress = 1;
         g.powered = true;
         g.found = true;
+        gift &= g.id.equals(BASE);
         run.events().emit(new GameEvent.GatePowered(g.id));
         run.events().cue("sfx.gate_power", g.x, g.y);
     }
@@ -214,8 +218,12 @@ final class GateSystem implements Gates {
             return;
         }
         // The Deep has the network by the throat: only muscle helps now.
-        if (run.phase() == RunPhase.SURGE || run.phase() == RunPhase.SIEGE) {
+        if (awake()) {
             run.notice("msg.gate_unpowered");
+            return;
+        }
+        if (gift) {
+            power(g);
             return;
         }
         float needed = run.stats().get(Stat.GATE_FUEL) * (1 - g.progress);
@@ -225,6 +233,11 @@ final class GateSystem implements Gates {
         } else {
             run.notice("msg.cannot_pay");
         }
+    }
+
+    /** Does the next gate the player wakes cost nothing? */
+    boolean gift() {
+        return gift && !broken;
     }
 
     void travelTo(String gateId) {
@@ -247,7 +260,11 @@ final class GateSystem implements Gates {
 
     /** A broken network, once the Deep is awake: a gate carries one layer up, and there the next one has to be cranked. */
     private boolean oneLayer() {
-        return broken && (run.phase() == RunPhase.SURGE || run.phase() == RunPhase.SIEGE);
+        return broken && awake();
+    }
+
+    private boolean awake() {
+        return run.phase() == RunPhase.SURGE || run.phase() == RunPhase.SIEGE;
     }
 
     /** The nearest living gate of the layer above; of the one above that if the tide or a miner left none; at last the base. */
@@ -369,6 +386,7 @@ final class GateSystem implements Gates {
         for (Gate g : gates) {
             String state = g.dead ? "broken" : g.powered ? "open" : g == cranking ? "work" : "idle";
             String prompt = g.dead || run.phase().ended() ? null : g.powered ? "Travel"
+                    : gift() && !awake() ? "Wake the gate: the guild pays"
                     : broken ? "Stand by to crank the gate" : "Feed the gate, or stand by to crank";
             // At the base the Gatehouse stands around it: only its middle is the gate.
             int reach = g.id.equals(BASE) ? 14 : g.id.equals(RELAY) ? 16 : ROOM / 2;
@@ -401,6 +419,7 @@ final class GateSystem implements Gates {
         int h = Float.floatToIntBits(travel) * 31 + Float.floatToIntBits(travelWait);
         h = h * 31 + Float.floatToIntBits(recall);
         h = h * 31 + Float.floatToIntBits(recallWait);
+        h = h * 31 + (gift ? 1 : 0);
         for (Gate g : gates) {
             h = (h * 31 + Float.floatToIntBits(g.stay)) * 31 + Float.floatToIntBits(g.noise);
         }

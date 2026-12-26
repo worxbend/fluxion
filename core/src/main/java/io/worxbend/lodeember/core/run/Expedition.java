@@ -547,6 +547,11 @@ public final class Expedition implements Run, RunContext {
     }
 
     @Override
+    public boolean gateGift() {
+        return gates.gift();
+    }
+
+    @Override
     public List<Prop> props() {
         return props.all();
     }
@@ -613,6 +618,11 @@ public final class Expedition implements Run, RunContext {
     @Override
     public List<Card> offer() {
         return levels.offer();
+    }
+
+    @Override
+    public boolean offerFree() {
+        return levels.offerFree();
     }
 
     @Override
