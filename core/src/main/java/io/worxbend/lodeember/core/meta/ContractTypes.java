@@ -37,7 +37,7 @@ public final class ContractTypes {
     private static final int[] CRUCIBLE_CELLS = {0, 900, 1200, 1400};
 
     private static final List<BoilerNeeds> BOILERS = List.of(new BoilerNeeds(8, 200, 20), new BoilerNeeds(12, 300, 24),
-            new BoilerNeeds(12, 300, 30), new BoilerNeeds(14, 350, 36));
+            new BoilerNeeds(12, 300, 26), new BoilerNeeds(14, 350, 30));
 
     /** Factor on resource rewards, by Hazard level 1 to 3. */
     private static final float[] HAZARD_REWARD = {1, 1.4f, 1.8f};

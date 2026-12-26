@@ -67,10 +67,13 @@ class ContractsTest {
                 run.player().teleport(b.x(), b.y());
                 press(run);
                 assertTrue(run.mission().task().startsWith("Coal 8/8"), run.mission().task());
+                // While the others were served it won a little from the air.
+                float before = props(run, "prop.boiler").get(i).value01();
+                assertTrue(i == 0 ? before < 0.05f : before > 0.1f && before < 0.6f, "before: " + before);
                 pour(run, b, 120);
                 healthy(run, 30);
                 // The water that reaches it runs in, and up to a second of condensing may have come on top.
-                assertEquals(130 / 200f, props(run, "prop.boiler").get(i).value01(), 0.08f);
+                assertEquals(Math.min(1, before + 130 / 200f), props(run, "prop.boiler").get(i).value01(), 0.08f);
                 // It condenses the rest by itself, faster with no water left around it.
                 healthy(run, 60 * 10);
                 assertEquals("Light the boiler", run.mission().task());

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.worxbend.lodeember.core.api.Damage;
+import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.cell.Mat;
 import io.worxbend.lodeember.core.gen.Place;
 import java.util.List;
@@ -148,7 +149,7 @@ class MotherFurnaceTest {
             c.fill(960, 540, 40, 20, Mat.AIR);
             c.run.player().teleport(980, Cave.FLOOR);
             c.safeTicks(600);
-            assertTrue(m.health > m.maxHealth * 0.55f, "healed to " + m.health);
+            assertTrue(m.health > m.maxHealth * 0.51f, "healed to " + m.health);
             assertTrue(m.body.centerX() > 350 && m.body.centerX() < 730);
         }
     }
@@ -172,5 +173,71 @@ class MotherFurnaceTest {
             c.safeTicks(120);
             assertEquals(null, boss(c), "for good");
         }
+    }
+
+    @Test
+    void nobody_at_a_wall_is_touched_three_times_in_three_seconds() {
+        try (Cave c = cave()) {
+            MotherFurnace m = wake(c);
+            List<Long> touched = new java.util.ArrayList<>();
+            c.run.events().on(GameEvent.PlayerHurt.class, h -> {
+                if (h.kind() == Damage.Kind.MELEE && Math.abs(h.amount() - 15) < 0.1f && !m.anim().equals("stomp")) {
+                    touched.add(c.run.tick());
+                }
+            });
+            // The seal of the door is the wall. She is put against the player again and again.
+            for (int i = 0; i < 40 * 60; i++) {
+                c.run.player().heal(1000);
+                c.run.player().teleport(365, Cave.FLOOR);
+                if (i % 240 == 0) {
+                    m.body.placeFeet(396, Cave.FLOOR);
+                }
+                c.tick();
+            }
+            assertTrue(touched.size() >= 6, "she does touch: " + touched);
+            for (int i = 2; i < touched.size(); i++) {
+                assertTrue(touched.get(i) - touched.get(i - 2) >= 180, touched.toString());
+            }
+        }
+    }
+
+    @Test
+    void a_broken_phase_stays_broken_and_pays() {
+        try (Cave c = cave()) {
+            MotherFurnace m = wake(c);
+            c.safeTicks(30);
+            bring(m, 0.66f);
+            // Until the shield of the safe ticks is gone.
+            c.ticks(70);
+            c.run.player().damage(1, Damage.of(70, Damage.Kind.CRUSH, 0));
+            float weak = c.run.player().health();
+            int before = glimmer(c);
+            bring(m, 0.649f);
+            c.tick();
+            assertEquals(2, m.phase());
+            assertTrue(weak <= 60, "hurt: " + weak);
+            assertTrue(c.run.player().health() >= weak + 35, "healed to " + c.run.player().health());
+            assertEquals(before + 25, glimmer(c));
+            float then = m.health;
+            c.hit(m, 100, Damage.Kind.BULLET);
+            assertEquals(150, then - m.health, 0.1f, "stunned");
+            c.safeTicks(75);
+            then = m.health;
+            c.hit(m, 100, Damage.Kind.BULLET);
+            assertEquals(35, then - m.health, 0.1f, "hot again");
+            for (float share : new float[] {0.645f, 0.295f}) {
+                bring(m, share);
+                for (int i = 0; i < 3600; i++) {
+                    m.recover();
+                }
+                assertEquals(share > 0.3f ? 0.65f : 0.3f, m.health / m.maxHealth, 0.0001f);
+                c.safeTicks(1);
+                assertEquals(share > 0.3f ? 2 : 3, m.phase());
+            }
+        }
+    }
+
+    private static int glimmer(Cave c) {
+        return c.run.nuggets().stream().filter(n -> n.resourceId().equals("res.glimmer")).mapToInt(n -> n.units()).sum();
     }
 }

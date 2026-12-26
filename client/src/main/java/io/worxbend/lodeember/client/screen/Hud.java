@@ -539,6 +539,11 @@ final class Hud {
                 int x = (c.w() - w) / 2 - (c.w() < 400 ? 0 : 15);
                 c.fill(x - 1, y - 1, w + 2, 10, Palette.INK[0], 1);
                 c.bar(x, y, w, 8, e.health01(), Palette.HEALTH);
+                // Where a phase of hers ends, game-design.md 8.2.
+                for (float at : new float[] {0.65f, 0.3f}) {
+                    c.fill(x + Math.round(w * at) - 1, y, 3, 8, Palette.INK[0], 1);
+                    c.fill(x + Math.round(w * at), y, 1, 8, Palette.BONE[5], 1);
+                }
                 c.labelCentered(EnemyTypes.ALL.get(e.type()).name(), x + w / 2f, y - 12, Palette.BONE[5], 1);
                 return y - 14;
             }

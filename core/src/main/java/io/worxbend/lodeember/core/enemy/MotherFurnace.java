@@ -50,6 +50,22 @@ final class MotherFurnace extends Enemy {
     private static final int LAVA_RISE = 60;
     private static final int DEATH_TICKS = 90;
     private static final float ALONE = 400;
+    /** Shares of her health at which a phase ends. What is broken stays broken: she never heals above one. */
+    private static final float[] BORDERS = {1, 0.65f, 0.3f};
+    private static final float RECOVERY = 0.002f;
+    /** Breaking a phase stops her, and pays at once. */
+    private static final float STUNNED = 1.2f;
+    private static final int PRIZE_GLIMMER = 25;
+    private static final int PRIZE_HEAL = 40;
+    /** Contact: seconds between two hits, and after the second, so that nobody at a wall is hit three times in 3 s. */
+    private static final float BITE = 1.2f;
+    private static final float SECOND_BITE = 1.85f;
+    private static final int BITES = 2;
+    /** Bites this far apart have nothing to do with each other. */
+    private static final float FORGET = 4;
+    private static final float RETREAT = 1.5f;
+    private static final float RETREAT_SPEED = 80;
+    private static final float RETREAT_EVERY = 6;
 
     /** 18 damage and 40 cells of lava. */
     private static final Projectiles.Spec SLAG = new Projectiles.Spec("shot.slag", LOB_GRAVITY, 4, 360, 18, Damage.Kind.FIRE,
@@ -82,6 +98,11 @@ final class MotherFurnace extends Enemy {
     private int phase = 1;
     private int dying;
     private int frozenTurn;
+    private float stunned;
+    private int bites;
+    private float sinceBite;
+    private float retreat;
+    private float retreatWait;
 
     MotherFurnace(Swarm swarm, int id, EnemyDef def, float health, Place arena) {
         super(swarm, id, def, "walk", health, 1);
@@ -143,10 +164,9 @@ final class MotherFurnace extends Enemy {
             walkTo(arena.x(), def.speed());
             return;
         }
-        int now = health > 0.65f * maxHealth ? 1 : health > 0.3f * maxHealth ? 2 : 3;
-        if (now > phase) {
-            phase = now;
-            cue("sfx.boss_roar");
+        while (phaseByHealth() > phase) {
+            phase++;
+            crack();
         }
         heat();
         if (phase == 3) {
@@ -155,8 +175,18 @@ final class MotherFurnace extends Enemy {
         if (body.onGround || body.vy > 0) {
             crush();
         }
-        if (quenched > 0 || vent > 0) {
+        stunned = Math.max(0, stunned - DT);
+        sinceBite += DT;
+        retreatWait = Math.max(0, retreatWait - DT);
+        if (quenched > 0 || vent > 0 || stunned > 0) {
             limp();
+            return;
+        }
+        // What she has begun she ends first.
+        if (retreat > 0 && act == Act.WALK) {
+            retreat -= DT;
+            show("walk");
+            move(-side() * RETREAT_SPEED);
             return;
         }
         count();
@@ -169,15 +199,51 @@ final class MotherFurnace extends Enemy {
             case WARN -> warn();
             case CHARGE -> charge();
         }
+        boolean touches = gap() == 0;
         if (act != Act.CHARGE && bite == 0 && strike(0, def.damage() / 2f, Damage.Kind.MELEE, side() * 200, -120, Status.BURNING)) {
-            bite = 0.8f;
+            bite = BITE;
+            if (touches) {
+                bitten();
+            }
         }
+    }
+
+    /** Who stands with his back to the wall gets a gap to leave by. */
+    private void bitten() {
+        bites = sinceBite > FORGET ? 1 : bites + 1;
+        sinceBite = 0;
+        if (bites < BITES) {
+            return;
+        }
+        bites = 0;
+        bite = SECOND_BITE;
+        if (retreatWait == 0) {
+            retreatWait = RETREAT_EVERY;
+            retreat = RETREAT;
+        }
+    }
+
+    private int phaseByHealth() {
+        return health > BORDERS[1] * maxHealth ? 1 : health > BORDERS[2] * maxHealth ? 2 : 3;
+    }
+
+    /** A phase is broken: a moment to breathe, and something for it. */
+    private void crack() {
+        cue("sfx.boss_roar");
+        cue("vfx.steam");
+        act = Act.WALK;
+        retreat = 0;
+        stunned = STUNNED;
+        ctx.loot().drop("res.glimmer", PRIZE_GLIMMER, body.centerX(), body.centerY());
+        ctx.player().heal(PRIZE_HEAL);
+        ctx.events().cue("vfx.heal", ctx.player().body().centerX(), ctx.player().body().centerY());
     }
 
     /** Left alone, also when too far away to be simulated. */
     void recover() {
         if (dying == 0) {
-            health = Math.min(maxHealth, health + maxHealth * 0.01f * DT);
+            float most = maxHealth * BORDERS[Math.max(phase, phaseByHealth()) - 1];
+            health = Math.min(most, health + maxHealth * RECOVERY * DT);
         }
     }
 
@@ -511,7 +577,7 @@ final class MotherFurnace extends Enemy {
 
     @Override
     float toll(Damage.Kind kind, int source) {
-        return source == id ? 0 : quenched > 0 || vent > 0 ? CRACKED : HOT;
+        return source == id ? 0 : quenched > 0 || vent > 0 || stunned > 0 ? CRACKED : HOT;
     }
 
     // ---- her arena
@@ -597,7 +663,16 @@ final class MotherFurnace extends Enemy {
 
     @Override
     public int variant() {
-        return quenched > 0 ? 1 : vent > 0 ? 2 : 0;
+        return quenched > 0 ? 1 : vent > 0 || stunned > 0 ? 2 : 0;
+    }
+
+    @Override
+    int hiddenState() {
+        int h = phase * 31 + bites;
+        for (float f : new float[] {stunned, sinceBite, retreat, retreatWait, bite}) {
+            h = h * 31 + Float.floatToIntBits(f);
+        }
+        return h;
     }
 
     @Override
