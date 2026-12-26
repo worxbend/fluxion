@@ -10,12 +10,16 @@ import io.worxbend.lodeember.core.api.CommissionView;
 import io.worxbend.lodeember.core.api.GameEvent;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunSpec;
+import io.worxbend.lodeember.core.gen.Layout;
+import io.worxbend.lodeember.core.gen.Place;
+import io.worxbend.lodeember.core.gen.WorldGen;
 import io.worxbend.lodeember.core.meta.Profile;
 import io.worxbend.lodeember.core.meta.TaskTypes;
 import io.worxbend.lodeember.core.scenario.Arena;
 import io.worxbend.lodeember.core.scenario.Scenario;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.DoubleConsumer;
 import org.junit.jupiter.api.Test;
 
 /** Short tasks: always one or two, never too many, and the same for the same seed. */
@@ -142,5 +146,68 @@ class TasksTest {
             assertEquals(RunPhase.SURGE, run.phase());
             assertFalse(run.tasks().isEmpty());
         }
+    }
+
+    /** An arena that says it lies as deep as one likes. */
+    private static final class Sinking implements WorldGen, Layout {
+        private final Arena arena = new Arena();
+        private int tier = 1;
+
+        @Override
+        public Result generate(RunSpec spec, DoubleConsumer progress) {
+            Result made = arena.generate(spec, progress);
+            return new Result(made.world(), this, made.report());
+        }
+
+        @Override
+        public int baseX() {
+            return arena.baseX();
+        }
+
+        @Override
+        public int groundY() {
+            return arena.groundY();
+        }
+
+        @Override
+        public int shaftX() {
+            return arena.shaftX();
+        }
+
+        @Override
+        public int tierAt(int x, int y) {
+            return tier;
+        }
+
+        @Override
+        public List<Place> places() {
+            return List.of();
+        }
+    }
+
+    @Test
+    void coalIsNotAskedForFarBelowTheCoal() {
+        Sinking world = new Sinking();
+        RunSpec spec = new RunSpec(1, "msn.haul", 4, "res.gold", 60, 1, false);
+        boolean seen = false;
+        for (long seed = 1; seed < 20 && !seen; seed++) {
+            world.tier = 1;
+            try (Expedition run = Scenario.named("test", "").withWorld(world).withProfile(Profile.fresh(1)).withSpec(spec).start(seed)) {
+                RunRules.idle(run, 1);
+                RunRules.stand(run, 260);
+                RunRules.idle(run, 90);
+                if (run.tasks().stream().noneMatch(t -> t.id().equals("task.coal"))) {
+                    continue;
+                }
+                seen = true;
+                world.tier = 3;
+                RunRules.idle(run, 61);
+                assertTrue(run.tasks().stream().anyMatch(t -> t.id().equals("task.coal")), "a layer deeper it is still on the way");
+                world.tier = 4;
+                RunRules.idle(run, 61);
+                assertTrue(run.tasks().stream().noneMatch(t -> t.id().equals("task.coal")));
+            }
+        }
+        assertTrue(seen);
     }
 }

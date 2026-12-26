@@ -160,7 +160,8 @@ final class Tasks {
                 int tier = reach > 1 ? 1 : run.layout().tierAt((int) b.centerX(), (int) b.footY() + t.target(run.spec().tier()));
                 yield tier > 0 && tier <= run.spec().tier();
             }
-            case "task.coal" -> reach > 1 || run.layout().tierAt((int) b.centerX(), (int) b.footY()) <= COAL;
+            // One layer deeper it may still be on the way home; below that it would only block the place of another.
+            case "task.coal" -> run.layout().tierAt((int) b.centerX(), (int) b.footY()) <= COAL + reach - 1;
             case "task.blast" -> "tool.satchel".equals(run.player().utility()) || carries("wpn.mortar");
             case "task.cache" -> cache(b, CACHE * reach);
             default -> true;

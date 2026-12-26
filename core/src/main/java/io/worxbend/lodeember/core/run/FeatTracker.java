@@ -37,6 +37,9 @@ final class FeatTracker {
     private final Map<String, Integer> now = new TreeMap<>();
     private final Map<String, Integer> ammo = new HashMap<>();
     private boolean settled;
+    /** What {@link #judge} saw last: nothing can be earned while neither a count nor the profile moved. */
+    private boolean counted = true;
+    private Profile judged;
     private float hurt;
     private boolean shot;
     /** The bag could not have taken more at the end of the last tick. */
@@ -91,12 +94,14 @@ final class FeatTracker {
     private void add(String record, int n) {
         if (n > 0) {
             now.merge(record, n, Integer::sum);
+            counted = true;
         }
     }
 
     private void best(String record, int n) {
-        if (n > 0) {
-            now.merge(record, n, Math::max);
+        if (n > now.getOrDefault(record, 0)) {
+            now.put(record, n);
+            counted = true;
         }
     }
 
@@ -122,7 +127,7 @@ final class FeatTracker {
         Body b = run.player().body();
         int layer = run.layout().tierAt((int) b.centerX(), (int) b.centerY());
         if (layer > 0 && !now.containsKey(LAYERS[layer])) {
-            now.put(LAYERS[layer], 1);
+            best(LAYERS[layer], 1);
         }
         int turrets = 0;
         for (StructureView s : run.structures()) {
@@ -167,6 +172,10 @@ final class FeatTracker {
     }
 
     private void judge() {
+        if (!counted && run.profile() == judged) {
+            return;
+        }
+        counted = false;
         for (Feat f : Feats.ALL.all()) {
             if (!Feats.earned(run.profile(), f) && Feats.done(f, run.profile(), this::value) >= f.target()) {
                 run.bank().change(run.profile().withRecord(f.id(), 1));
@@ -175,6 +184,7 @@ final class FeatTracker {
                 run.events().cue("sfx.feat", run.player().body().centerX(), run.player().body().centerY());
             }
         }
+        judged = run.profile();
     }
 
     List<FeatView> all() {

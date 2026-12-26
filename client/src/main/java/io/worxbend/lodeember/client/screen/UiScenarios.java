@@ -150,7 +150,7 @@ public final class UiScenarios {
                     new RunSummary(Map.of("DRILLED", 181, "MELTED", 66, "BLASTED", 48, "RIG", 40, "SHOT", 6), 23, 341, 412,
                             ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343, null, Goals.next(veteran().withBank(Map.of("res.iron", 300))), 1, false,
                             List.of("A nose for chests"), Goals.share(veteran().withBank(Map.of("res.iron", 300))),
-                            career(Set.of("feat.chain", "feat.clean"), Set.of("feat.exterminator")),
+                            career(Set.of("feat.chain", "feat.clean", "feat.hundred", "feat.queen"), Set.of("feat.exterminator")),
                             Map.of("chain", 23, "best.chain", 14, "veins", 6, "shifts", 2, "best.home", 260)));
             case "ui-lost-early" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.ABANDONED, spec,
                     new RunSummary(Map.of("DRILLED", 12), 0, 0, 3, Cost.FREE, 0), Map.of("res.iron", 12), Map.of("res.iron", 40, "res.coal", 20), 60 * 95, null,

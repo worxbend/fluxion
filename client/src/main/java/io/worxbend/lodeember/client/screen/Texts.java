@@ -62,7 +62,7 @@ final class Texts {
             return "Feat: " + Feats.ALL.get(joy).name();
         }
         if (joy.startsWith(SEEN)) {
-            return "New in the handbook: " + EnemyTypes.ALL.get(joy.substring(SEEN.length())).name();
+            return "First kill: " + EnemyTypes.ALL.get(joy.substring(SEEN.length())).name();
         }
         return MESSAGES.getOrDefault(id, id);
     }

@@ -639,7 +639,7 @@ Measured, bot, first two expeditions, seeds 501 to 504: 6, 6, 7 and 8 feats. "Ha
 | Id (`task.`) | Text | Tier 1 / 2 / 3 / 4 | Drawn only |
 |---|---|---|---|
 | `ore` | Mine n ore | 30 / 35 / 40 / 45 | |
-| `coal` | Mine n coal | 10 | in the two upper layers, where coal is |
+| `coal` | Mine n coal | 10 | in the two upper layers, where coal is; called off in the fourth |
 | `kills` | Kill n | 10 / 14 / 18 / 22 | also in surge and siege |
 | `depth` | Go n m deeper | 100 | if that is not below the layer of the contract |
 | `blast` | Blow something up | 1 | with a Satchel Charge or a mortar |
@@ -652,8 +652,8 @@ One that is done drops 3 + tier glimmer at the player's feet with `sfx.task_done
 ### Bounties
 
 - The first 2 lodebacks killed in an expedition each carry a hand of cards of at least rare. That is the reason to choose Hunted. Measured on tier 2 hauls, seeds 511 to 513: plain 0, 1 and 0 rare hands of 7, 12 and 10 cards; hunted 0, 1 and 1 of 3, 9 and 12. All six runs ended normally, plain 2 won, hunted 2.
-- The first kill of each kind in a career drops 8 glimmer and says that it is new in the handbook.
+- The first kill of each kind in a career drops 8 glimmer and names it: "First kill: Borer".
 
 ### Records on the summary
 
-Best chain, veins cleared and overtime shifts are listed when there were any. A number above the record of all earlier expeditions gets the stamp "Best": kills, units brought home, chain, veins, shifts. Below the commissions stand up to 3 feats of the run and the nearest unfinished feat that the run moved, from 60% on. The next purchase has a bar, after a defeat too. With large text the cause of death and the next purchase come first.
+Best chain, veins cleared and overtime shifts are listed when there were any. A number above the record of all earlier expeditions gets the stamp "Best": kills, units brought home, chain, veins, shifts. Below the commissions stand up to 3 feats of the run (with more than that, two and how many more) and the nearest unfinished feat that the run moved, from 60% on. The next purchase has a bar, after a defeat too. With large text the cause of death and the next purchase come first.
