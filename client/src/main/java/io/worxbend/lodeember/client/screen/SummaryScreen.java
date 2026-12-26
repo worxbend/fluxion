@@ -10,7 +10,6 @@ import io.worxbend.lodeember.core.api.Run;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunSpec;
 import io.worxbend.lodeember.core.api.RunSummary;
-import io.worxbend.lodeember.core.meta.Buildings;
 import io.worxbend.lodeember.core.meta.ContractTypes;
 import io.worxbend.lodeember.core.meta.ResourceDef;
 import io.worxbend.lodeember.core.meta.Resources;
@@ -30,14 +29,15 @@ public final class SummaryScreen extends UiScreen {
      * All the screen needs, copied so that the run can go.
      *
      * @param lost what was in the bag of a failed run
+     * @param next what to buy or save for, see {@link Goals#next}, or null
      * @param own the one thing in hand that can hurt its owner, see {@link Causes#own}
      */
     record Outcome(RunPhase end, RunSpec spec, RunSummary summary, Map<String, Integer> lost, Map<String, Integer> vault, long ticks,
-            String own) {
+            String own, String next) {
         static Outcome of(Run run) {
             Map<String, Integer> bag = run.phase() == RunPhase.EXTRACTED ? Map.of() : Map.copyOf(run.bag().contents());
             return new Outcome(run.phase(), run.spec(), run.summary(), bag, Map.copyOf(run.profile().bank()), run.tick(),
-                    Causes.own(run.player()));
+                    Causes.own(run.player()), Goals.next(run.profile()));
         }
 
         /** Shown once the last thing in the mountain is dead on its hardest day. */
@@ -155,7 +155,9 @@ public final class SummaryScreen extends UiScreen {
         c.fill(x + 8, y + 17, w - 16, 1, Palette.BONE[2], 1);
         int column = w / 2 - 14;
         int step = compact ? 10 : 12;
-        List<Row> table = shown(compact);
+        // A win always says what comes next, if need be instead of how the ore was won.
+        int room = out.end() == RunPhase.EXTRACTED ? (h - 18 - advised(column).size() * 10 - 25) / step : rows.size();
+        List<Row> table = shown(compact, room);
         for (int i = 0; i < table.size(); i++) {
             float progress = Math.clamp((shown - i * LINE_TICKS) / (float) LINE_TICKS, 0, 1);
             if (progress > 0) {
@@ -172,14 +174,13 @@ public final class SummaryScreen extends UiScreen {
             row = list(c, "Lost with the bag", out.lost(), right, row, x + w - 8, Palette.FLESH[3]) + 5;
         }
         list(c, out.end() == RunPhase.EXTRACTED ? "In the Vault" : "Safe in the Vault", out.vault(), right, row, x + w - 8, Palette.INK[1]);
-        int y1 = y + 25 + (counted() ? shown(compact).size() : 0) * step;
+        int y1 = y + 25 + (counted() ? table.size() : 0) * step;
         if (counted() && out.summary().killedBy() != null) {
             y1 = cause(c, x + 8, y1, column);
         }
         c.text("Seed " + out.spec().seed(), x + 8, y + h - 13, Palette.LEATHER[3]);
-        String advice = advice(out.end(), out.spec(), out.summary().banked(), out.vault(), out.lost().values().stream().mapToInt(i -> i).sum());
-        if (advice != null && counted()) {
-            List<String> lines = PixelFont.wrap(advice, column);
+        if (counted()) {
+            List<String> lines = advised(column);
             int line = y + h - 18 - lines.size() * 10;
             // A cause of death says more than general advice.
             for (String l : line >= y1 ? lines : List.<String>of()) {
@@ -191,8 +192,14 @@ public final class SummaryScreen extends UiScreen {
     }
 
     /** With large text the cause of death needs the room of how the ore was won. */
-    private List<Row> shown(boolean compact) {
-        return compact && out.summary().killedBy() != null ? rows.subList(rows.size() - 2, rows.size()) : rows;
+    private List<Row> shown(boolean compact, int room) {
+        int most = compact && out.summary().killedBy() != null ? 2 : Math.max(2, room);
+        return rows.subList(Math.max(0, rows.size() - most), rows.size());
+    }
+
+    private List<String> advised(int column) {
+        String advice = advice(out.end(), out.spec(), out.summary().banked(), out.next(), out.lost().values().stream().mapToInt(i -> i).sum());
+        return advice == null ? List.of() : PixelFont.wrap(advice, column);
     }
 
     /** What did it, what helps against it, and what hurt most. Returns where it ends. */
@@ -215,17 +222,16 @@ public final class SummaryScreen extends UiScreen {
         return row;
     }
 
-    /** One thing to do differently, or to do next. Null for those who know. */
-    static String advice(RunPhase end, RunSpec spec, int banked, Map<String, Integer> vault, int lost) {
+    /** One thing to do differently, or to do next. Null after a win with nothing left to build. */
+    static String advice(RunPhase end, RunSpec spec, int banked, String next, int lost) {
         if (end == RunPhase.EXTRACTED) {
-            return spec.firstRun() ? "Well done. Two Seals raise the Hearth and open deeper contracts." : null;
+            return spec.firstRun() && next != null ? "Well done. " + next : next;
         }
         if (banked == 0) {
             return lost == 0 ? "Stay close to the shaft at first. The contract waits for you."
                     : "Bank earlier: at 40 ore wake a gate, go home and step on the Vault pad.";
         }
-        boolean rich = Buildings.ALL.all().stream().anyMatch(d -> d.startLevel() == 0 && d.cost(1).coveredBy(vault));
-        return rich ? "You can afford a new building. Buy it first thing next time." : "Every banked bag makes the next run easier.";
+        return next != null && next.startsWith("You can afford") ? next + ". Buy it first thing next time." : "Every banked bag makes the next run easier.";
     }
 
     /** Amounts in a grid of three columns. Returns where it ends. */

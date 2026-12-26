@@ -74,6 +74,7 @@ public final class UiScenarios {
         SCREENS.put("ui-hud", "The HUD with everything lit");
         SCREENS.put("ui-hurt", "Hits from three sides and two attacks from outside the picture");
         SCREENS.put("ui-boilers", "Three boilers to find, the bag nearly full");
+        SCREENS.put("ui-shop", "At the base with enough in the Vault for a purchase");
         SCREENS.put("ui-surge", "The HUD in the surge");
         SCREENS.put("ui-siege", "The HUD in the siege, health low");
         SCREENS.put("ui-gate", "Feeding a gate");
@@ -123,10 +124,10 @@ public final class UiScenarios {
             case "summary" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.FAILED, spec,
                     new RunSummary(Map.of("DRILLED", 142, "BLASTED", 19), 12, 64, 87, Cost.FREE, 0, "enm.skitterling",
                             Map.of("enm.skitterling", 64, "mat.fire", 22, "self", 11, "mat.acid", 4)),
-                    Map.of("res.iron", 41, "res.gold", 17, "res.blastspar", 9, "res.coal", 3), veteran().bank(), 60 * 731, null));
+                    Map.of("res.iron", 41, "res.gold", 17, "res.blastspar", 9, "res.coal", 3), veteran().bank(), 60 * 731, null, Goals.next(veteran())));
             case "ui-extracted" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.EXTRACTED, board(seed).get(2),
                     new RunSummary(Map.of("DRILLED", 181, "MELTED", 66, "BLASTED", 48, "RIG", 40, "SHOT", 6), 23, 341, 412,
-                            ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343, null));
+                            ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343, null, Goals.next(veteran().withBank(Map.of("res.iron", 300)))));
             case "ui-ending" -> new EndingScreen(services, 60 * 1711);
             case "ui-first" -> new FirstStartScreen(services);
             case "ui-loading" -> new LoadingScreen(services, spec, veteran(), (_, progress) -> {
@@ -265,6 +266,10 @@ public final class UiScenarios {
         return b;
     }
 
+    private static Prop focus(Run run, String type) {
+        return run.props().stream().filter(p -> p.type().equals(type)).findFirst().orElseThrow();
+    }
+
     private static Bag bag() {
         Map<String, Integer> units = new LinkedHashMap<>();
         units.put("res.ember", 6);
@@ -281,7 +286,7 @@ public final class UiScenarios {
         Profile profile = veteran();
         services.settings().captions = name.equals("ui-surge");
         Expedition real = Expedition.start(new RunSetup(RunSpec.first(seed), profile, SaveStores.memory(profile), gen), _ -> { });
-        if (!wide && !name.equals("ui-siege")) {
+        if (!wide && !name.equals("ui-siege") && !name.equals("ui-shop")) {
             real.player().teleport(arena.baseX() + 250, arena.groundY());
         }
         if (wide) {
@@ -320,6 +325,9 @@ public final class UiScenarios {
                 s.with("mission", new Mission("Cold Boilers", "Coal 4/20, water 120/400", 1, 3));
                 s.with("markers", List.of(new Marker("objective", x + 700, y + 60), new Marker("objective", x - 420, y + 340)));
             }
+            case "ui-shop" -> s.with("phase", RunPhase.BRIEF).with("props", real.props()).with("profile",
+                    Profile.fresh(1).withBank(Map.of("res.iron", 44, "res.coal", 31)).withHints(Set.of("hint.move", "hint.ore", "hint.shoot")))
+                    .with("spec", board(seed).get(0)).with("focus", focus(real, "bld.vault"));
             case "ui-surge" -> {
                 s.with("phase", RunPhase.SURGE).with("tideY", y + 214).with("channel", new Channel("crank", 0.4f));
                 s.with("mission", new Mission("Ore Quota: Iron", "Get back to the base and start the Ascender", 60, 60));

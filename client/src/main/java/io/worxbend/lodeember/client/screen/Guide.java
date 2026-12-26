@@ -8,9 +8,9 @@ import io.worxbend.lodeember.core.api.Prop;
 import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunView;
 import io.worxbend.lodeember.core.meta.BuildingDef;
-import io.worxbend.lodeember.core.meta.Buildings;
 import io.worxbend.lodeember.core.phys.Body;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
@@ -22,18 +22,28 @@ import java.util.function.Supplier;
  */
 final class Guide {
     /** Hints that say the same as a step. */
-    static final Set<String> TEACHES = Set.of("hint.move", "hint.drill", "hint.ore", "hint.shoot", "hint.gate", "hint.bag", "hint.upgrade",
+    static final Set<String> TEACHES = Set.of("hint.move", "hint.drill", "hint.ore", "hint.shoot", "hint.gate", "hint.bag",
             "hint.wake", "hint.siege");
+    /** What the ores do: too much at once before the first ore is in the bag. */
+    private static final Set<String> LATER = Set.of("hint.coal", "hint.gold", "hint.blastspar", "hint.rimeglass", "hint.ember");
     private static final int POCKET = 40;
     private static final int KILLS = 3;
     private static final int LOOK_EVERY = 6;
 
-    /** @param share how much is done, 0 to 1, or null if that cannot be said */
-    record Step(String title, String text, BooleanSupplier done, Supplier<Float> share, Supplier<Marker> where) {}
+    /**
+     * @param done true when there is nothing left to do here
+     * @param proof true when it has been done, so that everything before it needs no word either
+     * @param share how much is done, 0 to 1, or null if that cannot be said
+     */
+    record Step(String title, Supplier<String> says, BooleanSupplier done, BooleanSupplier proof, Supplier<Float> share, Supplier<Marker> where) {
+        String text() {
+            return says.get();
+        }
+    }
 
     private final RunView run;
     private final List<Step> steps = new ArrayList<>();
-    private final Step fight = new Step("Defend yourself", "They heard you. {FIRE} fires where you point. Keep moving", () -> false,
+    private final Step fight = new Step("Defend yourself", () -> "They heard you. {FIRE} fires where you point. Keep moving", () -> false, () -> false,
             () -> killed() / (float) KILLS, () -> null);
     private int at;
     private int sinceStep = 1000;
@@ -45,37 +55,76 @@ final class Guide {
     private boolean powered;
     private boolean banked;
     private boolean bought;
+    private boolean spent;
+    private final Step pocket;
 
     Guide(RunView run) {
         this.run = run;
+        if (Goals.affordable(run.profile()) != null) {
+            // Somebody who died with a full Vault: first the purchase, then the mountain.
+            before("Spend it", this::offer, () -> bought || Goals.affordable(run.profile()) == null || depth() > 50, () -> bought, this::shop);
+        }
         add("Try your legs", "{LEFT} {RIGHT} walk. {JUMP} jumps: hold it to fly", () -> flown >= 40, () -> flown / 40, () -> null);
         add("Into the mountain", "The shaft is beside the base. Drop in, and hold {JUMP} to brake", () -> depth() > 50, null,
                 () -> new Marker("guide", run.layout().shaftX(), run.layout().groundY()));
         add("Drill", "Hold {DRILL} and point at the rock. You can dig anywhere", () -> dug >= 150, () -> dug / 150f, () -> null);
         add("Fill your pockets", "Iron glints. Drill it and walk over the nuggets. Bring together " + POCKET + " ore",
                 () -> banked || powered || run.bag().used() >= POCKET, () -> run.bag().used() / (float) POCKET, () -> marker("objective"));
+        pocket = steps.getLast();
         add("Wake a gate", "Gates take you home. {INTERACT} feeds it 20 ore. Out of ore? Stay close and it cranks", () -> powered || banked,
                 null, () -> gate(false));
         add("Take it home", "{INTERACT} at the gate, choose the base, then step on the Vault pad. Until then death takes it all", () -> banked,
                 null, () -> home() ? prop("prop.vault_pad") : gate(true));
-        add("Spend it", "Upgrades last for good. {INTERACT} at the Medbay: more health in every expedition", () -> bought || !affordable() || depth() > 50,
-                null, () -> prop("bld.medbay"));
+        before("Spend it", this::offer, () -> spent || Goals.affordable(run.profile()) == null || depth() > 50, () -> spent, this::shop);
         add("Finish the quota", "Go back down for the rest. The last piece wakes the Deep, so know your way home", () -> false,
                 () -> run.mission().progress01(), this::rest);
-        steps.add(new Step("Get out", "Lava climbs after you. Gates only crank now: stay close to one, or fly up the shaft",
-                () -> home() || run.phase() == RunPhase.SIEGE, null, () -> null));
-        steps.add(new Step("Start the Ascender", "{INTERACT} at the tall machine on the right. It needs time to charge",
-                () -> run.phase() == RunPhase.SIEGE, null, () -> prop("prop.ascender")));
-        steps.add(new Step("Hold the base", "They all come now. Stay between the walls until the Ascender is ready",
-                () -> run.phase() == RunPhase.SIEGE && run.siegeLeft() == 0, null, () -> null));
-        steps.add(new Step("Board it", "{INTERACT} at the Ascender. Everything in your bag comes along", () -> run.phase().ended(), null,
-                () -> prop("prop.ascender")));
+        after("Get out", "Lava climbs after you. Gates only crank now: stay close to one, or fly up the shaft",
+                () -> home() && run.phase() == RunPhase.SURGE || run.phase() == RunPhase.SIEGE, () -> null);
+        after("Start the Ascender", "{INTERACT} at the tall machine on the right. It needs time to charge",
+                () -> run.phase() == RunPhase.SIEGE, () -> prop("prop.ascender"));
+        after("Hold the base", "They all come now. Stay between the walls until the Ascender is ready",
+                () -> run.phase() == RunPhase.SIEGE && run.siegeLeft() == 0, () -> null);
+        after("Board it", "{INTERACT} at the Ascender. Everything in your bag comes along", () -> run.phase().ended(),
+                () -> prop("prop.ascender"));
     }
 
     /** A step of the time before the Deep wakes; once it is awake, nobody needs it any more. */
     private void add(String title, String text, BooleanSupplier done, Supplier<Float> share, Supplier<Marker> where) {
-        steps.add(new Step(title, text, () -> done.getAsBoolean() || run.phase() == RunPhase.SURGE || run.phase() == RunPhase.SIEGE, share,
-                where));
+        BooleanSupplier over = () -> done.getAsBoolean() || awake();
+        steps.add(new Step(title, () -> text, over, over, share, where));
+    }
+
+    /** A purchase: a step that can be skipped without having been taken. */
+    private void before(String title, Supplier<String> says, BooleanSupplier done, BooleanSupplier proof, Supplier<Marker> where) {
+        steps.add(new Step(title, says, () -> done.getAsBoolean() || awake(), proof, null, where));
+    }
+
+    private void after(String title, String text, BooleanSupplier done, Supplier<Marker> where) {
+        steps.add(new Step(title, () -> text, done, done, null, where));
+    }
+
+    private boolean awake() {
+        return run.phase() == RunPhase.SURGE || run.phase() == RunPhase.SIEGE;
+    }
+
+    private String offer() {
+        String offer = Goals.offer(run.profile());
+        return offer == null ? "Upgrades last for good" : offer + ". {INTERACT} there. It lasts for good";
+    }
+
+    private Marker shop() {
+        BuildingDef d = Goals.affordable(run.profile());
+        return d == null ? null : prop(d.id());
+    }
+
+    /** Hints not to show now: those a step gives anyway, and what is too early. */
+    Set<String> silent() {
+        if (at >= steps.indexOf(pocket)) {
+            return TEACHES;
+        }
+        Set<String> all = new HashSet<>(TEACHES);
+        all.addAll(LATER);
+        return all;
     }
 
     List<Step> steps() {
@@ -90,7 +139,10 @@ final class Guide {
             case GameEvent.EnemyKilled _ -> kills++;
             case GameEvent.GatePowered _ -> powered = true;
             case GameEvent.Banked _ -> banked = true;
-            case GameEvent.Acquired a -> bought |= !a.id().startsWith("up.");
+            case GameEvent.Acquired a -> {
+                bought |= !a.id().startsWith("up.");
+                spent |= banked && !a.id().startsWith("up.");
+            }
             default -> { }
         }
     }
@@ -108,6 +160,12 @@ final class Guide {
             return false;
         }
         int was = at;
+        // Whoever has done a later step knows the ones before it.
+        for (int i = steps.size() - 1; i >= at; i--) {
+            if (steps.get(i).proof().getAsBoolean()) {
+                at = i + 1;
+            }
+        }
         while (at < steps.size() && steps.get(at).done().getAsBoolean()) {
             at++;
         }
@@ -144,15 +202,6 @@ final class Guide {
 
     private int depth() {
         return Math.round(run.player().body().footY()) - run.layout().groundY();
-    }
-
-    private boolean affordable() {
-        for (BuildingDef d : Buildings.ALL.all()) {
-            if (BuildingScreen.refusal(d, run.profile()) == null) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private boolean enemyNear() {

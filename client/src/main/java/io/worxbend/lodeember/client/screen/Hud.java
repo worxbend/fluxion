@@ -26,6 +26,8 @@ import io.worxbend.lodeember.core.api.RunPhase;
 import io.worxbend.lodeember.core.api.RunView;
 import io.worxbend.lodeember.core.api.Status;
 import io.worxbend.lodeember.core.enemy.EnemyTypes;
+import io.worxbend.lodeember.core.meta.BuildingDef;
+import io.worxbend.lodeember.core.meta.Buildings;
 import io.worxbend.lodeember.core.meta.Resources;
 import io.worxbend.lodeember.core.meta.SideJob;
 import io.worxbend.lodeember.core.phys.Body;
@@ -54,6 +56,8 @@ final class Hud {
     private static final int FOLD = 360;
     private static final float FULL_BAG = 0.6f;
     private static final int TASK_ARROWS = 2;
+    /** Ticks the line and arrow to the shop stay after coming home. */
+    private static final int OFFER = 25 * 60;
 
     private static final class Line {
         final String text;
@@ -95,6 +99,7 @@ final class Hud {
     private int levelAge = 1000;
     private int hitAge = 1000;
     private int taskAge;
+    private int offerAge;
     private int fullAge = 1000;
     private String task = "";
     private float ghost = 1;
@@ -176,7 +181,8 @@ final class Hud {
             stepAge = 0;
         }
         // Whoever turns hints off half way is left alone at once.
-        hints.leaveOut(guiding() ? Guide.TEACHES : Set.of());
+        hints.leaveOut(guiding() ? guide.silent() : Set.of());
+        shopping();
         PlayerView p = run.player();
         float health = p.health() / p.maxHealth();
         ghost = health >= ghost ? health : Math.max(health, ghost - 1 / 30f);
@@ -200,6 +206,24 @@ final class Hud {
         }
         lastAmmo = ammo;
         spread = Math.max(0, spread - 0.25f);
+    }
+
+    /** Whoever comes home rich, or starts rich, is told once per visit what to spend it on. */
+    private void shopping() {
+        Body b = run.player().body();
+        boolean open = run.phase() == RunPhase.BRIEF || run.phase() == RunPhase.DEPLOY || run.phase() == RunPhase.OBJECTIVE;
+        if (!open || !services.settings().hints || guiding() || !run.layout().inBase(b.centerX(), b.footY())) {
+            offerAge = 0;
+            return;
+        }
+        if (offerAge < OFFER) {
+            offerAge++;
+        }
+    }
+
+    /** What to buy now, or null. */
+    private BuildingDef offered() {
+        return offerAge == 0 || offerAge == OFFER ? null : Goals.affordable(run.profile());
     }
 
     private boolean guiding() {
@@ -542,7 +566,8 @@ final class Hud {
             return line;
         }
         boolean compact = c.w() < 400;
-        String text = "{INTERACT} " + f.prompt();
+        String text = "{INTERACT} " + (Buildings.ALL.has(f.type()) && !f.type().equals("bld.ascender")
+                ? Goals.prompt(Buildings.ALL.get(f.type()), run.profile()) : f.prompt());
         int w = Rich.width(services.bindings(), text);
         float x = compact ? (c.w() - w) / 2f : Math.clamp(screenX(c, f.x()) - w / 2f, 8, Math.max(8, c.w() - w - 8));
         float y = compact ? line : Math.clamp(screenY(c, f.y() - f.h()) - 18, below + 6, c.h() - 74);
@@ -568,6 +593,9 @@ final class Hud {
     /** Returns the top edge of what it wrote. */
     private int hint(Canvas c, int y) {
         String text = services.settings().hints ? hints.current() : null;
+        if (text == null && offered() != null) {
+            text = Goals.offer(run.profile());
+        }
         if (text == null) {
             return y + 13;
         }
@@ -646,6 +674,11 @@ final class Hud {
         pointed.add(box(screenX(c, b.centerX()) - 18, screenY(c, b.centerY()) - 20, 36, 40));
         threats(c);
         Marker lead = guiding() ? guide.now().where().get() : null;
+        BuildingDef shop = offered();
+        if (lead == null && shop != null) {
+            lead = run.props().stream().filter(p -> p.type().equals(shop.id())).findFirst().map(p -> new Marker("guide", p.x(), p.y() - p.h()))
+                    .orElse(null);
+        }
         if (lead != null) {
             // One arrow at a time while learning.
             point(c, lead.x(), lead.y() - 6, Glyph.TARGET, Palette.EMBER[6], true);

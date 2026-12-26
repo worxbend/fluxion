@@ -466,9 +466,13 @@ Expeditions are not resumable in the first build. The save is written on every b
 
 ### 17.1 The guide
 
-On the first expedition a panel under the contract shows one step at a time, with a bar where progress can be counted and one arrow to where it is done; all other arrows are hidden. Steps: legs, shaft, drill, 40 ore, gate, bank, Medbay, quota, flight, Ascender, siege, boarding. "Defend yourself" interrupts them while an enemy is near and fewer than 3 have died. The guide only looks on: steps that are already done, or no longer matter, are skipped. Switching hints off switches it off. Before the first drop the loading screen shows four lines and waits for a key. After a loss the summary names the cause, what helps against it and what hurt most. Every wound carries its cause and direction (`GameEvent.PlayerHurt`), and the amounts add up to the health and shield lost. The handbook (`HandbookScreen`) is on the title and in the pause menu.
+On the first expedition a panel under the contract shows one step at a time, with a bar where progress can be counted and one arrow to where it is done; all other arrows are hidden. Steps: legs, shaft, drill, 40 ore, gate, bank, purchase, quota, flight, Ascender, siege, boarding. If the Vault can pay for something at the start (after a first death), the purchase comes first. "Defend yourself" interrupts them while an enemy is near and fewer than 3 have died. The guide only looks on: steps that are already done, or no longer matter, are skipped, and doing a later step proves all before it (who has dug 150 cells or is 50 px down needs no word about walking). Hints about single ores wait until "Fill your pockets". Switching hints off switches it off. Before the first drop the loading screen shows four lines and waits for a key. After a loss the summary names the cause, what helps against it and what hurt most. Every wound carries its cause and direction (`GameEvent.PlayerHurt`), and the amounts add up to the health and shield lost. The handbook (`HandbookScreen`) is on the title and in the pause menu.
 
-### 17.2 Hints
+### 17.2 What to buy
+
+`Goals` says it the same way everywhere, in a fixed order: Hearth, Medbay, Forge, Vault, Workshop, Drafting Hall, Gatehouse, Ramparts. In runs without the guide one line and one arrow lead there for 25 s of every stay at the base: "You can afford the Medbay: 10 more health". Buildings say in front of them "Forge: level 2 ready", "Forge: needs Hearth 2" or what ore is missing. Every won contract ends with the offer or the nearest goal: "1 more Seal and 9 coal: Hearth 2" (nearest: least ore missing, a Seal counting as 60).
+
+### 17.3 Hints
 
 A hint has 15 s of screen time per run, then makes room for the next.
 
@@ -482,8 +486,7 @@ One line at a time, bottom centre, never pausing. Each is shown until done, then
 | `hint.shoot` | first enemy on screen | Left mouse to fire | first kill |
 | `hint.gate` | first gate found | Feed it ore, or stand by and crank it. Cranking is loud | gate powered |
 | `hint.bag` | bag at 70% | Bag filling up. Loot is only safe at the Vault: take the gate home | loot banked |
-| `hint.upgrade` | first banking with an affordable upgrade | Spend it now. Upgrades work right away | first purchase |
-| `hint.coal` | first coal within 80 px | Coal burns. Keep fire away, or don't | 5 Co carried or 40 coal cells burnt |
+| `hint.coal` | first coal within 80 px | Coal burns. One spark sets the vein alight | 5 Co carried or 40 coal cells burnt |
 | `hint.build` | first structure recipe | B to build. Structures cost ore from your bag | first placement |
 | `hint.gold` | first gold within 80 px | Gold melts. Molten gold pays half again if you siphon it | 5 Au carried |
 | `hint.blastspar` | first blastspar within 80 px | Heat sets it off. Wet it, or tap the drill | 5 Bs carried or first detonation |

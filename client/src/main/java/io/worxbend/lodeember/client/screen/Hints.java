@@ -9,8 +9,6 @@ import io.worxbend.lodeember.core.build.StructureDef;
 import io.worxbend.lodeember.core.build.StructureTypes;
 import io.worxbend.lodeember.core.cell.CellEvents;
 import io.worxbend.lodeember.core.cell.Mat;
-import io.worxbend.lodeember.core.meta.BuildingDef;
-import io.worxbend.lodeember.core.meta.Buildings;
 import io.worxbend.lodeember.core.phys.Body;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -62,7 +60,6 @@ final class Hints {
     private boolean gateFound;
     private boolean gatePowered;
     private boolean banked;
-    private boolean bought;
     private boolean built;
     private boolean spar;
     private boolean teleported;
@@ -85,9 +82,8 @@ final class Hints {
                 () -> run.bag().contents().values().stream().mapToInt(Integer::intValue).sum() >= 5);
         add("hint.gate", "Feed it ore with {INTERACT}, or stand by and crank it. Cranking is loud", () -> gateFound && nearUnpowered(), () -> gatePowered);
         add("hint.bag", "Bag filling up. Loot is only safe at the Vault: take the gate home",
-                () -> run.bag().used() >= 0.7f * run.bag().capacity(), () -> banked);
-        add("hint.upgrade", "Spend it now: {INTERACT} at a building. Upgrades work right away", () -> banked && home() && affordable(), () -> bought);
-        add("hint.coal", "Coal burns. Keep fire away, or don't", () -> oreNear.contains(Mat.COAL),
+                () -> !home() && run.bag().used() >= 0.7f * run.bag().capacity(), () -> banked);
+        add("hint.coal", "Coal burns. One spark sets the vein alight", () -> oreNear.contains(Mat.COAL),
                 () -> carried("res.coal") >= 5 || coalBurnt >= 40);
         add("hint.gold", "Gold melts. Molten gold pays half again if you siphon it", () -> oreNear.contains(Mat.GOLD), () -> carried("res.gold") >= 5);
         add("hint.blastspar", "Heat sets it off. Wet it, or tap the drill", () -> oreNear.contains(Mat.BLASTSPAR),
@@ -118,7 +114,6 @@ final class Hints {
             case GameEvent.GateFound _ -> gateFound = true;
             case GameEvent.GatePowered _ -> gatePowered = true;
             case GameEvent.Banked _ -> banked = true;
-            case GameEvent.Acquired a -> bought |= !a.id().startsWith("up.");
             case GameEvent.StructureBuilt b -> built |= !b.type().startsWith("str.rampart");
             case GameEvent.Teleported _ -> teleported = true;
             case GameEvent.Reaction r -> {
@@ -224,15 +219,6 @@ final class Hints {
         Body b = run.player().body();
         for (GateView g : run.gates()) {
             if (!g.powered() && !g.dead() && Math.abs(g.x() - b.centerX()) < 200 && Math.abs(g.y() - b.footY()) < 120) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean affordable() {
-        for (BuildingDef d : Buildings.ALL.all()) {
-            if (BuildingScreen.refusal(d, run.profile()) == null) {
                 return true;
             }
         }

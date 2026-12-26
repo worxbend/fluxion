@@ -235,10 +235,75 @@ class PlayTextsTest {
     @Test
     void aLossComesWithAdvice() {
         var failed = RunPhase.FAILED;
-        assertTrue(SummaryScreen.advice(failed, RunSpec.first(1), 0, Map.of(), 45).startsWith("Bank earlier"));
-        assertTrue(SummaryScreen.advice(failed, RunSpec.first(1), 60, Map.of("res.iron", 60, "res.coal", 20), 5).startsWith("You can afford"));
-        assertNull(SummaryScreen.advice(RunPhase.EXTRACTED, new RunSpec(1, "msn.haul", 2, "res.gold", 3, 1, false), 9,
-                Map.of(), 0));
+        assertTrue(SummaryScreen.advice(failed, RunSpec.first(1), 0, "9 coal: Hearth 2", 45).startsWith("Bank earlier"));
+        Profile rich = Profile.fresh(1).withBank(Map.of("res.iron", 60, "res.coal", 20));
+        assertEquals("You can afford the Medbay: 10 more health. Buy it first thing next time.",
+                SummaryScreen.advice(failed, RunSpec.first(1), 60, Goals.next(rich), 5));
+        assertEquals("9 coal: Hearth 2",
+                SummaryScreen.advice(RunPhase.EXTRACTED, new RunSpec(1, "msn.haul", 2, "res.gold", 3, 1, false), 9, "9 coal: Hearth 2", 0));
+    }
+
+    private static Profile profile(Map<String, Integer> bank, Map<String, Integer> buildings, int seals) {
+        return Profile.fresh(1).withBank(bank).withBuildings(buildings).withSeals(seals);
+    }
+
+    @Test
+    void theNearestGoalIsNamed() {
+        Map<String, Integer> most = Map.of("bld.medbay", 1, "bld.drafting", 1, "bld.ramparts", 1);
+        assertEquals("1 more Seal and 9 coal: Hearth 2", Goals.next(profile(Map.of("res.iron", 200, "res.coal", 51), most, 1)));
+        assertEquals("You can afford the Hearth 2: contracts of tier 2", Goals.offer(profile(Map.of("res.iron", 200, "res.coal", 90), Map.of(), 2)));
+        assertEquals("You can afford the Medbay: 10 more health", Goals.offer(profile(Map.of("res.iron", 200, "res.coal", 90), Map.of(), 1)));
+        assertNull(Goals.offer(Profile.fresh(1)));
+        assertEquals("30 more iron and 10 coal: Drafting Hall", Goals.next(Profile.fresh(1).withBank(Map.of())));
+        for (String id : Goals.ORDER) {
+            BuildingDef d = Buildings.ALL.get(id);
+            for (int level = d.startLevel() + 1; level <= d.maxLevel(); level++) {
+                assertFalse(Goals.gain(d, level).startsWith("0"), id + " " + level);
+            }
+        }
+    }
+
+    @Test
+    void buildingsSayInFrontOfThemWhatTheyWait() {
+        BuildingDef forge = Buildings.ALL.get("bld.forge");
+        assertEquals("Forge: needs Hearth 2", Goals.prompt(forge, Profile.fresh(1)));
+        Map<String, Integer> two = Map.of("bld.hearth", 2);
+        assertEquals("Forge: needs 40 iron and 20 coal", Goals.prompt(forge, profile(Map.of("res.iron", 50, "res.coal", 30), two, 2)));
+        assertEquals("Forge: level 2 ready", Goals.prompt(forge, profile(Map.of("res.iron", 90, "res.coal", 50), two, 2)));
+        assertEquals("Hearth: needs 2 Seals", Goals.prompt(Buildings.ALL.get("bld.hearth"), Profile.fresh(1)));
+    }
+
+    private static Guide.Step after(Guide g) {
+        for (int i = 0; i < 12; i++) {
+            g.tick();
+        }
+        return g.now();
+    }
+
+    @Test
+    void theGuideCatchesUpWithWhoeverRunsAhead() {
+        Run outside = new Staged(real).with("phase", RunPhase.OBJECTIVE).with("profile", Profile.fresh(1)).run();
+        Guide g = new Guide(outside);
+        assertEquals("Try your legs", after(g).title());
+        assertTrue(g.silent().contains("hint.coal"), "ores can wait");
+        g.event(new GameEvent.Dug(Mat.STONE, 150, 0, 0));
+        assertEquals("Fill your pockets", after(g).title(), "who digs has legs");
+        assertFalse(g.silent().contains("hint.coal"));
+        g.event(new GameEvent.GatePowered("gate.t1_a"));
+        assertEquals("Take it home", after(g).title());
+        g.event(new GameEvent.Banked(40));
+        assertEquals("Finish the quota", after(g).title(), "nothing to buy");
+    }
+
+    @Test
+    void aFullVaultIsSpentFirst() {
+        Profile rich = profile(Map.of("res.iron", 60, "res.coal", 20), Map.of(), 0);
+        Guide g = new Guide(new Staged(real).with("phase", RunPhase.BRIEF).with("profile", rich).run());
+        assertEquals("Spend it", after(g).title());
+        assertTrue(g.now().text().contains("Medbay: 10 more health"), g.now().text());
+        assertEquals("guide", g.now().where().get().type(), "an arrow leads there");
+        g.event(new GameEvent.Acquired("bld.medbay", 1));
+        assertEquals("Try your legs", after(g).title(), "buying does not teach walking");
     }
 
     private static void ticks(Hints h, int n) {
