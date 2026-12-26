@@ -93,6 +93,18 @@ class SettingsScreenTest {
     }
 
     @Test
+    void assistsMoveInTenths() {
+        SettingsScreen screen = new SettingsScreen(services, "ASSISTS");
+        int row = FIRST_ROW + 11 + 6;
+        click(screen, VALUE_X + 1, row);
+        assertEquals(0.5f, settings.damageTaken, 1e-6);
+        release(screen);
+        in.keyDown(Keys.RIGHT);
+        tick(screen);
+        assertEquals(0.6f, settings.damageTaken, 1e-6);
+    }
+
+    @Test
     void takenKeysCanBeSwapped() {
         assertEquals(List.of(Action.RIGHT), bindings.others(Action.RELOAD, Keys.D));
         assertEquals(List.of(), bindings.others(Action.RELOAD, Keys.R), "its own key is no clash");

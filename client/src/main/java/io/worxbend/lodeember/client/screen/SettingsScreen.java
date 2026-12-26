@@ -15,10 +15,10 @@ import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-/** Four tabs of rows. Everything applies at once and is saved when the screen closes. */
+/** Five tabs of rows. Everything applies at once and is saved when the screen closes. */
 final class SettingsScreen extends UiScreen {
     private enum Tab {
-        VIDEO("Video"), SOUND("Sound"), CONTROLS("Controls"), ACCESS("Accessibility");
+        VIDEO("Video"), SOUND("Sound"), CONTROLS("Controls"), ACCESS("Accessibility"), ASSISTS("Assists");
 
         final String title;
 
@@ -61,16 +61,16 @@ final class SettingsScreen extends UiScreen {
         left = (w - width) / 2;
         int tabX = left + 6;
         for (Tab t : Tab.values()) {
-            int tabW = PixelFont.width(t.title) + 12;
+            int tabW = PixelFont.width(t.title) + (w < 400 ? 7 : 12);
             buttons.add("tab." + t, tabX, 30, tabW, 14, () -> choose(t)).plain().paint((c, x, y, on) -> {
                 boolean open = t == tab;
                 c.fill(x, y, tabW, 14, open ? Palette.BRASS[1] : Palette.INK[2], 1);
-                c.text(t.title, x + 6, y + 4, open || on ? Palette.BONE[5] : Palette.BONE[3]);
+                c.text(t.title, x + (w < 400 ? 4 : 6), y + 4, open || on ? Palette.BONE[5] : Palette.BONE[3]);
                 if (on) {
                     c.focus(x, y, tabW, 14);
                 }
             });
-            tabX += tabW + 4;
+            tabX += tabW + (w < 400 ? 2 : 4);
         }
         buttons.scroll(left + 6, 50, width - 16, h - 50 - 30, 0);
         next = 2;
@@ -79,6 +79,7 @@ final class SettingsScreen extends UiScreen {
             case SOUND -> sound();
             case CONTROLS -> controls();
             case ACCESS -> accessibility();
+            case ASSISTS -> assists();
         }
         buttons.still();
         buttons.text("back", "Back", left + 11, h - 22, this::back);
@@ -129,6 +130,23 @@ final class SettingsScreen extends UiScreen {
         toggle("Hints", s.hints, v -> s.hints = v);
         choice("Reticle size", SIZES, s.reticleSize, v -> s.reticleSize = v);
         choice("Reticle colour", RETICLE_NAMES, s.reticleColor, v -> s.reticleColor = v);
+    }
+
+    private void assists() {
+        Settings s = services.settings();
+        paragraph("Nothing is locked or lost by using these.", Palette.BRASS[4]);
+        percent("Damage taken", s.damage(), Settings.LEAST_DAMAGE, 0.1f, v -> s.damageTaken = v);
+        paragraph("From lava, fire, falls of rock and everything that bites. Counts from the next expedition.", Palette.BONE[3]);
+        percent("Game speed", Math.max(Settings.LEAST_SPEED, s.gameSpeed), Settings.LEAST_SPEED, 0.1f, v -> s.gameSpeed = v);
+        paragraph("Slows everything down, you as well. Counts at once.", Palette.BONE[3]);
+    }
+
+    private void paragraph(String text, int rgb) {
+        for (String line : PixelFont.wrap(text, width - 28)) {
+            buttons.note(left + 8, next, width - 20, PixelFont.LINE, (c, x, y, _) -> c.text(line, x + 4, y + 2, rgb));
+            next += PixelFont.LINE;
+        }
+        next += 6;
     }
 
     private void press(String name, Settings.Press now, Consumer<Settings.Press> set) {

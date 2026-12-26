@@ -82,6 +82,7 @@ public final class GameApp extends ApplicationAdapter {
             followPointer();
         }
         poll();
+        settings.live(!options.stepped() && options.scenario() == null);
         advance(options.stepped() ? 1 : clock.advance(Gdx.graphics.getDeltaTime()));
         draw();
     }

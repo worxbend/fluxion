@@ -267,6 +267,29 @@ class PlayTextsTest {
     }
 
     @Test
+    void aSlowerGameLeavesOutTicksEvenly() {
+        for (int percent = 60; percent <= 100; percent += 10) {
+            Pace pace = new Pace();
+            int ran = 0;
+            int waits = 0;
+            for (int i = 0; i < 600; i++) {
+                boolean due = pace.due(percent / 100f);
+                ran += due ? 1 : 0;
+                waits = due ? 0 : waits + 1;
+                assertTrue(waits <= 1, "never two in a row");
+            }
+            assertEquals(6 * percent, ran, 1);
+        }
+    }
+
+    @Test
+    void theSummaryNamesTheAssists() {
+        assertNull(SummaryScreen.assist(1, 1));
+        assertEquals("Assist: damage 50%, speed 80%", SummaryScreen.assist(0.5f, 0.8f));
+        assertEquals("Assist: speed 60%", SummaryScreen.assist(1, 0.6f));
+    }
+
+    @Test
     void aLossComesWithAdvice() {
         var failed = RunPhase.FAILED;
         assertTrue(SummaryScreen.advice(failed, RunSpec.first(1), 0, "9 coal: Hearth 2", 45).startsWith("Bank earlier"));

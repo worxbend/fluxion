@@ -69,6 +69,7 @@ public final class UiScenarios {
         SCREENS.put("ui-video", "Settings, video");
         SCREENS.put("ui-sound", "Settings, sound");
         SCREENS.put("ui-controls", "Settings, controls");
+        SCREENS.put("ui-assists", "Settings, assists");
         SCREENS.put("ui-key-taken", "A key that has a job already");
         SCREENS.put("ui-access", "Settings, accessibility");
         SCREENS.put("ui-hud", "The HUD with everything lit");
@@ -125,10 +126,10 @@ public final class UiScenarios {
             case "summary" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.FAILED, spec,
                     new RunSummary(Map.of("DRILLED", 142, "BLASTED", 19), 12, 64, 87, Cost.FREE, 0, "enm.skitterling",
                             Map.of("enm.skitterling", 64, "mat.fire", 22, "self", 11, "mat.acid", 4)),
-                    Map.of("res.iron", 41, "res.gold", 17, "res.blastspar", 9, "res.coal", 3), veteran().bank(), 60 * 731, null, Goals.next(veteran())));
+                    Map.of("res.iron", 41, "res.gold", 17, "res.blastspar", 9, "res.coal", 3), veteran().bank(), 60 * 731, null, Goals.next(veteran()), 0.5f));
             case "ui-extracted" -> new SummaryScreen(services, new SummaryScreen.Outcome(RunPhase.EXTRACTED, board(seed).get(2),
                     new RunSummary(Map.of("DRILLED", 181, "MELTED", 66, "BLASTED", 48, "RIG", 40, "SHOT", 6), 23, 341, 412,
-                            ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343, null, Goals.next(veteran().withBank(Map.of("res.iron", 300)))));
+                            ContractTypes.reward(board(seed).get(2)), 4), Map.of(), veteran().bank(), 60 * 1343, null, Goals.next(veteran().withBank(Map.of("res.iron", 300))), 1));
             case "ui-ending" -> new EndingScreen(services, 60 * 1711);
             case "ui-first" -> new FirstStartScreen(services);
             case "ui-loading" -> new LoadingScreen(services, spec, veteran(), (_, progress) -> {
@@ -153,6 +154,11 @@ public final class UiScenarios {
                 services.screens().push(new SettingsScreen(services, "CONTROLS"));
                 services.screens().push(new KeyTakenScreen(services, Action.RELOAD, 0, Keys.D, Action.RIGHT));
             });
+            case "ui-assists" -> {
+                services.settings().damageTaken = 0.7f;
+                services.settings().gameSpeed = 0.8f;
+                yield over(services, new SettingsScreen(services, "ASSISTS"));
+            }
             case "ui-access" -> over(services, new SettingsScreen(services, "ACCESS"));
             default -> play(name, services, seed);
         };

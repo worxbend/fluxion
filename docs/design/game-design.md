@@ -502,6 +502,15 @@ One line at a time, bottom centre, never pausing. Each is shown until done, then
 | `hint.pour` | crucible within 170 px | Molten gold pays more here than thrown nuggets | poured from the siphon there |
 | `hint.satchel` | satchel in hand, outside the base | F throws a charge, once more sets it off | set one off |
 
+### 17.4 Assists
+
+A tab of the settings, with the line "Nothing is locked or lost by using these":
+
+- **Damage taken**, 50 to 100% in steps of 10: a factor on everything that hurts the player. Part of `RunSetup`, so a run stays repeatable; a change counts from the next expedition.
+- **Game speed**, 60 to 100% in steps of 10: the client leaves out ticks, evenly spread, and keeps the presses of those it left out (`Pace`). The simulation does not know. Scenarios, captures and the control mode always run at 100%.
+
+The summary names them in small print: "Assist: damage 50%, speed 80%". They change no reward.
+
 ## 18. First-build cut line
 
 If time runs short, drop in this order; nothing else depends on these: `poi.shrine`, Hazard levels 2 and 3, `str.relay_gate`, `wpn.arc_coil` chaining through iron veins, `enm.rimeback` lake freezing, `msn.crucible`. Never drop: the ore reactions of section 4, gates, the tide, the siege, or any soft-lock rule.

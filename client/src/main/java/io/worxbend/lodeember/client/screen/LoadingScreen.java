@@ -59,7 +59,7 @@ public final class LoadingScreen implements Screen {
         this.spec = spec;
         this.profile = profile;
         briefing = spec.firstRun() && profile.runs() == 0;
-        RunSetup setup = new RunSetup(spec, profile, services.saves(), gen);
+        RunSetup setup = new RunSetup(spec, profile, services.saves(), gen, services.settings().damage());
         run = CompletableFuture.supplyAsync(() -> Expedition.start(setup, p -> progress = p));
         services.audio().music("mus.title", 0);
     }

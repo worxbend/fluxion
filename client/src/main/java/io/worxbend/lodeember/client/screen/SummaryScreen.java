@@ -29,15 +29,16 @@ public final class SummaryScreen extends UiScreen {
      * All the screen needs, copied so that the run can go.
      *
      * @param lost what was in the bag of a failed run
+     * @param damageTaken the assist, 1 for none
      * @param next what to buy or save for, see {@link Goals#next}, or null
      * @param own the one thing in hand that can hurt its owner, see {@link Causes#own}
      */
     record Outcome(RunPhase end, RunSpec spec, RunSummary summary, Map<String, Integer> lost, Map<String, Integer> vault, long ticks,
-            String own, String next) {
+            String own, String next, float damageTaken) {
         static Outcome of(Run run) {
             Map<String, Integer> bag = run.phase() == RunPhase.EXTRACTED ? Map.of() : Map.copyOf(run.bag().contents());
             return new Outcome(run.phase(), run.spec(), run.summary(), bag, Map.copyOf(run.profile().bank()), run.tick(),
-                    Causes.own(run.player()), Goals.next(run.profile()));
+                    Causes.own(run.player()), Goals.next(run.profile()), run.damageTaken());
         }
 
         /** Shown once the last thing in the mountain is dead on its hardest day. */
@@ -178,7 +179,10 @@ public final class SummaryScreen extends UiScreen {
         if (counted() && out.summary().killedBy() != null) {
             y1 = cause(c, x + 8, y1, column);
         }
-        c.text("Seed " + out.spec().seed(), x + 8, y + h - 13, Palette.LEATHER[3]);
+        String assist = assist(out.damageTaken(), services.settings().speed());
+        String seed = "Seed " + out.spec().seed();
+        String foot = assist == null ? seed : seed + "   " + assist;
+        c.text(PixelFont.width(foot) > column ? PixelFont.fit(assist == null ? seed : assist, column) : foot, x + 8, y + h - 13, Palette.LEATHER[3]);
         if (counted()) {
             List<String> lines = advised(column);
             int line = y + h - 18 - lines.size() * 10;
@@ -189,6 +193,18 @@ public final class SummaryScreen extends UiScreen {
             }
         }
         stamps(c, right, y + h - (compact ? 28 : 34));
+    }
+
+    /** "Assist: damage 50%, speed 80%", or null if none was used. */
+    static String assist(float damage, float speed) {
+        List<String> parts = new ArrayList<>();
+        if (damage < 0.995f) {
+            parts.add("damage " + Math.round(damage * 100) + "%");
+        }
+        if (speed < 0.995f) {
+            parts.add("speed " + Math.round(speed * 100) + "%");
+        }
+        return parts.isEmpty() ? null : "Assist: " + String.join(", ", parts);
     }
 
     /** With large text the cause of death needs the room of how the ore was won. */

@@ -87,6 +87,11 @@ public interface RunView {
     /** Seconds left on the Ascender during the siege, else 0. */
     float siegeLeft();
 
+    /** Assist chosen before the run: factor on all damage to the player, 1 for none. */
+    default float damageTaken() {
+        return 1;
+    }
+
     RunSummary summary();
 
     /** Hash of everything that decides the future of the run. */

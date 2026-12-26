@@ -7,6 +7,9 @@ package io.worxbend.lodeember.client.app;
 public final class Settings {
     public enum Press { HOLD, TOGGLE }
 
+    public static final float LEAST_SPEED = 0.6f;
+    public static final float LEAST_DAMAGE = 0.5f;
+
     public float shake = 1;
     public boolean reduceFlashes;
     public boolean reduceMotion;
@@ -33,6 +36,25 @@ public final class Settings {
     public int reticleSize = 1;
     /** Index into the colours the HUD offers. */
     public int reticleColor;
+    /** Assists, art-audio.md 9.4: factor on all damage, taken into a run when it starts, and share of full speed. */
+    public float damageTaken = 1;
+    public float gameSpeed = 1;
     /** The question about flashing lights was answered. */
     public boolean asked;
+    private boolean live;
+
+    /** Only somebody who plays in real time gets another speed: captures and tests count ticks. */
+    void live(boolean on) {
+        live = on;
+    }
+
+    /** Ticks of the game for each tick of the clock, 0.6 to 1. */
+    public float speed() {
+        return live ? Math.clamp(gameSpeed, LEAST_SPEED, 1) : 1;
+    }
+
+    /** What the next run takes, 0.5 to 1. */
+    public float damage() {
+        return Math.clamp(damageTaken, LEAST_DAMAGE, 1);
+    }
 }
