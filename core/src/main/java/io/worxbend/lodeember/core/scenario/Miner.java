@@ -415,21 +415,28 @@ final class Miner implements Scenario.Script {
     }
 
     private void huntTheQueen() {
-        Place arena = run.layout().places(Place.Type.BOSS_ARENA).getFirst();
         EnemyView queen = null;
         for (EnemyView e : run.enemies()) {
             queen = e.type().equals("boss.mother_furnace") ? e : queen;
         }
+        // A staged scene may have no arena and no gates.
+        Place arena = run.layout().places(Place.Type.BOSS_ARENA).stream().findFirst().orElse(null);
+        if (arena == null) {
+            if (queen == null) {
+                return;
+            }
+            arena = new Place(Place.Type.BOSS_ARENA, "", 4, (int) queen.body().centerX(), (int) queen.body().footY(), 380, 200);
+        }
         GateView escape = run.gates().stream().filter(g -> !g.id().equals("gate.base") && !g.dead())
-                .max(Comparator.comparingInt(GateView::y)).orElseThrow();
+                .max(Comparator.comparingInt(GateView::y)).orElse(null);
         int fuel = 2 * (int) Math.ceil(run.stats().get(Stat.GATE_FUEL));
-        boolean ready = escape.powered() || run.bag().count("res.iron") >= fuel;
-        if (queen == null && (run.level() < 7 || !ready) && now < 60 * 60 * 8) {
+        boolean ready = escape == null || escape.powered() || run.bag().count("res.iron") >= fuel;
+        if (queen == null && escape != null && (run.level() < 7 || !ready) && now < 60 * 60 * 8) {
             // Not with bare hands, and not without fuel for the way out.
             collect(me().footY() < 1700 ? "res.iron" : "res.gold");
             return;
         }
-        if (queen == null && ready && !escape.powered()) {
+        if (queen == null && ready && escape != null && !escape.powered()) {
             if (go(escape.x(), escape.y(), 10) && now % 30 == 0) {
                 ((Run) run).command(new Command.FuelGate(escape.id(), "res.iron"));
             }
